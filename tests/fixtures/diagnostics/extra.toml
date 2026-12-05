@@ -1,0 +1,6 @@
+[[window_rule]]
+match = { app_id = "kitty" }
+opacity = 9.0
+
+[layout]
+nonsense = 3

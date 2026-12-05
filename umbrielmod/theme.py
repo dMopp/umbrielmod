@@ -103,6 +103,15 @@ label.tabler.small { font-size: 16px; }
 button.preview-play { padding: 10px 24px; font-weight: 700; font-size: 15px; }
 .effect-card picture { border-radius: 9px; }
 flowboxchild:hover .effect-card { background-color: alpha(@accent_bg_color, 0.10); }
+/* Umbriel's findings: count in the sidebar, the row a "Show" button went to */
+.diag-badge {
+  font-size: 0.75em; font-weight: 700;
+  min-width: 12px; padding: 0 6px; border-radius: 999px;
+}
+.diag-badge.warning { background-color: alpha(@warning_color, 0.22); color: @warning_color; }
+.diag-badge.error { background-color: alpha(@error_color, 0.22); color: @error_color; }
+.navigation-sidebar > row:selected .diag-badge { background-color: alpha(@accent_fg_color, 0.25); color: @accent_fg_color; }
+row.diag-target { background-color: alpha(@accent_bg_color, 0.18); }
 .kind-badge {
   font-size: 0.8em; font-weight: 600;
   padding: 1px 8px; border-radius: 999px;

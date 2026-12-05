@@ -8,6 +8,7 @@ removes the key again so Umbriel's default applies.
 from __future__ import annotations
 
 import locale
+import os
 from collections.abc import Callable
 from typing import NamedTuple
 
@@ -15,11 +16,12 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Graphene, Gtk, Pango  # noqa: E402
 
 from . import restart, shaders  # noqa: E402
 from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
+from .diagnostics import Located, count_label, short_location  # noqa: E402
 from .i18n import _  # noqa: E402
 from .schema import MAX_DIGITS, Option, format_number, humanize  # noqa: E402
 
@@ -220,9 +222,29 @@ class RowHint(NamedTuple):
     css: str = "dim-label"
 
 
+DIAGNOSTIC_ICONS = {"error": "dialog-error-symbolic", "warning": "dialog-warning-symbolic"}
+
+
+def diagnostic_text(item: Located, row_file: str | None = None) -> str:
+    """Umbriel's message; the file and line when it is not the file the row edits."""
+    d = item.diag
+    if d.file and (row_file is None or os.path.realpath(d.file) != os.path.realpath(row_file)):
+        where = os.path.basename(d.file)
+        if d.line:
+            return _("{message} (in {file}, line {line})").format(message=d.message, file=where, line=d.line)
+        return _("{message} (in {file})").format(message=d.message, file=where)
+    return d.message
+
+
+def diagnostic_hint(item: Located, row_file: str | None = None) -> RowHint:
+    kind = "error" if item.is_error else "warning"
+    return RowHint(DIAGNOSTIC_ICONS[kind], diagnostic_text(item, row_file), kind)
+
+
 def row_hints(ctx: AppContext, b: OptionBinding) -> list[RowHint]:
-    """Notes shown on an option row. Further kinds (e.g. diagnostics) are added here."""
-    hints = []
+    """Notes shown on an option row: Umbriel's findings for its key, then the restart note."""
+    row_file = str(b.tf.real_path)
+    hints = [diagnostic_hint(it, row_file) for it in ctx.diagnostics.for_option(b.path, row_file)]
     if restart.needs_restart(b.opt.path):
         hints.append(RowHint("view-refresh-symbolic", _("Takes effect after restarting Umbriel")))
     return hints
@@ -232,12 +254,166 @@ def _hint_lines(hints: list[RowHint]) -> list[str]:
     return ["<small>" + esc(h.text) + "</small>" for h in hints]
 
 
-def _add_hint_icons(row: Adw.ActionRow | Adw.ExpanderRow, hints: list[RowHint]) -> None:
+def _hint_icon(h: RowHint) -> Gtk.Image:
+    icon = Gtk.Image(icon_name=h.icon, valign=Gtk.Align.CENTER, tooltip_text=h.text, css_classes=[h.css, "row-hint"])
+    icon.update_property([Gtk.AccessibleProperty.LABEL], [h.text])
+    return icon
+
+
+def _add_hint_icons(row: Adw.ActionRow | Adw.ExpanderRow, hints: list[RowHint]) -> Gtk.Box:
+    """The hint icons, in a box of their own so they can be replaced later."""
+    box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
     for h in hints:
-        icon = Gtk.Image(icon_name=h.icon, valign=Gtk.Align.CENTER, tooltip_text=h.text,
-                         css_classes=[h.css, "row-hint"])
-        icon.update_property([Gtk.AccessibleProperty.LABEL], [h.text])
-        row.add_suffix(icon)
+        box.append(_hint_icon(h))
+    box.set_visible(bool(hints))
+    row.add_suffix(box)
+    return box
+
+
+def _set_hint_icons(box: Gtk.Box, hints: list[RowHint]) -> None:
+    while (child := box.get_first_child()) is not None:
+        box.remove(child)
+    for h in hints:
+        box.append(_hint_icon(h))
+    box.set_visible(bool(hints))
+
+
+def _bind_row(row: Gtk.Widget, b: OptionBinding, update: Callable[[], None]) -> None:
+    """Remember what a row edits, so diagnostics can find and update it."""
+    row.option_path = tuple(b.path)
+    row.option_file = str(b.tf.real_path)
+    row.update_hints = update
+
+
+# --------------------------------------------------------------------------- diagnostics in a page
+
+
+def _descendants(widget: Gtk.Widget):
+    child = widget.get_first_child()
+    while child is not None:
+        yield child
+        yield from _descendants(child)
+        child = child.get_next_sibling()
+
+
+def update_diagnostics(ctx: AppContext, root: Gtk.Widget) -> None:
+    """Show the current ``ctx.diagnostics`` on the option rows and entry markers below ``root``."""
+    for w in list(_descendants(root)):
+        update = getattr(w, "update_hints", None)
+        if update is not None:
+            update()
+        elif getattr(w, "diag_prefix", None) is not None:
+            _update_marker(ctx, w)
+
+
+def mark_entry(ctx: AppContext, row: Adw.ExpanderRow | Adw.ActionRow, prefix: tuple, tf: TomlFile) -> None:
+    """A collapsed entry (a window rule, a map entry) shows when keys inside it have findings."""
+    row.diag_prefix = tuple(prefix)
+    row.diag_file = str(tf.real_path)
+    row.diag_marker = Gtk.Box(valign=Gtk.Align.CENTER, visible=False)
+    row.add_suffix(row.diag_marker)  # here, so it keeps its place among the suffixes
+    _update_marker(ctx, row)
+
+
+def _update_marker(ctx: AppContext, row) -> None:
+    items = ctx.diagnostics.under(row.diag_prefix, row.diag_file)
+    box = row.diag_marker
+    hints = []
+    if items:
+        n, kind = count_label(items)
+        text = "\n".join(diagnostic_text(it, row.diag_file) for it in items)
+        hints = [RowHint(DIAGNOSTIC_ICONS[kind], text, kind)]
+    _set_hint_icons(box, hints)
+
+
+def find_option_row(root: Gtk.Widget, path: tuple, file: str | None = None) -> Gtk.Widget | None:
+    """The row below ``root`` that edits ``path`` (in ``file`` when keys are counted per file)."""
+    path = tuple(path)
+    fallback = None
+    for w in _descendants(root):
+        if getattr(w, "option_path", None) != path:
+            continue
+        if file is None or os.path.realpath(w.option_file) == os.path.realpath(file):
+            return w
+        fallback = fallback or w
+    if any(isinstance(seg, int) for seg in path):
+        return None  # an entry of another file
+    return fallback
+
+
+def reveal_row(row: Gtk.Widget) -> None:
+    """Open the entries around a row, scroll to it and focus it."""
+    parent = row.get_parent()
+    while parent is not None:
+        if isinstance(parent, Adw.ExpanderRow):
+            parent.set_expanded(True)
+        parent = parent.get_parent()
+    row.add_css_class("diag-target")
+    GLib.timeout_add(1500, lambda: row.remove_css_class("diag-target") or False)
+
+    tries = [0]
+
+    def scroll() -> bool:  # once the page and the opened entries have their size
+        viewport = row.get_ancestor(Gtk.Viewport)
+        if viewport is None or viewport.get_child() is None:
+            row.grab_focus()
+            return False
+        if not row.get_mapped() or row.get_height() == 0 or viewport.get_height() == 0:
+            tries[0] += 1
+            return tries[0] < 30
+        row.grab_focus()
+        ok, point = row.compute_point(viewport.get_child(), Graphene.Point())
+        adj = viewport.get_vadjustment()
+        if ok and adj is not None:  # the row near the top, a little of what comes before above it
+            top = point.y - 48
+            adj.set_value(max(adj.get_lower(), min(top, adj.get_upper() - adj.get_page_size())))
+        return False
+
+    GLib.timeout_add(50, scroll)
+
+
+def diagnostic_row(item: Located, on_show: Callable[[Located], None] | None, base: str | None = None) -> Adw.ActionRow:
+    """One finding: icon, message, ``file:line`` and a "Show" button."""
+    kind = "error" if item.is_error else "warning"
+    row = Adw.ActionRow(title=esc(item.diag.message), subtitle=esc(short_location(item.diag, base)),
+                        title_lines=4, use_markup=True, css_classes=["diagnostic"])
+    row.add_prefix(_hint_icon(RowHint(DIAGNOSTIC_ICONS[kind], _("Error") if item.is_error else _("Warning"), kind)))
+    if on_show is not None and (item.diag.line or item.schema_path):
+        btn = Gtk.Button(label=_("Show"), valign=Gtk.Align.CENTER,
+                         tooltip_text=_("Go to the option or the line in the raw editor"))
+        btn.connect("clicked", lambda *_a: on_show(item))
+        row.add_suffix(btn)
+    return row
+
+
+def diagnostics_list(items: list[Located], on_show: Callable[[Located], None] | None,
+                     base: str | None = None) -> Gtk.Widget:
+    """A scrollable list of findings (for dialogs)."""
+    box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+    for it in items:
+        box.append(diagnostic_row(it, on_show, base))
+    return Gtk.ScrolledWindow(child=box, min_content_height=80, max_content_height=360,
+                              propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+
+
+def find_shown_row(root: Gtk.Widget, item: Located) -> Gtk.Widget | None:
+    """The row below ``root`` that shows a finding: its option row or the marked entry around it."""
+    if item.path is None:
+        return None
+    row = find_option_row(root, item.path, item.file)
+    if row is not None:
+        return row
+    for w in _descendants(root):
+        prefix = getattr(w, "diag_prefix", None)
+        if prefix is not None and item.path[:len(prefix)] == prefix and \
+                (item.file is None or not any(isinstance(seg, int) for seg in prefix)
+                 or os.path.realpath(item.file) == os.path.realpath(w.diag_file)):
+            return w
+    return None
+
+
+def shown_at_option(root: Gtk.Widget, item: Located) -> bool:
+    return find_shown_row(root, item) is not None
 
 
 def _subtitle(ctx: AppContext, b: OptionBinding, hints: list[RowHint]) -> str:
@@ -278,16 +454,26 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
     """Add reset + docs buttons and common texts to a row."""
     row.set_tooltip_markup(_tooltip(ctx, b))
     hints = row_hints(ctx, b)
-    if isinstance(row, Adw.ActionRow):
-        sub = _subtitle(ctx, b, hints)
-        row.set_subtitle(sub)
-        row.set_subtitle_lines(3 + len(hints))
-        row.set_use_markup(True)
+
+    def show_subtitle(hints: list[RowHint]) -> None:
+        if isinstance(row, Adw.ActionRow):
+            row.set_subtitle(_subtitle(ctx, b, hints))
+            row.set_subtitle_lines(3 + len(hints))
+            row.set_use_markup(True)
+
+    show_subtitle(hints)
     reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()))
     reset.set_visible(b.is_set)
     docs = doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key)
     if isinstance(row, (Adw.ActionRow, Adw.ExpanderRow)):
-        _add_hint_icons(row, hints)
+        icons = _add_hint_icons(row, hints)
+
+        def update() -> None:
+            new = row_hints(ctx, b)
+            show_subtitle(new)
+            _set_hint_icons(icons, new)
+
+        _bind_row(row, b, update)
         row.add_suffix(reset)
         row.add_suffix(docs)
     if b.foreign is not None:
@@ -466,16 +652,25 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
     row = Adw.ExpanderRow(title=esc(title))
     values = list(b.value([]) or [])
     hints = row_hints(ctx, b)
+    first_line = [esc(", ".join(values)) if values else (esc(ctx.docs.describe(b.opt.path)) or _("empty"))]
 
     def subtitle(first: str) -> None:
+        first_line[0] = first
         row.set_subtitle("\n".join([first, *_hint_lines(hints)]))
+        row.set_subtitle_lines(2 + len(hints))
 
-    subtitle(esc(", ".join(values)) if values else (esc(ctx.docs.describe(b.opt.path)) or _("empty")))
-    row.set_subtitle_lines(2 + len(hints))
+    subtitle(first_line[0])
     row.set_tooltip_markup(_tooltip(ctx, b))
     reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()))
     reset.set_visible(b.is_set)
-    _add_hint_icons(row, hints)
+    icons = _add_hint_icons(row, hints)
+
+    def update() -> None:
+        hints[:] = row_hints(ctx, b)
+        subtitle(first_line[0])
+        _set_hint_icons(icons, hints)
+
+    _bind_row(row, b, update)
     row.add_suffix(reset)
     row.add_suffix(doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key))
     if b.foreign is not None:

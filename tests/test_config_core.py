@@ -122,6 +122,7 @@ def test_window_asks_about_warnings(tmp_path, monkeypatch):
     assert not MainWindow.save(w, outcome.append)
     heading, responses, answer, details = w.asked[0]
     assert responses == ["cancel", "save"] and "config.toml:1:1: unknown key bogus" in details
+    assert w.listed == [["unknown key bogus"]]  # 5a: the findings are listed with a "Show" button
     assert outcome == [] and "x = 1" not in p.read_text()
     answer("save")
     assert outcome == [True] and "x = 1" in p.read_text()
@@ -143,6 +144,7 @@ def test_window_shows_errors_with_file_and_line(tmp_path, monkeypatch):
     outcome = []
     assert not MainWindow.save(w, outcome.append)
     assert w.errors == ["error: config.toml:4:2: expected value"] and outcome == [False] and not w.asked
+    assert w.listed == [["expected value"]]
 
 
 # ------------------------------------------------------------------ B5 changes on disk

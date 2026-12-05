@@ -8,7 +8,19 @@ from ..config import TomlFile
 from ..context import AppContext
 from ..i18n import N_, _
 from ..schema import Option, humanize
-from ..widgets import add_option_button, doc_button, esc, icon_button, option_doc_url, option_row, zero_value
+from ..widgets import (
+    add_option_button,
+    diagnostic_row,
+    doc_button,
+    esc,
+    icon_button,
+    mark_entry,
+    option_doc_url,
+    option_row,
+    shown_at_option,
+    update_diagnostics,
+    zero_value,
+)
 
 SECTION_TITLES = {
     "general": N_("General"),
@@ -199,6 +211,7 @@ class MapGroup(Adw.PreferencesGroup):
             self.refresh()
 
         exp.add_suffix(icon_button("user-trash-symbolic", _("Delete entry"), delete))
+        mark_entry(self.ctx, exp, path, self.tf)
         for f in self.fields:
             rel = f.path.split("<name>.", 1)[1].split(".")
             exp.add_row(option_row(self.ctx, f, path + tuple(rel), self.tf))
@@ -327,6 +340,7 @@ class AoTGroup(Adw.PreferencesGroup):
         for w in (up, down, icon_button("edit-copy-symbolic", _("Duplicate"), duplicate),
                   icon_button("user-trash-symbolic", _("Delete"), delete)):
             exp.add_suffix(w)
+        mark_entry(self.ctx, exp, self.path + (i,), self.tf)
 
         set_fields, unset = [], []
         for f in self.fields:
@@ -369,6 +383,12 @@ class SchemaPage(Adw.PreferencesPage):
         if self.description:
             intro = Adw.PreferencesGroup(description=esc(self.description))
             self._push(intro)
+        # findings of keys without a field here (unknown keys, say); filled by update_diagnostics
+        self._problems = Adw.PreferencesGroup(
+            title=_("Problems Umbriel reports"),
+            description=_("These entries have no field on this page. “Show” opens them in the raw editor."))
+        self._problem_rows: list[Gtk.Widget] = []
+        self._push(self._problems)
         for section in self.sections:
             opt = self.ctx.schema.options.get(section)
             if opt is not None and opt.type == "array_of_tables":
@@ -387,6 +407,23 @@ class SchemaPage(Adw.PreferencesPage):
                     self._push(MapGroup(self.ctx, coll.path, cpath))
                 else:
                     self._push(AoTGroup(self.ctx, coll.path, cpath))
+        self._show_problems()
+
+    def update_diagnostics(self):
+        """New findings: update the rows in place (keeps the focus) and the problem list."""
+        update_diagnostics(self.ctx, self)
+        self._show_problems()
+
+    def _show_problems(self):
+        for r in self._problem_rows:
+            self._problems.remove(r)
+        self._problem_rows.clear()
+        items = [it for it in self.ctx.diagnostics.for_sections(self.sections) if not shown_at_option(self, it)]
+        for it in items:
+            row = diagnostic_row(it, self.ctx.show_diagnostic, str(self.ctx.cfg.dir))
+            self._problems.add(row)
+            self._problem_rows.append(row)
+        self._problems.set_visible(bool(items))
 
     def _push(self, group):
         self.add(group)

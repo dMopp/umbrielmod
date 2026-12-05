@@ -44,11 +44,11 @@ msgstr "UmbrielMod braucht libadwaita {required} oder neuer, installiert ist lib
 msgid "Could not read the Umbriel schema:\n{error}\n\nIs `umbriel` installed and on PATH?"
 msgstr "Das Umbriel-Schema konnte nicht gelesen werden:\n{error}\n\nIst `umbriel` installiert und im PATH?"
 
-#: umbrielmod/config.py:779
+#: umbrielmod/config.py:786
 msgid "These files cannot be written (read-only or managed by another tool?):\n{files}"
 msgstr "Diese Dateien können nicht geschrieben werden (schreibgeschützt oder von einem anderen Werkzeug verwaltet?):\n{files}"
 
-#: umbrielmod/config.py:768
+#: umbrielmod/config.py:775
 msgid "Changed outside UmbrielMod since it was loaded:\n{files}"
 msgstr "Seit dem Laden außerhalb von UmbrielMod geändert:\n{files}"
 
@@ -86,13 +86,13 @@ msgid "Scratchpad"
 msgstr "Scratchpad"
 
 #: umbrielmod/pages/keybinds.py:21
-#: umbrielmod/pages/schema_page.py:24
-#: umbrielmod/window.py:35
+#: umbrielmod/pages/schema_page.py:36
+#: umbrielmod/window.py:37
 msgid "Workspaces"
 msgstr "Arbeitsbereiche"
 
 #: umbrielmod/pages/keybinds.py:21
-#: umbrielmod/pages/schema_page.py:26
+#: umbrielmod/pages/schema_page.py:38
 #: umbrielmod/pages/shaders.py:38
 msgid "Overview"
 msgstr "Übersicht"
@@ -101,12 +101,12 @@ msgstr "Übersicht"
 msgid "System"
 msgstr "System"
 
-#: umbrielmod/pages/keybinds.py:327
+#: umbrielmod/pages/keybinds.py:328
 msgid "Cooldown (ms)"
 msgstr "Abklingzeit (ms)"
 
-#: umbrielmod/pages/keybinds.py:366
-#: umbrielmod/pages/keybinds.py:282
+#: umbrielmod/pages/keybinds.py:367
+#: umbrielmod/pages/keybinds.py:283
 msgid "Key combination"
 msgstr "Tastenkombination"
 
@@ -119,7 +119,7 @@ msgid "Show conflicts only"
 msgstr "Nur Konflikte zeigen"
 
 #: umbrielmod/pages/keybinds.py:133
-#: umbrielmod/window.py:32
+#: umbrielmod/window.py:34
 msgid "Keybinds"
 msgstr "Tastenkürzel"
 
@@ -135,82 +135,82 @@ msgstr "auch gesperrt"
 msgid "despite inhibit"
 msgstr "trotz Inhibit"
 
-#: umbrielmod/pages/keybinds.py:267
-#: umbrielmod/pages/raw.py:268
+#: umbrielmod/pages/keybinds.py:268
+#: umbrielmod/pages/raw.py:293
 #: umbrielmod/pages/rules.py:63
 #: umbrielmod/pages/shaders.py:167
 #: umbrielmod/pages/shaders.py:219
 #: umbrielmod/pages/shaders.py:495
-#: umbrielmod/window.py:657
-#: umbrielmod/window.py:842
-#: umbrielmod/window.py:477
-#: umbrielmod/window.py:704
-#: umbrielmod/window.py:410
-#: umbrielmod/window.py:415
-#: umbrielmod/window.py:438
+#: umbrielmod/window.py:699
+#: umbrielmod/window.py:946
+#: umbrielmod/window.py:519
+#: umbrielmod/window.py:746
+#: umbrielmod/window.py:445
+#: umbrielmod/window.py:450
+#: umbrielmod/window.py:473
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: umbrielmod/pages/keybinds.py:269
-#: umbrielmod/pages/raw.py:270
-#: umbrielmod/pages/raw.py:41
+#: umbrielmod/pages/keybinds.py:270
+#: umbrielmod/pages/raw.py:295
+#: umbrielmod/pages/raw.py:44
 #: umbrielmod/pages/shaders.py:497
 msgid "Apply"
 msgstr "Übernehmen"
 
-#: umbrielmod/pages/keybinds.py:279
-#: umbrielmod/pages/keybinds.py:281
+#: umbrielmod/pages/keybinds.py:280
+#: umbrielmod/pages/keybinds.py:282
 msgid "Key"
 msgstr "Taste"
 
-#: umbrielmod/pages/keybinds.py:280
+#: umbrielmod/pages/keybinds.py:281
 msgid "Same format as the config, e.g. Mod+Shift+Q, XF86AudioMute, Mod+WheelDown."
 msgstr "Format wie in der Config, z. B. Mod+Shift+Q, XF86AudioMute, Mod+WheelDown."
 
-#: umbrielmod/pages/keybinds.py:285
+#: umbrielmod/pages/keybinds.py:286
 msgid "Record the next key combination"
 msgstr "Nächste Tastenkombination aufnehmen"
 
-#: umbrielmod/pages/keybinds.py:302
 #: umbrielmod/pages/keybinds.py:303
-#: umbrielmod/pages/keybinds.py:310
+#: umbrielmod/pages/keybinds.py:304
+#: umbrielmod/pages/keybinds.py:311
 msgid "Action"
 msgstr "Aktion"
 
-#: umbrielmod/pages/keybinds.py:316
+#: umbrielmod/pages/keybinds.py:317
 msgid "Argument"
 msgstr "Argument"
 
-#: umbrielmod/pages/keybinds.py:321
+#: umbrielmod/pages/keybinds.py:322
 msgid "Options"
 msgstr "Optionen"
 
-#: umbrielmod/pages/keybinds.py:322
+#: umbrielmod/pages/keybinds.py:323
 msgid "Repeat while held"
 msgstr "Wiederholen beim Halten"
 
-#: umbrielmod/pages/keybinds.py:323
+#: umbrielmod/pages/keybinds.py:324
 msgid "Also on the lock screen"
 msgstr "Auch im Sperrbildschirm"
 
-#: umbrielmod/pages/keybinds.py:324
+#: umbrielmod/pages/keybinds.py:325
 msgid "Also while shortcuts are inhibited"
 msgstr "Auch wenn Shortcuts blockiert sind"
 
-#: umbrielmod/pages/keybinds.py:329
+#: umbrielmod/pages/keybinds.py:330
 msgid "Submap"
 msgstr "Submap"
 
-#: umbrielmod/pages/keybinds.py:355
+#: umbrielmod/pages/keybinds.py:356
 msgid "Press the key combination…"
 msgstr "Drücke die gewünschte Kombination…"
 
-#: umbrielmod/pages/keybinds.py:440
+#: umbrielmod/pages/keybinds.py:441
 msgid "Enter a key and an action"
 msgstr "Taste und Aktion angeben"
 
 #: umbrielmod/pages/keybinds.py:130
-#: umbrielmod/pages/schema_page.py:259
+#: umbrielmod/pages/schema_page.py:272
 msgid "New"
 msgstr "Neu"
 
@@ -218,19 +218,19 @@ msgstr "Neu"
 msgid "Run: {command}"
 msgstr "Starten: {command}"
 
-#: umbrielmod/pages/keybinds.py:256
+#: umbrielmod/pages/keybinds.py:257
 msgid "Edit keybind"
 msgstr "Tastenkürzel bearbeiten"
 
-#: umbrielmod/pages/keybinds.py:256
+#: umbrielmod/pages/keybinds.py:257
 msgid "New keybind"
 msgstr "Neues Tastenkürzel"
 
-#: umbrielmod/pages/keybinds.py:308
+#: umbrielmod/pages/keybinds.py:309
 msgid "unknown action"
 msgstr "unbekannte Aktion"
 
-#: umbrielmod/pages/keybinds.py:339
+#: umbrielmod/pages/keybinds.py:340
 msgid "Delete keybind"
 msgstr "Tastenkürzel löschen"
 
@@ -258,11 +258,11 @@ msgstr "Submap {name}"
 msgid "on release: {action}"
 msgstr "beim Loslassen: {action}"
 
-#: umbrielmod/pages/keybinds.py:444
+#: umbrielmod/pages/keybinds.py:445
 msgid "The action {action} needs an argument {spec}"
 msgstr "Die Aktion {action} braucht ein Argument {spec}"
 
-#: umbrielmod/pages/keybinds.py:458
+#: umbrielmod/pages/keybinds.py:459
 msgid "{key} already exists – edit it there or delete it first"
 msgstr "{key} existiert bereits – dort bearbeiten oder zuerst löschen"
 
@@ -271,7 +271,7 @@ msgstr "{key} existiert bereits – dort bearbeiten oder zuerst löschen"
 msgid "Conflicts with: {keys}"
 msgstr "Kollidiert mit: {keys}"
 
-#: umbrielmod/pages/keybinds.py:432
+#: umbrielmod/pages/keybinds.py:433
 msgid "Already used: {key} → {action}"
 msgstr "Bereits belegt: {key} → {action}"
 
@@ -279,11 +279,11 @@ msgstr "Bereits belegt: {key} → {action}"
 msgid "{n} key combinations conflict"
 msgstr "{n} Tastenkombinationen kollidieren"
 
-#: umbrielmod/pages/keybinds.py:419
+#: umbrielmod/pages/keybinds.py:420
 msgid "Argument {spec}"
 msgstr "Argument {spec}"
 
-#: umbrielmod/pages/keybinds.py:420
+#: umbrielmod/pages/keybinds.py:421
 msgid "(optional)"
 msgstr "(optional)"
 
@@ -523,96 +523,110 @@ msgstr "Live von Umbriel gerendert · {kind}"
 msgid "{events} · {ms} ms"
 msgstr "{events} · {ms} ms"
 
-#: umbrielmod/pages/raw.py:269
-#: umbrielmod/window.py:843
-#: umbrielmod/window.py:183
-#: umbrielmod/window.py:478
-#: umbrielmod/window.py:705
+#: umbrielmod/pages/raw.py:294
+#: umbrielmod/window.py:947
+#: umbrielmod/window.py:216
+#: umbrielmod/window.py:520
+#: umbrielmod/window.py:747
 msgid "Discard"
 msgstr "Verwerfen"
 
-#: umbrielmod/pages/raw.py:346
+#: umbrielmod/pages/raw.py:375
 msgid "Text applied – not saved yet"
 msgstr "Text übernommen – noch nicht gespeichert"
 
-#: umbrielmod/pages/raw.py:399
+#: umbrielmod/pages/raw.py:525
 msgid "Backup loaded – press “Save” to keep it"
 msgstr "Sicherung geladen – mit „Speichern“ übernehmen"
 
-#: umbrielmod/pages/raw.py:39
+#: umbrielmod/pages/raw.py:42
 msgid "Validate"
 msgstr "Prüfen"
 
-#: umbrielmod/pages/raw.py:67
+#: umbrielmod/pages/raw.py:91
 msgid "Search in the file"
 msgstr "In der Datei suchen"
 
-#: umbrielmod/pages/raw.py:76
+#: umbrielmod/pages/raw.py:100
 msgid "Match case"
 msgstr "Groß-/Kleinschreibung beachten"
 
-#: umbrielmod/pages/raw.py:78
+#: umbrielmod/pages/raw.py:102
 msgid "Previous match (Shift+Enter)"
 msgstr "Vorheriger Treffer (Umschalt+Enter)"
 
-#: umbrielmod/pages/raw.py:80
+#: umbrielmod/pages/raw.py:104
 msgid "Next match (Enter)"
 msgstr "Nächster Treffer (Enter)"
 
-#: umbrielmod/pages/raw.py:153
+#: umbrielmod/pages/raw.py:177
 msgid "No match"
 msgstr "Kein Treffer"
 
-#: umbrielmod/pages/raw.py:266
+#: umbrielmod/pages/raw.py:291
 msgid "Apply the edited text?"
 msgstr "Bearbeiteten Text übernehmen?"
 
-#: umbrielmod/pages/raw.py:267
+#: umbrielmod/pages/raw.py:292
 msgid "The raw editor contains changes that have not been applied yet."
 msgstr "Im Raw-Editor gibt es Änderungen, die noch nicht übernommen wurden."
 
-#: umbrielmod/pages/raw.py:298
+#: umbrielmod/pages/raw.py:323
 msgid "Edited – “Apply” loads the text into the editor"
 msgstr "Bearbeitet – „Übernehmen“ überträgt den Text in die Oberfläche"
 
-#: umbrielmod/pages/raw.py:356
-#: umbrielmod/window.py:44
+#: umbrielmod/pages/raw.py:436
+msgid "Go to this line"
+msgstr "Zu dieser Zeile springen"
+
+#: umbrielmod/pages/raw.py:482
+#: umbrielmod/window.py:46
 msgid "Backups"
 msgstr "Sicherungen"
 
-#: umbrielmod/pages/raw.py:385
+#: umbrielmod/pages/raw.py:511
 msgid "This file is no longer part of the configuration"
 msgstr "Diese Datei gehört nicht mehr zur Konfiguration"
 
-#: umbrielmod/pages/raw.py:185
+#: umbrielmod/pages/raw.py:209
 msgid "{current} of {total}"
 msgstr "{current} von {total}"
 
-#: umbrielmod/pages/raw.py:325
+#: umbrielmod/pages/raw.py:351
 msgid "Invalid"
 msgstr "Ungültig"
 
-#: umbrielmod/pages/raw.py:372
+#: umbrielmod/pages/raw.py:429
+#: umbrielmod/widgets.py:380
+msgid "Error"
+msgstr "Fehler"
+
+#: umbrielmod/pages/raw.py:429
+#: umbrielmod/widgets.py:380
+msgid "Warning"
+msgstr "Warnung"
+
+#: umbrielmod/pages/raw.py:498
 msgid "Restore"
 msgstr "Wiederherstellen"
 
-#: umbrielmod/pages/raw.py:378
+#: umbrielmod/pages/raw.py:504
 msgid "No backups yet"
 msgstr "Noch keine Sicherungen"
 
-#: umbrielmod/pages/raw.py:335
-#: umbrielmod/pages/raw.py:318
+#: umbrielmod/pages/raw.py:361
+#: umbrielmod/pages/raw.py:344
 msgid "TOML error: {error}"
 msgstr "TOML-Fehler: {error}"
 
-#: umbrielmod/pages/raw.py:357
+#: umbrielmod/pages/raw.py:483
 msgid "Before every save a copy is stored in {dir} (the last 50 per file)."
 msgstr "Vor jedem Speichern wird eine Kopie in {dir} abgelegt (je Datei die letzten 50)."
 
-#: umbrielmod/pages/raw.py:391
+#: umbrielmod/pages/raw.py:517
 #: umbrielmod/pages/shaders.py:362
 #: umbrielmod/pages/shaders.py:236
-#: umbrielmod/window.py:504
+#: umbrielmod/window.py:546
 msgid "Error: {message}"
 msgstr "Fehler: {message}"
 
@@ -672,172 +686,180 @@ msgstr "(keine App-ID)"
 msgid "Rule for layer {namespace} created"
 msgstr "Regel für Layer {namespace} angelegt"
 
-#: umbrielmod/pages/schema_page.py:14
-#: umbrielmod/window.py:41
+#: umbrielmod/pages/schema_page.py:26
+#: umbrielmod/window.py:43
 msgid "General"
 msgstr "Allgemein"
 
-#: umbrielmod/pages/schema_page.py:15
+#: umbrielmod/pages/schema_page.py:27
 msgid "Environment variables"
 msgstr "Umgebungsvariablen"
 
-#: umbrielmod/pages/schema_page.py:16
+#: umbrielmod/pages/schema_page.py:28
 msgid "Events"
 msgstr "Ereignisse"
 
-#: umbrielmod/pages/schema_page.py:17
+#: umbrielmod/pages/schema_page.py:29
 msgid "Screen sharing"
 msgstr "Bildschirmfreigabe"
 
-#: umbrielmod/pages/schema_page.py:18
+#: umbrielmod/pages/schema_page.py:30
 msgid "Included files"
 msgstr "Eingebundene Dateien"
 
-#: umbrielmod/pages/schema_page.py:19
+#: umbrielmod/pages/schema_page.py:31
 msgid "DRM / graphics cards"
 msgstr "DRM / Grafikkarten"
 
-#: umbrielmod/pages/schema_page.py:20
-#: umbrielmod/window.py:31
+#: umbrielmod/pages/schema_page.py:32
+#: umbrielmod/window.py:33
 msgid "Input"
 msgstr "Eingabe"
 
-#: umbrielmod/pages/schema_page.py:21
-#: umbrielmod/window.py:33
+#: umbrielmod/pages/schema_page.py:33
+#: umbrielmod/window.py:35
 msgid "Appearance"
 msgstr "Darstellung"
 
-#: umbrielmod/pages/schema_page.py:22
+#: umbrielmod/pages/schema_page.py:34
 msgid "Colours"
 msgstr "Farben"
 
-#: umbrielmod/pages/schema_page.py:23
-#: umbrielmod/window.py:34
+#: umbrielmod/pages/schema_page.py:35
+#: umbrielmod/window.py:36
 msgid "Layout"
 msgstr "Layout"
 
-#: umbrielmod/pages/schema_page.py:25
+#: umbrielmod/pages/schema_page.py:37
 msgid "Workspace rules"
 msgstr "Arbeitsbereich-Regeln"
 
-#: umbrielmod/pages/schema_page.py:27
+#: umbrielmod/pages/schema_page.py:39
 msgid "Hot corners"
 msgstr "Aktive Ecken"
 
-#: umbrielmod/pages/schema_page.py:28
+#: umbrielmod/pages/schema_page.py:40
 msgid "Scratchpads"
 msgstr "Scratchpads"
 
-#: umbrielmod/pages/schema_page.py:29
-#: umbrielmod/window.py:37
+#: umbrielmod/pages/schema_page.py:41
+#: umbrielmod/window.py:39
 msgid "Animations"
 msgstr "Animationen"
 
-#: umbrielmod/pages/schema_page.py:30
-#: umbrielmod/window.py:38
+#: umbrielmod/pages/schema_page.py:42
+#: umbrielmod/window.py:40
 msgid "Window rules"
 msgstr "Fensterregeln"
 
-#: umbrielmod/pages/schema_page.py:31
-#: umbrielmod/window.py:39
+#: umbrielmod/pages/schema_page.py:43
+#: umbrielmod/window.py:41
 msgid "Layer rules"
 msgstr "Layer-Regeln"
 
-#: umbrielmod/pages/schema_page.py:32
+#: umbrielmod/pages/schema_page.py:44
 msgid "Security context rules"
 msgstr "Sicherheitskontext-Regeln"
 
-#: umbrielmod/pages/schema_page.py:33
+#: umbrielmod/pages/schema_page.py:45
 #: umbrielmod/pages/shaders.py:264
 msgid "Effects"
 msgstr "Effekte"
 
-#: umbrielmod/pages/schema_page.py:34
+#: umbrielmod/pages/schema_page.py:46
 msgid "Per-device settings"
 msgstr "Gerätespezifische Einstellungen"
 
-#: umbrielmod/pages/schema_page.py:35
+#: umbrielmod/pages/schema_page.py:47
 msgid "Bézier curves"
 msgstr "Bézier-Kurven"
 
-#: umbrielmod/pages/schema_page.py:36
+#: umbrielmod/pages/schema_page.py:48
 msgid "Spring curves"
 msgstr "Federkurven"
 
-#: umbrielmod/pages/schema_page.py:37
+#: umbrielmod/pages/schema_page.py:49
 msgid "Effect pools"
 msgstr "Effekt-Pools"
 
-#: umbrielmod/pages/schema_page.py:323
+#: umbrielmod/pages/schema_page.py:336
 msgid "Move up (later entries override earlier ones)"
 msgstr "Nach oben (spätere Einträge überschreiben frühere)"
 
-#: umbrielmod/pages/schema_page.py:325
+#: umbrielmod/pages/schema_page.py:338
 msgid "Move down"
 msgstr "Nach unten"
 
-#: umbrielmod/pages/schema_page.py:116
+#: umbrielmod/pages/schema_page.py:128
 msgid "Name"
 msgstr "Name"
 
-#: umbrielmod/pages/schema_page.py:117
+#: umbrielmod/pages/schema_page.py:129
 msgid "Create"
 msgstr "Anlegen"
 
-#: umbrielmod/pages/schema_page.py:201
+#: umbrielmod/pages/schema_page.py:213
 msgid "Delete entry"
 msgstr "Eintrag löschen"
 
-#: umbrielmod/pages/schema_page.py:227
+#: umbrielmod/pages/schema_page.py:240
 msgid "All windows"
 msgstr "Alle Fenster"
 
-#: umbrielmod/pages/schema_page.py:327
+#: umbrielmod/pages/schema_page.py:340
 msgid "Duplicate"
 msgstr "Duplizieren"
 
-#: umbrielmod/pages/schema_page.py:328
+#: umbrielmod/pages/schema_page.py:341
 msgid "Delete"
 msgstr "Löschen"
 
-#: umbrielmod/pages/schema_page.py:345
+#: umbrielmod/pages/schema_page.py:359
 msgid "More options…"
 msgstr "Weitere Optionen…"
 
-#: umbrielmod/pages/schema_page.py:133
-#: umbrielmod/pages/schema_page.py:346
+#: umbrielmod/pages/schema_page.py:388
+msgid "Problems Umbriel reports"
+msgstr "Von Umbriel gemeldete Probleme"
+
+#: umbrielmod/pages/schema_page.py:389
+msgid "These entries have no field on this page. “Show” opens them in the raw editor."
+msgstr "Für diese Einträge gibt es auf dieser Seite kein Feld. „Zeigen“ öffnet sie im Roh-Editor."
+
+#: umbrielmod/pages/schema_page.py:145
+#: umbrielmod/pages/schema_page.py:360
 msgid "Add"
 msgstr "Hinzufügen"
 
-#: umbrielmod/pages/schema_page.py:229
+#: umbrielmod/pages/schema_page.py:242
 msgid "All layers"
 msgstr "Alle Layer"
 
-#: umbrielmod/pages/schema_page.py:231
+#: umbrielmod/pages/schema_page.py:244
 msgid "Entry"
 msgstr "Eintrag"
 
-#: umbrielmod/pages/schema_page.py:140
+#: umbrielmod/pages/schema_page.py:152
 msgid "{name} already exists"
 msgstr "{name} gibt es schon"
 
-#: umbrielmod/pages/schema_page.py:182
+#: umbrielmod/pages/schema_page.py:194
 msgid "No entries"
 msgstr "Keine Einträge"
 
-#: umbrielmod/pages/schema_page.py:294
+#: umbrielmod/pages/schema_page.py:307
 msgid "No entries yet"
 msgstr "Noch keine Einträge"
 
-#: umbrielmod/pages/schema_page.py:145
+#: umbrielmod/pages/schema_page.py:157
 msgid "{name} is already defined in {file}"
 msgstr "{name} ist schon in {file} festgelegt"
 
-#: umbrielmod/pages/schema_page.py:178
+#: umbrielmod/pages/schema_page.py:190
 msgid "From {file} (read-only)"
 msgstr "Aus {file} (schreibgeschützt)"
 
-#: umbrielmod/pages/schema_page.py:290
+#: umbrielmod/pages/schema_page.py:303
 msgid "(from {file}, read-only)"
 msgstr "(aus {file}, schreibgeschützt)"
 
@@ -923,8 +945,8 @@ msgid "Install only"
 msgstr "Nur installieren"
 
 #: umbrielmod/pages/shaders.py:164
-#: umbrielmod/window.py:840
-#: umbrielmod/window.py:702
+#: umbrielmod/window.py:944
+#: umbrielmod/window.py:744
 msgid "Unsaved changes"
 msgstr "Ungespeicherte Änderungen"
 
@@ -1024,7 +1046,7 @@ msgid "Global effects"
 msgstr "Globale Effekte"
 
 #: umbrielmod/pages/shaders.py:132
-#: umbrielmod/window.py:40
+#: umbrielmod/window.py:42
 msgid "Effects & shaders"
 msgstr "Effekte & Shader"
 
@@ -1037,7 +1059,7 @@ msgid "Update"
 msgstr "Aktualisieren"
 
 #: umbrielmod/pages/shaders.py:429
-#: umbrielmod/window.py:577
+#: umbrielmod/window.py:619
 msgid "Install"
 msgstr "Installieren"
 
@@ -1074,7 +1096,7 @@ msgid "Include"
 msgstr "Einbinden"
 
 #: umbrielmod/pages/shaders.py:591
-#: umbrielmod/window.py:380
+#: umbrielmod/window.py:415
 msgid "Details"
 msgstr "Details"
 
@@ -1295,366 +1317,386 @@ msgstr "Dieser Installation fehlt die Liste der Release-Signaturschlüssel ({fil
 msgid "The release {tag} is not signed by a trusted key. The update was not installed."
 msgstr "Das Release {tag} ist nicht mit einem vertrauenswürdigen Schlüssel signiert. Das Update wurde nicht installiert."
 
-#: umbrielmod/widgets.py:286
-#: umbrielmod/widgets.py:476
+#: umbrielmod/widgets.py:465
+#: umbrielmod/widgets.py:664
 msgid "Reset to default (removes the key)"
 msgstr "Auf Standard zurücksetzen (entfernt den Schlüssel)"
 
-#: umbrielmod/widgets.py:374
+#: umbrielmod/widgets.py:560
 msgid "Not set"
 msgstr "Nicht gesetzt"
 
-#: umbrielmod/widgets.py:426
+#: umbrielmod/widgets.py:612
 msgid "TOML value, e.g. \"text\", 1.5, [1, 2] or { a = 1 }"
 msgstr "TOML-Wert, z. B. \"text\", 1.5, [1, 2] oder { a = 1 }"
 
-#: umbrielmod/widgets.py:511
+#: umbrielmod/widgets.py:706
 msgid "Add entry"
 msgstr "Eintrag hinzufügen"
 
-#: umbrielmod/widgets.py:85
+#: umbrielmod/widgets.py:87
 msgid "Suggestions"
 msgstr "Vorschläge"
 
-#: umbrielmod/widgets.py:91
+#: umbrielmod/widgets.py:93
 msgid "Search…"
 msgstr "Suchen…"
 
-#: umbrielmod/widgets.py:160
+#: umbrielmod/widgets.py:162
 msgid "built-in"
 msgstr "eingebaut"
 
-#: umbrielmod/widgets.py:164
+#: umbrielmod/widgets.py:166
 msgid "Spring: damping, stiffness"
 msgstr "Feder: Dämpfung, Steifigkeit"
 
-#: umbrielmod/widgets.py:165
+#: umbrielmod/widgets.py:167
 msgid "Bézier curve"
 msgstr "Bézier-Kurve"
 
-#: umbrielmod/widgets.py:227
+#: umbrielmod/widgets.py:235
+msgid "{message} (in {file})"
+msgstr "{message} (in {file})"
+
+#: umbrielmod/widgets.py:249
 msgid "Takes effect after restarting Umbriel"
 msgstr "Wirkt nach Neustart von Umbriel"
 
-#: umbrielmod/widgets.py:473
-#: umbrielmod/widgets.py:487
+#: umbrielmod/widgets.py:382
+msgid "Show"
+msgstr "Zeigen"
+
+#: umbrielmod/widgets.py:383
+msgid "Go to the option or the line in the raw editor"
+msgstr "Zur Option oder zur Zeile im Roh-Editor springen"
+
+#: umbrielmod/widgets.py:655
+#: umbrielmod/widgets.py:682
 msgid "empty"
 msgstr "leer"
 
-#: umbrielmod/widgets.py:505
+#: umbrielmod/widgets.py:700
 msgid "Remove"
 msgstr "Entfernen"
 
-#: umbrielmod/widgets.py:61
+#: umbrielmod/widgets.py:63
 msgid "Open the Umbriel documentation"
 msgstr "Umbriel-Dokumentation öffnen"
 
-#: umbrielmod/widgets.py:158
+#: umbrielmod/widgets.py:160
 msgid "suppress"
 msgstr "unterdrücken"
 
-#: umbrielmod/widgets.py:162
+#: umbrielmod/widgets.py:164
 msgid "Bézier"
 msgstr "Bézier"
 
-#: umbrielmod/widgets.py:163
+#: umbrielmod/widgets.py:165
 msgid "Spring"
 msgstr "Feder"
 
-#: umbrielmod/widgets.py:268
+#: umbrielmod/widgets.py:234
+msgid "{message} (in {file}, line {line})"
+msgstr "{message} (in {file}, Zeile {line})"
+
+#: umbrielmod/widgets.py:444
 msgid "Range: {min} – {max}"
 msgstr "Bereich: {min} – {max}"
 
-#: umbrielmod/widgets.py:374
+#: umbrielmod/widgets.py:560
 msgid "Default ({value})"
 msgstr "Standard ({value})"
 
-#: umbrielmod/widgets.py:560
+#: umbrielmod/widgets.py:755
 msgid "Add option"
 msgstr "Option hinzufügen"
 
-#: umbrielmod/widgets.py:270
-#: umbrielmod/widgets.py:253
+#: umbrielmod/widgets.py:446
+#: umbrielmod/widgets.py:429
 msgid "Default: {value}"
 msgstr "Standard: {value}"
 
-#: umbrielmod/widgets.py:491
+#: umbrielmod/widgets.py:686
 msgid "Entry {n}"
 msgstr "Eintrag {n}"
 
-#: umbrielmod/widgets.py:250
+#: umbrielmod/widgets.py:426
 msgid "Set in {file}"
 msgstr "Festgelegt in {file}"
 
-#: umbrielmod/widgets.py:273
+#: umbrielmod/widgets.py:449
 msgid "Description taken from {path}"
 msgstr "Beschreibung übernommen von {path}"
 
-#: umbrielmod/widgets.py:255
+#: umbrielmod/widgets.py:431
 msgid "Not set – Umbriel decides"
 msgstr "Nicht gesetzt – Umbriel entscheidet"
 
-#: umbrielmod/window.py:30
+#: umbrielmod/window.py:32
 msgid "Outputs"
 msgstr "Ausgaben"
 
-#: umbrielmod/window.py:43
+#: umbrielmod/window.py:45
 msgid "Raw editor"
 msgstr "Roh-Editor"
 
-#: umbrielmod/window.py:153
-#: umbrielmod/window.py:410
+#: umbrielmod/window.py:186
+#: umbrielmod/window.py:445
 msgid "Reload"
 msgstr "Neu laden"
 
-#: umbrielmod/window.py:154
+#: umbrielmod/window.py:187
 msgid "Update schema and descriptions"
 msgstr "Schema und Beschreibungen aktualisieren"
 
-#: umbrielmod/window.py:156
+#: umbrielmod/window.py:189
 msgid "System default"
 msgstr "Systemvorgabe"
 
-#: umbrielmod/window.py:159
+#: umbrielmod/window.py:192
 msgid "Language"
 msgstr "Sprache"
 
-#: umbrielmod/window.py:165
+#: umbrielmod/window.py:198
 msgid "About UmbrielMod"
 msgstr "Über UmbrielMod"
 
-#: umbrielmod/window.py:492
+#: umbrielmod/window.py:534
 msgid "Fetching the Umbriel documentation for the installed version…"
 msgstr "Lade Umbriel-Dokumentation für die installierte Version…"
 
-#: umbrielmod/window.py:658
+#: umbrielmod/window.py:700
 msgid "Install anyway"
 msgstr "Trotzdem installieren"
 
-#: umbrielmod/window.py:670
+#: umbrielmod/window.py:712
 msgid "Installing an UmbrielMod update…"
 msgstr "Installiere ein UmbrielMod-Update…"
 
-#: umbrielmod/window.py:697
+#: umbrielmod/window.py:739
 msgid "Restart now"
 msgstr "Jetzt neu starten"
 
-#: umbrielmod/window.py:775
+#: umbrielmod/window.py:818
 msgid "Fix it here in the raw editor, apply and save. Until then the other pages do not show its settings."
 msgstr "Korrigiere sie hier im Raw-Editor, übernimm und speichere. Bis dahin zeigen die anderen Seiten ihre Einstellungen nicht an."
 
-#: umbrielmod/window.py:844
-#: umbrielmod/window.py:181
-#: umbrielmod/window.py:706
+#: umbrielmod/window.py:948
+#: umbrielmod/window.py:214
+#: umbrielmod/window.py:748
 msgid "Save"
 msgstr "Speichern"
 
-#: umbrielmod/window.py:119
+#: umbrielmod/window.py:148
 msgid "A leftover preview configuration was reset"
 msgstr "Eine übrig gebliebene Vorschau-Konfiguration wurde zurückgesetzt"
 
-#: umbrielmod/window.py:162
+#: umbrielmod/window.py:195
 msgid "Check for updates"
 msgstr "Nach Updates suchen"
 
-#: umbrielmod/window.py:163
+#: umbrielmod/window.py:196
 msgid "Check for updates automatically"
 msgstr "Automatisch nach Updates suchen"
 
-#: umbrielmod/window.py:177
+#: umbrielmod/window.py:210
 msgid "Undo (Ctrl+Z)"
 msgstr "Rückgängig (Strg+Z)"
 
-#: umbrielmod/window.py:178
+#: umbrielmod/window.py:211
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr "Wiederholen (Strg+Umschalt+Z)"
 
-#: umbrielmod/window.py:182
+#: umbrielmod/window.py:215
 msgid "Validate and save (Ctrl+S) – Umbriel reloads automatically"
 msgstr "Prüfen und speichern (Strg+S) – Umbriel lädt automatisch neu"
 
-#: umbrielmod/window.py:189
+#: umbrielmod/window.py:222
 msgid "The configuration was changed outside UmbrielMod."
 msgstr "Die Konfiguration wurde außerhalb von UmbrielMod geändert."
 
-#: umbrielmod/window.py:190
+#: umbrielmod/window.py:223
 msgid "Reload (discards changes)"
 msgstr "Neu laden (verwirft Änderungen)"
 
-#: umbrielmod/window.py:407
+#: umbrielmod/window.py:442
 msgid "Changed outside UmbrielMod"
 msgstr "Außerhalb von UmbrielMod geändert"
 
-#: umbrielmod/window.py:408
+#: umbrielmod/window.py:443
 msgid "The configuration was changed on disk since it was loaded. Overwrite those changes with yours, or reload it from disk (your changes are lost)?"
 msgstr "Die Konfiguration wurde seit dem Laden auf der Festplatte geändert. Diese Änderungen mit deinen überschreiben oder die Konfiguration neu laden (deine Änderungen gehen verloren)?"
 
-#: umbrielmod/window.py:551
+#: umbrielmod/window.py:593
 msgid "Checking for updates…"
 msgstr "Suche nach Updates…"
 
-#: umbrielmod/window.py:577
+#: umbrielmod/window.py:619
 msgid "How to update?"
 msgstr "Wie aktualisieren?"
 
-#: umbrielmod/window.py:605
+#: umbrielmod/window.py:647
 msgid "Release notes"
 msgstr "Versionshinweise"
 
-#: umbrielmod/window.py:622
-#: umbrielmod/window.py:633
+#: umbrielmod/window.py:664
+#: umbrielmod/window.py:675
 msgid "Copy"
 msgstr "Kopieren"
 
-#: umbrielmod/window.py:629
+#: umbrielmod/window.py:671
 msgid "Copied"
 msgstr "Kopiert"
 
-#: umbrielmod/window.py:653
+#: umbrielmod/window.py:695
 msgid "Install an unsigned development build?"
 msgstr "Unsignierte Entwicklungsversion installieren?"
 
-#: umbrielmod/window.py:748
+#: umbrielmod/window.py:791
 msgid "Graphical configuration for the Umbriel Wayland compositor"
 msgstr "Grafische Konfiguration für den Umbriel-Wayland-Compositor"
 
-#: umbrielmod/window.py:841
+#: umbrielmod/window.py:945
 msgid "Save the changes before closing?"
 msgstr "Sollen die Änderungen vor dem Beenden gespeichert werden?"
 
-#: umbrielmod/window.py:166
+#: umbrielmod/window.py:199
 msgid "Menu"
 msgstr "Menü"
 
-#: umbrielmod/window.py:360
-#: umbrielmod/window.py:441
-#: umbrielmod/window.py:429
+#: umbrielmod/window.py:394
+#: umbrielmod/window.py:476
+#: umbrielmod/window.py:464
 msgid "Configuration not saved"
 msgstr "Konfiguration nicht gespeichert"
 
-#: umbrielmod/window.py:387
+#: umbrielmod/window.py:422
 msgid "Saved – Umbriel applies the changes automatically"
 msgstr "Gespeichert – Umbriel übernimmt die Änderungen automatisch"
 
-#: umbrielmod/window.py:413
+#: umbrielmod/window.py:448
 msgid "Umbriel reports warnings"
 msgstr "Umbriel meldet Warnungen"
 
-#: umbrielmod/window.py:414
+#: umbrielmod/window.py:449
 msgid "The configuration is valid, but Umbriel reports problems it will ignore. Save anyway?"
 msgstr "Die Konfiguration ist gültig, aber Umbriel meldet Probleme, die es ignorieren wird. Trotzdem speichern?"
 
-#: umbrielmod/window.py:475
+#: umbrielmod/window.py:517
 msgid "Discard unsaved changes?"
 msgstr "Ungespeicherte Änderungen verwerfen?"
 
-#: umbrielmod/window.py:476
+#: umbrielmod/window.py:518
 msgid "The configuration will be reloaded from disk."
 msgstr "Die Konfiguration wird von der Festplatte neu geladen."
 
-#: umbrielmod/window.py:689
+#: umbrielmod/window.py:731
 msgid "Update failed"
 msgstr "Update fehlgeschlagen"
 
-#: umbrielmod/window.py:703
+#: umbrielmod/window.py:745
 msgid "Save the changes before restarting?"
 msgstr "Sollen die Änderungen vor dem Neustart gespeichert werden?"
 
-#: umbrielmod/window.py:749
-#: umbrielmod/window.py:749
+#: umbrielmod/window.py:792
+#: umbrielmod/window.py:792
 msgid "translator-credits"
 msgstr "Daniel Quolke"
 
-#: umbrielmod/window.py:774
+#: umbrielmod/window.py:817
 msgid "{file} is not valid TOML"
 msgstr "{file} ist kein gültiges TOML"
 
-#: umbrielmod/window.py:829
+#: umbrielmod/window.py:860
+msgid "Problems reported by Umbriel: {n}"
+msgstr "Von Umbriel gemeldete Probleme: {n}"
+
+#: umbrielmod/window.py:933
 msgid "The configuration changed on disk and was reloaded"
 msgstr "Die Konfiguration wurde extern geändert und neu geladen"
 
-#: umbrielmod/window.py:120
+#: umbrielmod/window.py:149
 msgid "A leftover preview configuration could not be reset: {message}"
 msgstr "Eine übrig gebliebene Vorschau-Konfiguration konnte nicht zurückgesetzt werden: {message}"
 
-#: umbrielmod/window.py:339
+#: umbrielmod/window.py:372
 msgid "Unsaved: {files}"
 msgstr "Ungespeichert: {files}"
 
-#: umbrielmod/window.py:410
+#: umbrielmod/window.py:445
 msgid "Overwrite"
 msgstr "Überschreiben"
 
-#: umbrielmod/window.py:434
+#: umbrielmod/window.py:469
 msgid "Create your own copy?"
 msgstr "Eigene Kopie anlegen?"
 
-#: umbrielmod/window.py:435
+#: umbrielmod/window.py:470
 msgid "These files are links to files you cannot change. UmbrielMod can replace each link with a copy of its own that you can edit; the linked files stay as they are, and a backup is made first. A tool that manages the link (e.g. Home Manager) may complain or put it back."
 msgstr "Diese Dateien sind Verknüpfungen auf Dateien, die du nicht ändern kannst. UmbrielMod kann jede Verknüpfung durch eine eigene, bearbeitbare Kopie ersetzen; die verknüpften Dateien bleiben unverändert, und vorher wird eine Sicherung angelegt. Ein Werkzeug, das die Verknüpfung verwaltet (z. B. Home Manager), kann sich beschweren oder sie wiederherstellen."
 
-#: umbrielmod/window.py:443
+#: umbrielmod/window.py:478
 msgid "Umbriel reports errors – configuration not saved"
 msgstr "Umbriel meldet Fehler – Konfiguration nicht gespeichert"
 
-#: umbrielmod/window.py:576
-#: umbrielmod/window.py:612
+#: umbrielmod/window.py:618
+#: umbrielmod/window.py:654
 msgid "Update {version} available"
 msgstr "Update {version} verfügbar"
 
-#: umbrielmod/window.py:654
+#: umbrielmod/window.py:696
 msgid "You follow the branch {branch}. Its builds are not signed: UmbrielMod cannot check who made them, and installing runs their install script. Only continue if you trust every commit on this branch."
 msgstr "Du folgst dem Branch {branch}. Seine Versionen sind nicht signiert: UmbrielMod kann nicht prüfen, wer sie erstellt hat, und die Installation führt ihr Installationsskript aus. Fahre nur fort, wenn du jedem Commit auf diesem Branch vertraust."
 
-#: umbrielmod/window.py:675
+#: umbrielmod/window.py:717
 msgid "Another UmbrielMod window is already installing an update."
 msgstr "Ein anderes UmbrielMod-Fenster installiert bereits ein Update."
 
-#: umbrielmod/window.py:695
+#: umbrielmod/window.py:737
 msgid "UmbrielMod was updated ({version}). Restart to use it."
 msgstr "UmbrielMod wurde aktualisiert ({version}). Zum Verwenden neu starten."
 
-#: umbrielmod/window.py:379
+#: umbrielmod/window.py:414
 msgid "Saved – some changes take effect only after restarting Umbriel"
 msgstr "Gespeichert – einige Änderungen wirken erst nach einem Neustart von Umbriel"
 
-#: umbrielmod/window.py:382
+#: umbrielmod/window.py:417
 msgid "Restart Umbriel to apply"
 msgstr "Neustart von Umbriel nötig"
 
-#: umbrielmod/window.py:383
+#: umbrielmod/window.py:418
 msgid "Umbriel reads these options only when it starts. Log out and back in to apply them."
 msgstr "Umbriel liest diese Optionen nur beim Start. Melde dich ab und wieder an, um sie zu übernehmen."
 
-#: umbrielmod/window.py:415
+#: umbrielmod/window.py:450
 msgid "Save anyway"
 msgstr "Trotzdem speichern"
 
-#: umbrielmod/window.py:561
+#: umbrielmod/window.py:603
 msgid "Could not check for updates"
 msgstr "Konnte nicht nach Updates suchen"
 
-#: umbrielmod/window.py:561
+#: umbrielmod/window.py:603
 msgid "UmbrielMod is up to date"
 msgstr "UmbrielMod ist aktuell"
 
-#: umbrielmod/window.py:597
+#: umbrielmod/window.py:639
 msgid "You have {installed}, installed with {manager}. UmbrielMod does not update this installation itself – update it with {manager}:"
 msgstr "Installiert ist {installed}, über {manager}. UmbrielMod aktualisiert diese Installation nicht selbst – aktualisiere sie mit {manager}:"
 
-#: umbrielmod/window.py:828
+#: umbrielmod/window.py:932
 msgid "{file} is not valid TOML – fix it before saving"
 msgstr "{file} ist kein gültiges TOML – vor dem Speichern korrigieren"
 
-#: umbrielmod/window.py:438
+#: umbrielmod/window.py:473
 msgid "Create copy and save"
 msgstr "Kopie anlegen und speichern"
 
-#: umbrielmod/window.py:384
+#: umbrielmod/window.py:419
 msgid "Close"
 msgstr "Schließen"
 
-#: umbrielmod/window.py:541
+#: umbrielmod/window.py:583
 msgid "Updated to {version}"
 msgstr "Aktualisiert auf {version}"
 

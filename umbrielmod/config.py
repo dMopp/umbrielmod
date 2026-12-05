@@ -458,10 +458,12 @@ class Config:
 
     def resolve_includes(self) -> None:
         old = {f.real_path: f for f in self.files[1:]}
-        self.files = [self.main]
-        self._walk(self.main, depth=0, seen={self.main.real_path}, old=old)
+        files = [self.main]
+        self._walk(self.main, depth=0, seen={self.main.real_path}, old=old, out=files)
+        # one assignment: a validation running in a thread (LiveCheck) never sees a half-built list
+        self.files = files
 
-    def _walk(self, tf: TomlFile, depth: int, seen: set, old: dict) -> None:
+    def _walk(self, tf: TomlFile, depth: int, seen: set, old: dict, out: list[TomlFile]) -> None:
         if depth > 8:
             return
         for optional, key in ((False, ("include", "files")), (True, ("include", "optional", "files"))):
@@ -479,8 +481,8 @@ class Config:
                 child = old.get(real)
                 if child is None or child.dirty is False:
                     child = TomlFile(p, included_by=tf, optional=optional)
-                self.files.append(child)
-                self._walk(child, depth + 1, seen, old)
+                out.append(child)
+                self._walk(child, depth + 1, seen, old, out)
 
     def includes(self) -> list[TomlFile]:
         return self.files[1:]
@@ -623,10 +625,15 @@ class Config:
         The config directory is copied to a scratch directory so relative
         includes resolve exactly as they will after saving. Paths in the
         result are the real ones, not those of the scratch copy.
+
+        With ``overrides`` given, no TOML document is read – only the file
+        paths of the list of files taken once at the start – so it may run in
+        a thread while the main loop edits (LiveCheck).
         """
         if overrides is None:
             overrides = {f.real_path: f.as_string() for f in self.dirty_files()}
             overrides.update(self.dirty_raw())  # shader sources waiting to be written
+        files = tuple(self.files)
         src = self.dir
         try:
             with tempfile.TemporaryDirectory(prefix="umbrielmod-") as tmp:
@@ -635,19 +642,19 @@ class Config:
                 _copy_config_dir(src, root)
                 outside: dict[Path, Path] = {}  # edited files outside the config dir -> scratch copy
                 for real, text in overrides.items():
-                    rel = self._in_config_dir(Path(real))
+                    rel = self._in_config_dir(Path(real), files)
                     if rel is None:
-                        if self.file_for(Path(real)) is None:
+                        if not any(f.real_path == Path(os.path.realpath(real)) for f in files):
                             continue  # a shader file outside: the config refers to it by its own path
                         target = Path(tmp) / "outside" / str(len(outside)) / Path(real).name
                         outside[Path(os.path.realpath(real))] = target
-                        text = _absolute_includes(text, self._linked_dir(Path(real)), src, root)
+                        text = _absolute_includes(text, self._linked_dir(Path(real), files), src, root)
                     else:
                         target = root / rel
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(text, encoding="utf-8")
-                self._pin_outside_includes(src, root, outside)
-                result = umbriel.check(str(root / self._in_config_dir(self.main.real_path)))
+                self._pin_outside_includes(src, root, outside, files)
+                result = umbriel.check(str(root / self._in_config_dir(self.main.real_path, files)))
                 for real, copy in outside.items():
                     result.replace_path(str(copy), str(real))
                 result.replace_path(str(root), str(src))
@@ -660,25 +667,25 @@ class Config:
         result = self.check(overrides)
         return result.ok, result.message(str(self.dir))
 
-    def _in_config_dir(self, real: Path) -> Path | None:
+    def _in_config_dir(self, real: Path, files: tuple[TomlFile, ...]) -> Path | None:
         """Path of a file relative to the config dir, also when it is linked in."""
-        path = next((f.abs_path for f in self.files if f.real_path == real), real)
+        path = next((f.abs_path for f in files if f.real_path == real), real)
         return _below(path, self.dir)
 
-    def _linked_dir(self, real: Path) -> Path:
+    def _linked_dir(self, real: Path, files: tuple[TomlFile, ...]) -> Path:
         """Directory a file's relative includes are resolved from."""
-        path = next((f.abs_path for f in self.files if f.real_path == Path(os.path.realpath(real))), real)
+        path = next((f.abs_path for f in files if f.real_path == Path(os.path.realpath(real))), real)
         return path.parent
 
-    def _pin_outside_includes(self, src: Path, root: Path, outside: dict[Path, Path] | None = None) -> None:
+    def _pin_outside_includes(self, src: Path, root: Path, outside: dict[Path, Path],
+                              files: tuple[TomlFile, ...]) -> None:
         """Make the includes of the scratch copy point where they will point
         after saving: relative ones leaving the config dir (``../noctalia/x.toml``)
         become absolute, absolute or ``~`` ones into the config dir point at
         the scratch copy (which holds the edits), and edited files outside
         (``outside``) at their scratch copy."""
-        outside = outside or {}
-        for f in self.files:
-            rel = self._in_config_dir(f.real_path)
+        for f in files:
+            rel = self._in_config_dir(f.real_path, files)
             if rel is None:
                 continue
             target = root / rel

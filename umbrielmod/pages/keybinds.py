@@ -10,7 +10,7 @@ from ..context import AppContext
 from ..docs import DOCS_SITE, action_url, section_url
 from ..i18n import N_, _
 from ..umbriel import split_action
-from ..widgets import doc_button, esc
+from ..widgets import doc_button, esc, mark_entry
 
 MOD_ORDER = ("mod", "super", "ctrl", "alt", "shift")
 MOD_ALIASES = {"control": "ctrl", "ctl": "ctrl", "logo": "super", "win": "super", "meta": "super"}
@@ -246,6 +246,7 @@ class KeybindsPage(Gtk.Box):
                              tooltip_text=_("Conflicts with: {keys}").format(keys=", ".join(conflict)))
             icon.add_css_class("error")
             row.add_suffix(icon)
+        mark_entry(self.ctx, row, ("keybinds", key), self.ctx.cfg.main)  # Umbriel's findings for this bind
         row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         row.connect("activated", lambda *_: KeybindDialog(self.ctx, key, self.refresh).present(self))
         return row

@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from . import umbriel
 from .config import Config, TomlFile
+from .diagnostics import Diagnostics, Located
 from .docs import Docs
 from .schema import Schema
 
@@ -23,6 +24,11 @@ class AppContext:
         self.open_uri: Callable[[str], None] = lambda uri: None
         self._last_edit: tuple = ()
         self._last_edit_time = 0.0
+        # findings of the last `umbriel config validate` (see live_check.LiveCheck)
+        self.diagnostics = Diagnostics()
+        self._diagnostics_listeners: list[Callable[[], None]] = []
+        self.request_check: Callable[[], None] = lambda: None  # validate soon (debounced)
+        self.show_diagnostic: Callable[[Located], None] = lambda item: None  # go to its option or line
 
     # ----------------------------------------------------------------- lazy data
 
@@ -56,6 +62,26 @@ class AppContext:
     def saved(self, result) -> None:
         for cb in list(self._saved_listeners):
             cb(result)
+
+    # ----------------------------------------------------------------- diagnostics
+
+    def on_diagnostics(self, callback: Callable[[], None]) -> None:
+        """``callback()`` whenever ``diagnostics`` changed."""
+        self._diagnostics_listeners.append(callback)
+
+    def off_diagnostics(self, callback: Callable[[], None]) -> None:
+        if callback in self._diagnostics_listeners:
+            self._diagnostics_listeners.remove(callback)
+
+    def set_diagnostics(self, diagnostics: Diagnostics) -> bool:
+        """Store new findings; listeners hear of it only when they differ."""
+        if diagnostics == self.diagnostics:
+            self.diagnostics = diagnostics  # same findings, maybe newer paths
+            return False
+        self.diagnostics = diagnostics
+        for cb in list(self._diagnostics_listeners):
+            cb()
+        return True
 
     def checkpoint(self, tf: TomlFile, path: tuple = ()) -> None:
         """Record an undo step; rapid edits of the same field are coalesced."""

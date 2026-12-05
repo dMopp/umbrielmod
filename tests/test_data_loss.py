@@ -108,13 +108,16 @@ def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
     w._dirty = lambda: MainWindow._dirty(w)
     w._update_state = lambda: None
     w._watch_files = lambda: None
-    w.error_dialog = lambda heading, message: w.errors.append(message)
+    w.error_dialog = lambda heading, message, **kw: (w.errors.append(message),
+                                                     w.listed.append(kw.get("diagnostics")))
+    w._live = SimpleNamespace(apply=lambda validation: [d.message for d in validation.diagnostics])
+    w.listed = []  # findings listed in each question or error (5a)
     w.toast = w.toasts.append
     w._save = lambda done, **kw: MainWindow._save(w, done, **kw)
     w.banner = SimpleNamespace(set_revealed=lambda revealed: None)
     w.asked = []  # (heading, response ids, callback, details) of each question
-    w._ask = lambda heading, body, responses, cb, **kw: w.asked.append(
-        (heading, [r for r, _label in responses], cb, kw.get("details", "")))
+    w._ask = lambda heading, body, responses, cb, **kw: (w.asked.append(
+        (heading, [r for r, _label in responses], cb, kw.get("details", ""))), w.listed.append(kw.get("diagnostics")))
     return w
 
 
@@ -205,11 +208,12 @@ def test_failed_raw_apply_leaves_undo_and_redo_alone(cfg):
     # saving and every page, file or language switch apply the raw text first
     ctx = stacks_with_undo_and_redo(cfg)
     undo, redo, text = list(cfg.undo_stack), list(cfg.redo_stack), cfg.main.as_string()
-    labels = []
+    labels, gotos = [], []
     page = SimpleNamespace(ctx=ctx, _current=lambda: cfg.main, _text=lambda: "[general\n",
-                           status=SimpleNamespace(set_label=labels.append))
+                           status=SimpleNamespace(set_label=labels.append), goto=lambda *a: gotos.append(a))
     ok, message = RawPage.apply(page)
     assert not ok and "TOML error" in message and labels == [message]
+    assert gotos == [(None, 1, 8)]  # 5a: the cursor goes to the parse error
     assert cfg.undo_stack == undo and cfg.redo_stack == redo and cfg.main.as_string() == text
 
 
