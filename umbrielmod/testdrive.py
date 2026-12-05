@@ -20,6 +20,9 @@ from a TTY (where nothing can be pasted). The script runs the build's
 ``umbriel`` with ``-c`` on the copy, its own ``XDG_STATE_HOME``/
 ``XDG_CACHE_HOME`` (Umbriel keeps its log and the global-shortcut and
 input-capture grants there) and a D-Bus session of its own.
+UmbrielMod comes along: the compositor starts it with ``-s``, marked with
+``$UMBRIELMOD_AUTOSTARTED``, and it then brings its window to the front once
+(see ``focus_after_autostart``).
 ``start-umbriel`` is not used: on a systemd system it starts the
 ``umbriel.service`` unit, which runs the installed Umbriel and drops ``-c``.
 """
@@ -57,6 +60,11 @@ SETTING = "show_test_drive"  # settings.json: the page is shown (hidden by defau
 SESSION_ENV = "UMBRIELMOD_TEST_BUILD"
 # what the test session loads: the config copy with only the chosen autostart entries
 SESSION_FILE = ".umbrielmod-test-session.toml"
+# set only on the UmbrielMod the test session starts itself (``umbriel -s``)
+AUTOSTART_ENV = "UMBRIELMOD_AUTOSTARTED"
+FOCUS_WAIT = 10.0  # seconds to wait for its window to appear in the compositor
+FOCUS_POLL = 0.25
+FOCUS_FOLLOW_UP = 3.0  # one more look, for autostart programs that map later and take the focus
 DEFAULT_AUTOSTART_KEYS = ("general.autostart",)
 
 _ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
@@ -428,7 +436,7 @@ class Build:
         env = [f"{SESSION_ENV}={self.path}", f"XDG_STATE_HOME={self.path / 'state'}",
                f"XDG_CACHE_HOME={self.path / 'cache'}"]
         argv = ["env", *env, "dbus-run-session", str(self.binary), "-c", str(self.session_config),
-                "-s", umbrielmod_command()]
+                "-s", f"env {AUTOSTART_ENV}=1 {umbrielmod_command()}"]
         return shlex.join(argv)
 
     def nixos_snippet(self) -> str:
@@ -612,6 +620,43 @@ def umbrielmod_command() -> str:
         return shlex.quote(os.path.abspath(found))
     root = Path(__file__).resolve().parent.parent
     return shlex.join(["env", f"PYTHONPATH={root}", sys.executable, "-m", "umbrielmod"])
+
+
+def own_window(app_id: str, pid: int) -> dict | None:
+    """This process's window in the compositor (by app ID and process ID; the
+    newest if there are several), None while it is not mapped yet."""
+    mine = [w for w in umbriel.windows() if w.get("app_id") == app_id and w.get("id")]
+    pick = [w for w in mine if w.get("pid") == pid] or [w for w in mine if "pid" not in w]
+    return pick[-1] if pick else None
+
+
+def _has_focus(window: dict) -> bool:
+    focused = umbriel.focused_window()
+    return focused is not None and focused.get("id") == window.get("id")
+
+
+def focus_after_autostart(app_id: str, pid: int, *, sleep: Callable[[float], None] = time.sleep,
+                          clock: Callable[[], float] = time.monotonic) -> bool:
+    """Make the window of UmbrielMod, started by its test session, the focused
+    one: wait until the compositor has mapped it, focus it with
+    ``msg window-focus <id>`` (which also switches to its workspace), and look
+    once more a little later, in case an autostart program took the focus. Never
+    more than that: whatever the user focuses afterwards stays. Blocks; run it
+    in a thread. True if the window has the focus in the end."""
+    deadline = clock() + FOCUS_WAIT
+    while (window := own_window(app_id, pid)) is None:
+        if clock() >= deadline:
+            return False
+        sleep(FOCUS_POLL)
+    if not _has_focus(window):
+        umbriel.msg("window-focus", str(window["id"]))
+    sleep(FOCUS_FOLLOW_UP)
+    if (window := own_window(app_id, pid)) is None:  # closed meanwhile
+        return False
+    if _has_focus(window):
+        return True
+    umbriel.msg("window-focus", str(window["id"]))  # the one follow-up
+    return _has_focus(window)
 
 
 def autostart_keys(schema) -> list[str]:

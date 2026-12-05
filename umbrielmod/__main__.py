@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import threading
 import traceback
 from pathlib import Path
 
@@ -68,6 +70,8 @@ class App(Adw.Application):
         if i18n.current_language() == i18n.SOURCE_LANG and not getattr(self, "_lang_set", False):
             i18n.load(settings.get("language") or None)
         Gtk.Window.set_default_icon_name(APP_ID)
+        # started by the test session itself (`umbriel -s`): only this first window, never inherited
+        autostarted = os.environ.pop(testdrive.AUTOSTART_ENV, None) == "1"
         if self.version_problem:  # before anything that needs the newer API
             self._fatal(self.version_problem)
             return
@@ -104,6 +108,9 @@ class App(Adw.Application):
             traceback.print_exc()
             self._fatal(str(exc))
             return
+        if autostarted and build is not None:  # in front, even if an autostart program maps first
+            threading.Thread(target=testdrive.focus_after_autostart, args=(APP_ID, os.getpid()),
+                             name="focus-after-autostart", daemon=True).start()
         broken = next((f for f in cfg.files if f.error), None)
         if broken is not None:  # start anyway: the raw editor is where it gets fixed
             win.show_broken(broken)

@@ -533,6 +533,21 @@ def windows() -> list[dict]:
     return parse_windows_event(line.split(b"\n", 1)[0].decode("utf-8", "replace"))
 
 
+def focused_window() -> dict | None:
+    """The window with keyboard focus (`umbriel focused-window --json`), None
+    without one or without a compositor. Unlike ``focused`` in a windows
+    snapshot, which every workspace keeps for its own last window."""
+    try:
+        proc = _run("focused-window", "--json", timeout=3.0, system=True)
+    except UmbrielError:
+        return None
+    try:
+        data = json.loads(proc.stdout) if proc.returncode == 0 else None
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def parse_windows_event(text: str) -> list[dict]:
     """The windows of one `umbriel subscribe windows` event (``{"event": …, "data": [...]}``)."""
     try:

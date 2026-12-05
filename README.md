@@ -147,8 +147,8 @@ first version needs Nix with flakes.
   undisturbed. The copy keeps the full list; the choice only changes what the
   test session starts.
 - **UmbrielMod comes along.** The test session opens UmbrielMod on the copy
-  with the build's options. There, previews, *Try* and the display-settings
-  check act on the build itself; log out to get back.
+  with the build's options, focused and in front. There, previews, *Try* and
+  the display-settings check act on the build itself; log out to get back.
 - **Removed cleanly.** *Remove* deletes the build; the next garbage collection
   frees it. Builds live in `~/.local/share/umbrielmod/builds/`.
 

@@ -451,7 +451,7 @@ def test_start_script(fake_nix, tmp_path, monkeypatch):
     out = subprocess.run([str(script)], capture_output=True, text=True, timeout=30, check=True).stdout
     assert out.splitlines() == [str(build.path), str(build.path / "state"), str(build.path / "cache"),
                                 str(build.binary), "-c", str(build.session_config),
-                                "-s", testdrive.umbrielmod_command()]
+                                "-s", f"env UMBRIELMOD_AUTOSTARTED=1 {testdrive.umbrielmod_command()}"]
     # the path to type, with ~ for the home directory
     monkeypatch.setenv("HOME", str(build.path.parent.parent))
     assert build.start_path() == f"~/{build.path.parent.name}/{build.id}/start"
@@ -593,6 +593,99 @@ def test_umbrielmod_command(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     cmd = testdrive.umbrielmod_command()  # a source checkout: this Python with this package
     assert cmd.startswith("env PYTHONPATH=") and cmd.endswith(" -m umbrielmod")
+
+
+class _FakeSession:
+    """Stand-ins for the IPC calls of the test session's compositor: ``windows``
+    (snapshots, one per call; the last repeats), ``focused-window`` and ``msg``."""
+
+    def __init__(self, monkeypatch, snapshots, focus=None):
+        self.snapshots, self.focus, self.sent, self.slept = list(snapshots), focus, [], []
+        self.now = 0.0
+        self.known = {w["id"]: w for snap in snapshots for w in snap}
+        monkeypatch.setattr(umbriel, "windows", self.windows)
+        monkeypatch.setattr(umbriel, "focused_window", lambda: self.focus)
+        monkeypatch.setattr(umbriel, "msg", self.msg)
+
+    def windows(self):
+        return self.snapshots.pop(0) if len(self.snapshots) > 1 else self.snapshots[0]
+
+    def msg(self, action, *args):
+        self.sent.append((action, *args))
+        if action == "window-focus":
+            self.focus = self.known[args[0]]
+        return True, ""
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += seconds
+        if seconds == testdrive.FOCUS_FOLLOW_UP and self.steal is not None:
+            self.focus = self.steal  # an autostart program maps and takes the focus
+
+    steal = None
+
+    def run(self, pid=4242):
+        return testdrive.focus_after_autostart("io.github.umbrielmod", pid, sleep=self.sleep, clock=lambda: self.now)
+
+
+MINE = {"id": "a1", "app_id": "io.github.umbrielmod", "pid": 4242, "workspace": "1:3", "focused": True}
+OTHER_UMBRIELMOD = {"id": "b2", "app_id": "io.github.umbrielmod", "pid": 77, "focused": True}
+TERMINAL = {"id": "c3", "app_id": "foot", "pid": 99, "focused": True}
+
+
+def test_focus_after_autostart_waits_for_the_window_then_focuses_it(monkeypatch):
+    fake = _FakeSession(monkeypatch, [[], [TERMINAL], [TERMINAL, OTHER_UMBRIELMOD, MINE]], focus=TERMINAL)
+    assert fake.run()
+    # its own window by process ID, not the other UmbrielMod; `focused` of a snapshot does not count
+    assert fake.sent == [("window-focus", "a1")]
+    assert fake.slept == [testdrive.FOCUS_POLL] * 2 + [testdrive.FOCUS_FOLLOW_UP]
+
+
+def test_focus_after_autostart_follows_up_once(monkeypatch):
+    fake = _FakeSession(monkeypatch, [[TERMINAL, MINE]], focus=None)
+    fake.steal = TERMINAL  # takes the focus before the follow-up
+    assert fake.run()
+    assert fake.sent == [("window-focus", "a1"), ("window-focus", "a1")]  # once more, never again
+    assert fake.slept == [testdrive.FOCUS_FOLLOW_UP]
+
+
+def test_focus_after_autostart_leaves_a_focused_window_alone(monkeypatch):
+    fake = _FakeSession(monkeypatch, [[TERMINAL, MINE]], focus=MINE)
+    assert fake.run() and fake.sent == []
+
+
+def test_focus_after_autostart_gives_up(monkeypatch):
+    fake = _FakeSession(monkeypatch, [[TERMINAL, OTHER_UMBRIELMOD]], focus=TERMINAL)
+    assert not fake.run()  # never mapped: nothing focused, and no endless wait
+    assert fake.sent == [] and fake.now >= testdrive.FOCUS_WAIT
+    assert len(fake.slept) <= testdrive.FOCUS_WAIT / testdrive.FOCUS_POLL + 1
+    fake = _FakeSession(monkeypatch, [[MINE], [TERMINAL]], focus=TERMINAL)
+    assert not fake.run()  # closed before the follow-up
+    assert fake.sent == [("window-focus", "a1")]
+
+
+def test_own_window_without_process_ids(monkeypatch):
+    old = {k: v for k, v in MINE.items() if k != "pid"}
+    monkeypatch.setattr(umbriel, "windows", lambda: [old, TERMINAL])
+    assert testdrive.own_window("io.github.umbrielmod", 4242) == old  # an Umbriel without `pid`
+    monkeypatch.setattr(umbriel, "windows", lambda: [TERMINAL, {"app_id": "io.github.umbrielmod", "pid": 4242}])
+    assert testdrive.own_window("io.github.umbrielmod", 4242) is None  # no id to focus it by
+
+
+def test_focused_window(monkeypatch):
+    def answer(stdout, code=0):
+        monkeypatch.setattr(umbriel, "_run", lambda *a, **k: subprocess.CompletedProcess(a, code, stdout, ""))
+
+    answer('{"id": "a1", "app_id": "foot"}')
+    assert umbriel.focused_window() == {"id": "a1", "app_id": "foot"}
+    for stdout, code in (("null", 0), ("", 0), ("not json", 0), ('{"id": "a1"}', 1), ("[1]", 0)):
+        answer(stdout, code)
+        assert umbriel.focused_window() is None, stdout
+
+    def broken(*a, **k):
+        raise umbriel.UmbrielError("no compositor")
+    monkeypatch.setattr(umbriel, "_run", broken)
+    assert umbriel.focused_window() is None
 
 
 def test_no_start_script_for_a_failed_build(fake_nix, monkeypatch):

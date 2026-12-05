@@ -1934,11 +1934,26 @@ def check_test_session(work: Path) -> None:
     fake_umbriel(store / "bin" / "umbriel", {"options": RESTART_SCHEMA["options"] + [
         {"path": "layout.new_option", "type": "int", "default": 2}]})
     script = (store / "bin" / "umbriel").read_text()
-    (store / "bin" / "umbriel").write_text(script.replace(
-        "import json, sys", f"import json, sys\nopen({str(msgs)!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')", 1))
+    focus = work / "focused"
+    script = script.replace(
+        "import json, sys", f"import json, os, sys\nopen({str(msgs)!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')", 1)
+    # its windows: the one of UmbrielMod (its parent process); the focus moves with `msg window-focus`
+    script = script.replace("else:\n    sys.exit(2)", f"""\
+elif args == ["subscribe", "windows"]:
+    print(json.dumps({{"event": "windows", "data": [{{"id": "w7", "app_id": "io.github.umbrielmod",
+                                                     "pid": os.getppid(), "focused": True}}]}}), flush=True)
+elif args == ["focused-window", "--json"]:
+    print(json.dumps({{"id": open({str(focus)!r}).read()}}) if os.path.exists({str(focus)!r}) else "null")
+elif args[:2] == ["msg", "window-focus"]:
+    open({str(focus)!r}, "w").write(args[2])
+else:
+    sys.exit(2)""", 1)
+    (store / "bin" / "umbriel").write_text(script)
+    testdrive.FOCUS_FOLLOW_UP = 0.3
 
     # a variable that names no build: an error, never the real configuration
     os.environ[testdrive.SESSION_ENV] = str(work / "nothing")
+    os.environ[testdrive.AUTOSTART_ENV] = "1"
     app = app_mod.App(cfg_path)
     app._lang_set = True  # as with --lang: English, whatever the system language
     app.register(None)
@@ -1951,9 +1966,20 @@ def check_test_session(work: Path) -> None:
     app.get_active_window().close()
     spin()
 
+    assert testdrive.AUTOSTART_ENV not in os.environ and not focus.exists()  # nothing to bring forward
+
     os.environ[testdrive.SESSION_ENV] = str(ok.path)
+    os.environ[testdrive.AUTOSTART_ENV] = "1"  # as `umbriel -s` of the start script starts it
     app.activate()  # started again, now in the build's test session
     spin(400)
+    # its window comes to the front through the build's IPC, looked at once more, then left alone
+    for _ in range(40):
+        if focus.exists():
+            break
+        spin(50)
+    spin(int(testdrive.FOCUS_FOLLOW_UP * 1000) + 400)
+    assert [line for line in msgs.read_text().splitlines() if "window-focus" in line] == ["msg window-focus w7"]
+    assert testdrive.AUTOSTART_ENV not in os.environ  # programs started from UmbrielMod do not inherit it
     win = MainWindow._current
     ctx = win.ctx
     assert umbriel.in_test_session() and umbriel.session_binary() == str(ok.binary)
