@@ -124,6 +124,20 @@ def key_lines(text: str) -> list[tuple[int, Path_]]:
     return out
 
 
+def line_of(text: str, path: Path_) -> int | None:
+    """The line (from 1) that sets ``path`` in a TOML text: the key itself, else the
+    closest table or key above it (a key inside an inline table, say)."""
+    path = tuple(path)
+    best, best_len = None, 0
+    for no, found in key_lines(text):
+        if found == path:
+            return no
+        n = len(found)
+        if n > best_len and path[:n] == found:
+            best, best_len = no, n
+    return best
+
+
 def path_at(text: str, line: int) -> Path_ | None:
     """The key (or table) a line of a TOML text belongs to."""
     found = None

@@ -112,6 +112,10 @@ flowboxchild:hover .effect-card { background-color: alpha(@accent_bg_color, 0.10
 .diag-badge.error { background-color: alpha(@error_color, 0.22); color: @error_color; }
 .navigation-sidebar > row:selected .diag-badge { background-color: alpha(@accent_fg_color, 0.25); color: @accent_fg_color; }
 row.diag-target { background-color: alpha(@accent_bg_color, 0.18); }
+preferencesgroup.diag-target > box > box.header label.heading { background-color: alpha(@accent_bg_color, 0.18);
+  border-radius: 6px; }
+.changed-count { font-size: 0.8em; font-variant-numeric: tabular-nums; }
+.search-key { font-family: monospace; font-size: 0.75em; }
 .kind-badge {
   font-size: 0.8em; font-weight: 600;
   padding: 1px 8px; border-radius: 999px;

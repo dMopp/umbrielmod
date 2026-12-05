@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from gi.repository import Adw, GLib, Gtk
 
+from .. import search
 from ..config import TomlFile
 from ..context import AppContext
 from ..i18n import N_, _
 from ..schema import Option, humanize
 from ..widgets import (
+    EDIT_ICON,
+    LOCKED_ICON,
     add_option_button,
+    descendants,
     diagnostic_row,
     doc_button,
     esc,
@@ -56,6 +60,17 @@ def section_title(schema_path: str) -> str:
     return " › ".join(humanize(p.removesuffix("[]")) for p in schema_path.split("."))
 
 
+def group_title(parent: str, schema_prefix: str | None = None) -> str:
+    """The title of the group that shows the options below ``parent`` on a page for
+    ``schema_prefix`` (by default the top-level section)."""
+    if schema_prefix is None:
+        schema_prefix = parent.split(".", 1)[0]
+    if parent == schema_prefix or parent in SECTION_TITLES:
+        return section_title(parent)
+    rel = parent[len(schema_prefix) + 1:] if schema_prefix and parent.startswith(schema_prefix + ".") else parent
+    return " › ".join(humanize(p.removesuffix("[]")) for p in rel.split("."))
+
+
 def config_path(schema_prefix: str, config_prefix: tuple, leaf: Option) -> tuple:
     rest = leaf.path[len(schema_prefix) + 1:] if schema_prefix else leaf.path
     return config_prefix + tuple(rest.split("."))
@@ -82,12 +97,8 @@ def leaf_groups(ctx: AppContext, schema_prefix: str, config_prefix: tuple, *,
     groups = []
     for parent in sorted(by_parent, key=lambda p: (p != schema_prefix, p)):
         g = Adw.PreferencesGroup()
-        if parent == schema_prefix:
-            g.set_title(esc(title or section_title(parent)))
-        else:
-            rel = parent[len(schema_prefix) + 1:] if schema_prefix else parent
-            g.set_title(esc(section_title(parent) if parent in SECTION_TITLES else
-                            " › ".join(humanize(p) for p in rel.split("."))))
+        g.set_title(esc(title if title and parent == schema_prefix else group_title(parent, schema_prefix)))
+        g.schema_path = parent
         table_desc = ctx.docs.table(parent.replace("[]", ""))
         if table_desc:
             g.set_description(esc(table_desc))
@@ -97,6 +108,18 @@ def leaf_groups(ctx: AppContext, schema_prefix: str, config_prefix: tuple, *,
             g.add(option_row(ctx, opt, config_path(schema_prefix, config_prefix, opt), tf))
         groups.append(g)
     return groups
+
+
+def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path: tuple) -> Adw.ActionRow:
+    """A read-only entry from an included file, with "Edit" (its line in the raw editor)."""
+    row = Adw.ActionRow(title=title, subtitle=esc(subtitle), css_classes=["locked-row"])
+    row.add_prefix(Gtk.Image(icon_name=LOCKED_ICON, css_classes=["dim-label"], tooltip_text=_("Read-only")))
+    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=EDIT_ICON, label=_("Edit")), valign=Gtk.Align.CENTER,
+                     css_classes=["flat"], tooltip_text=_("Edit {file} in the raw editor").format(file=tf.path))
+    btn.connect("clicked", lambda *_a: ctx.show_location(str(tf.real_path), path))
+    row.add_suffix(btn)
+    row.option_path, row.option_file = tuple(path), str(tf.real_path)
+    return row
 
 
 # --------------------------------------------------------------------------- maps
@@ -152,8 +175,8 @@ class MapGroup(Adw.PreferencesGroup):
             self.ctx.toast(_("{name} already exists").format(name=name))
             return False
         if self.tf is self.ctx.cfg.main:
-            owner = next((f for f in self.ctx.cfg.includes() if f.has(path)), None)
-            if owner is not None:  # included files are read after this one and would win anyway
+            owner = self.ctx.cfg.winner(path)
+            if owner is not None:  # the main file would merge into it key by key; edit it where it is
                 self.ctx.toast(_("{name} is already defined in {file}").format(name=name, file=owner.path.name))
                 return False
 
@@ -179,17 +202,17 @@ class MapGroup(Adw.PreferencesGroup):
         entries = self.tf.get(self.path) or {}
         foreign = {}
         if self.tf is self.ctx.cfg.main:
-            for f in self.ctx.cfg.includes():
-                for k in f.get(self.path) or {}:
-                    foreign.setdefault(k, f)
+            for f in self.ctx.cfg.apply_order():  # the file applied last wins
+                if f is not self.tf:
+                    for k in f.get(self.path) or {}:
+                        foreign[k] = f
         for name in entries:
             self._add_row(self._entry_row(name))
         for name, f in foreign.items():
             if name in entries:
                 continue
-            row = Adw.ActionRow(title=esc(name), subtitle=esc(_("From {file} (read-only)").format(file=f.path.name)))
-            row.set_sensitive(False)
-            self._add_row(row)
+            self._add_row(from_file_row(self.ctx, esc(name), _("From {file} (read-only)").format(file=f.path.name),
+                                        f, self.path + (name,)))
         if not entries and not foreign:
             self._add_row(Adw.ActionRow(title=_("No entries"), css_classes=["dim-label"]))
 
@@ -294,15 +317,24 @@ class AoTGroup(Adw.PreferencesGroup):
             self.remove(r)
         self._rows.clear()
         entries = self.tf.get(self.path) or []
-        for i, entry in enumerate(entries):
-            self._add(self._entry_row(i, entry, len(entries)))
-        for f in self.ctx.cfg.includes():
-            for entry in f.get(self.path) or []:
-                title, sub = entry_summary(self.schema_path, entry)
-                row = Adw.ActionRow(title=esc(title),
-                                    subtitle=esc(sub + "\n" + _("(from {file}, read-only)").format(file=f.path.name)))
-                row.set_sensitive(False)
-                self._add(row)
+        # in the order Umbriel applies them: entries of included files first, the main file's
+        # last (so they win); an empty list drops what files before it added
+        collected = self.ctx.cfg.collected(self.path)
+        if entries and not any(f is self.tf for f, _i in collected):  # not a list of tables: still editable
+            collected = [(self.tf, i) for i in range(len(entries))]
+        for f, i in collected:
+            if f is self.tf:
+                self._add(self._entry_row(i, entries[i], len(entries)))
+                continue
+            title, sub = entry_summary(self.schema_path, f.get(self.path + (i,)) or {})
+            self._add(from_file_row(self.ctx, esc(title),
+                                    sub + "\n" + _("(from {file}, read-only)").format(file=f.path.name),
+                                    f, self.path + (i,)))
+        dropped = sum(len(f.get(self.path) or []) for f in self.ctx.cfg.includes()
+                      if isinstance(f.get(self.path), list)) - sum(f is not self.tf for f, _i in collected)
+        if dropped > 0:
+            self._add(Adw.ActionRow(title=esc(_("Entries from included files that a later empty list drops: {n}")
+                                              .format(n=dropped)), css_classes=["dim-label"]))
         if not entries:
             self._add(Adw.ActionRow(title=_("No entries yet"), css_classes=["dim-label"]))
 
@@ -365,6 +397,15 @@ class AoTGroup(Adw.PreferencesGroup):
 # --------------------------------------------------------------------------- page
 
 
+def _option_rows(group: Gtk.Widget) -> list[Gtk.Widget]:
+    """The option rows of a group of plain options (not the rows inside their entries)."""
+    out = []
+    for w in descendants(group):
+        if getattr(w, "option_path", None) is not None and getattr(w, "update_hints", None) is not None:
+            out.append(w)
+    return out
+
+
 class SchemaPage(Adw.PreferencesPage):
     """All options of one or more top-level sections, generated from the schema."""
 
@@ -407,7 +448,42 @@ class SchemaPage(Adw.PreferencesPage):
                     self._push(MapGroup(self.ctx, coll.path, cpath))
                 else:
                     self._push(AoTGroup(self.ctx, coll.path, cpath))
+        self._empty = Adw.PreferencesGroup(visible=False)
+        status = Adw.StatusPage(icon_name="document-edit-symbolic", title=_("No changed options here"),
+                                description=_("Every option on this page has Umbriel's default. "
+                                              "Turn off “Changed only” to see them all."),
+                                css_classes=["compact"])
+        show_all = Gtk.Button(label=_("Show all options"), halign=Gtk.Align.CENTER, css_classes=["pill"],
+                              action_name="win.changed-only")
+        status.set_child(show_all)
+        self._empty.add(status)
+        self._push(self._empty)
         self._show_problems()
+        self.apply_filter()
+
+    def apply_filter(self) -> int:
+        """Show only the options that differ from the default while ``ctx.changed_only`` is on.
+
+        Returns how many options and lists are shown that way (all of them when it is off)."""
+        only = self.ctx.changed_only
+        changes = search.Changes(self.ctx.cfg, self.ctx.overrides) if only else None
+        shown = 0
+        for g in self._groups:
+            if g is self._empty or g is self._problems or getattr(g, "schema_path", None) is None:
+                continue
+            if isinstance(g, (AoTGroup, MapGroup)):
+                visible = not only or changes.changed(g.path)
+                shown += visible
+            else:
+                visible = False
+                for row in _option_rows(g):
+                    on = not only or changes.changed(row.option_path)
+                    row.set_visible(on)
+                    visible |= on
+                    shown += on
+            g.set_visible(visible)
+        self._empty.set_visible(only and not shown)
+        return shown
 
     def update_diagnostics(self):
         """New findings: update the rows in place (keeps the focus) and the problem list."""

@@ -65,11 +65,17 @@ def edited_bind(old_value, action: str, edited: dict):
 BindRef = tuple[str, str]  # (file label, key combination as written)
 
 
-def find_conflicts_in(sources: list[tuple[str, dict]]) -> dict[BindRef, list[BindRef]]:
-    """Conflicting binds across several files (``[(label, binds), ...]``, main file first)."""
+def find_conflicts_in(sources: list[tuple[str, dict]],
+                      overridden: dict[BindRef, str] | None = None) -> dict[BindRef, list[BindRef]]:
+    """Conflicting binds across several files (``[(label, binds), ...]``, main file first).
+
+    Binds in ``overridden`` (see ``overridden_binds``) do not apply, so they conflict with nothing."""
+    overridden = overridden or {}
     seen: dict[tuple, list[BindRef]] = defaultdict(list)
     for label, binds in sources:
         for key, value in binds.items():
+            if (label, key) in overridden:
+                continue
             _action, opts = parse_bind(value)
             seen[(normalize_combo(key), opts.get("submap", ""))].append((label, key))
     out = {}
@@ -91,17 +97,33 @@ def describe_ref(ref: BindRef, here: str) -> str:
     return key if label == here else f"{key} ({label})"
 
 
+def _label(cfg, f) -> str:
+    try:
+        return str(f.abs_path.relative_to(cfg.dir))
+    except ValueError:
+        return str(f.path)
+
+
 def bind_sources(cfg) -> list[tuple[str, dict]]:
     """(label, binds) of every config file that has keybinds, the main file first."""
     out = []
     for f in cfg.files:
         binds = f.get(("keybinds",)) or {}
         if f is cfg.main or (isinstance(binds, dict) and binds):
-            try:
-                label = str(f.abs_path.relative_to(cfg.dir))
-            except ValueError:
-                label = str(f.path)
-            out.append((label, binds if isinstance(binds, dict) else {}))
+            out.append((_label(cfg, f), binds if isinstance(binds, dict) else {}))
+    return out
+
+
+def overridden_binds(cfg) -> dict[BindRef, str]:
+    """Binds a file applied later sets again with the same key (``[keybinds]`` merges
+    by key, so only the last one applies), mapped to the label of that file."""
+    out: dict[BindRef, str] = {}
+    for f in cfg.files:
+        binds = f.get(("keybinds",))
+        for key in binds if isinstance(binds, dict) else {}:
+            winner = cfg.winner(("keybinds", key))
+            if winner is not None and winner is not f:
+                out[(_label(cfg, f), key)] = _label(cfg, winner)
     return out
 
 
@@ -147,7 +169,8 @@ class KeybindsPage(Gtk.Box):
         binds = self._binds()
         sources = bind_sources(self.ctx.cfg)
         here = sources[0][0]
-        all_conflicts = find_conflicts_in(sources)
+        overridden = overridden_binds(self.ctx.cfg)
+        all_conflicts = find_conflicts_in(sources, overridden)
         conflicts = {key: [describe_ref(o, here) for o in others]
                      for (label, key), others in all_conflicts.items() if label == here}
         groups_of = {a.name: a.group for a in self.ctx.actions}
@@ -194,7 +217,9 @@ class KeybindsPage(Gtk.Box):
                 action, _opts = parse_bind(value)
                 r = Adw.ActionRow(title=esc(action))
                 r.add_prefix(keycaps(key))
-                if conflict:  # as subtitle: a read-only row shows no tooltips
+                if (label, key) in overridden:
+                    r.set_subtitle(esc(_("Overridden by {file}").format(file=overridden[(label, key)])))
+                elif conflict:  # as subtitle: a read-only row shows no tooltips
                     r.set_subtitle(esc(_("Conflicts with: {keys}").format(
                         keys=", ".join(describe_ref(o, label) for o in conflict))))
                     r.add_suffix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["error"]))
@@ -425,13 +450,16 @@ class KeybindDialog(Adw.Dialog):
         norm = normalize_combo(combo) if combo else ""
         sources = bind_sources(self.ctx.cfg)
         here = sources[0][0]
+        overridden = overridden_binds(self.ctx.cfg)
         others = [((label, k), v) for i, (label, binds) in enumerate(sources) for k, v in binds.items()
-                  if norm and normalize_combo(k) == norm and not (i == 0 and k == self.key)]
+                  if norm and normalize_combo(k) == norm and not (i == 0 and k == self.key)
+                  and (label, k) not in overridden]
         if others:
             ref, value = others[0]
             action, _opts = parse_bind(value)
-            self.conflict_row.set_title(esc(_("Already used: {key} → {action}").format(
-                key=describe_ref(ref, here), action=action)))
+            # the same key in an included file: the main file is applied last, so this one replaces it
+            text = _("Replaces {key} → {action}") if ref[0] != here and ref[1] == combo else _("Already used: {key} → {action}")
+            self.conflict_row.set_title(esc(text.format(key=describe_ref(ref, here), action=action)))
         self.conflict_row.set_visible(bool(others))
 
     def _save(self):

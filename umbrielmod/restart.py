@@ -13,12 +13,11 @@ so a new Umbriel version that adds one shows up as a failing test.
 
 from __future__ import annotations
 
-import copy
 from pathlib import Path
 
 import tomlkit
 
-from .config import Config, TomlFile, plain
+from .config import Config, merge_files, plain
 
 # Schema paths (``<name>`` matches any key) whose changes need a restart.
 RESTART: tuple[str, ...] = (
@@ -72,16 +71,6 @@ def restart_option(path: tuple) -> str | None:
 _MISSING = object()
 
 
-def _merge(into: dict, layer: dict) -> None:
-    """Apply one file on top of the merged result: tables merge by key, everything else is replaced
-    (docs/user/configuration.md:63-65)."""
-    for key, value in layer.items():
-        if isinstance(value, dict) and isinstance(into.get(key), dict):
-            _merge(into[key], value)
-        else:
-            into[key] = copy.deepcopy(value)
-
-
 def _leaves(value, prefix: tuple = ()) -> dict[tuple, object]:
     if isinstance(value, dict) and (value or not prefix):
         out = {}
@@ -96,11 +85,7 @@ def changed_paths(before: list[dict], after: list[dict]) -> set[tuple]:
 
     ``before`` and ``after`` hold the parsed files in the order Umbriel applies
     them. Tables are compared key by key; lists and other values as a whole."""
-    old, new = {}, {}
-    for layer in before:
-        _merge(old, layer)
-    for layer in after:
-        _merge(new, layer)
+    old, new = merge_files(before), merge_files(after)
     old_leaves, new_leaves = _leaves(old), _leaves(new)
     return {path for path in old_leaves.keys() | new_leaves.keys()
             if old_leaves.get(path, _MISSING) != new_leaves.get(path, _MISSING)}
@@ -117,21 +102,6 @@ def changed(before: list[dict], after: list[dict]) -> list[str]:
     The result names the changed keys as dotted config paths, e.g.
     ``general.xwayland`` or ``environment.SDL_VIDEODRIVER``, sorted."""
     return restart_keys(changed_paths(before, after))
-
-
-def apply_order(cfg: Config) -> list[TomlFile]:
-    """The files of ``cfg`` in the order Umbriel applies them: each file's includes in list order,
-    then the including file (docs/user/configuration.md:61)."""
-    order: list[TomlFile] = []
-
-    def visit(tf: TomlFile) -> None:
-        for child in cfg.files:
-            if child.included_by is tf:
-                visit(child)
-        order.append(tf)
-
-    visit(cfg.main)
-    return order
 
 
 def _parse(text: str) -> dict:
@@ -153,7 +123,7 @@ def edits(cfg: Config) -> set[tuple]:
 
     Compares what is on disk (what Umbriel reads) with what would be on disk
     after the save. Call it before ``Config.save()``."""
-    files = apply_order(cfg)
+    files = cfg.apply_order()
     before = [_on_disk(f.real_path) for f in files]
     after = [plain(f.doc) if f.dirty else b for f, b in zip(files, before, strict=True)]
     return changed_paths(before, after)

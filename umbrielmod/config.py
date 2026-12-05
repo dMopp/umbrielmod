@@ -8,6 +8,7 @@ the config directory before anything on disk is replaced.
 
 from __future__ import annotations
 
+import copy
 import datetime as _dt
 import os
 import shutil
@@ -435,6 +436,40 @@ def _sync_table(table: Table, value: dict) -> None:
             _insert(table, key, new)
 
 
+# --------------------------------------------------------------------------- merging files
+
+
+def _tables_only(value) -> bool:
+    return isinstance(value, list) and all(isinstance(v, dict) for v in value)
+
+
+def merge_value(base, overlay):
+    """``overlay`` (a later file's value) applied on ``base`` the way Umbriel merges
+    files (``deepMerge`` in src/config/config_merge.cpp): tables merge by key, a
+    non-empty list of tables adds to a list of tables (rule lists collect), and
+    everything else – also an empty list, which drops what came before – replaces."""
+    if isinstance(overlay, dict):
+        if isinstance(base, dict):
+            out = dict(base)
+            for key, value in overlay.items():
+                out[key] = merge_value(out.get(key, _MISSING), value)
+            return out
+        return copy.deepcopy(overlay)
+    if isinstance(overlay, list) and overlay and _tables_only(overlay) and isinstance(base, list) \
+            and _tables_only(base):
+        return list(base) + copy.deepcopy(overlay)
+    return copy.deepcopy(overlay)
+
+
+def merge_files(layers: list[dict]) -> dict:
+    """Parsed files (in apply order) merged into one table. Each file's ``include``
+    only says what it reads, so it is left out."""
+    out: dict = {}
+    for layer in layers:
+        out = merge_value(out, {k: v for k, v in layer.items() if k != "include"})
+    return out
+
+
 # --------------------------------------------------------------------------- whole config
 
 
@@ -459,11 +494,15 @@ class Config:
     def resolve_includes(self) -> None:
         old = {f.real_path: f for f in self.files[1:]}
         files = [self.main]
-        self._walk(self.main, depth=0, seen={self.main.real_path}, old=old, out=files)
+        order: list[TomlFile] = []
+        self._walk(self.main, depth=0, seen={self.main.real_path}, old=old, out=files, order=order)
+        order.append(self.main)
+        self._order = order
         # one assignment: a validation running in a thread (LiveCheck) never sees a half-built list
         self.files = files
 
-    def _walk(self, tf: TomlFile, depth: int, seen: set, old: dict, out: list[TomlFile]) -> None:
+    def _walk(self, tf: TomlFile, depth: int, seen: set, old: dict, out: list[TomlFile],
+              order: list[TomlFile]) -> None:
         if depth > 8:
             return
         for optional, key in ((False, ("include", "files")), (True, ("include", "optional", "files"))):
@@ -482,7 +521,8 @@ class Config:
                 if child is None or child.dirty is False:
                     child = TomlFile(p, included_by=tf, optional=optional)
                 out.append(child)
-                self._walk(child, depth + 1, seen, old, out)
+                self._walk(child, depth + 1, seen, old, out, order)
+                order.append(child)  # after its own includes
 
     def includes(self) -> list[TomlFile]:
         return self.files[1:]
@@ -518,18 +558,59 @@ class Config:
             out[p] = text
         return out
 
+    def apply_order(self) -> list[TomlFile]:
+        """The files in the order Umbriel applies them: each file's includes in
+        list order (``files`` before ``optional.files``), each after its own
+        includes, and the including file last – so the main file comes last and
+        wins (docs/user/configuration.md, "Include").
+
+        ``files`` keeps the order the files are found in (main file first), for
+        lists of files; this is the order for values."""
+        return list(self._order)
+
     def definers(self, path: Path_) -> list[TomlFile]:
-        """Files that define ``path`` (main first, then includes in load order)."""
-        return [f for f in self.files if f.has(path)]
+        """Files that set ``path``, in the order Umbriel applies them (the one that wins last).
+
+        ``include`` is no value that merges: each file's own includes only apply to it."""
+        if path and path[0] == "include":
+            return [self.main] if self.main.has(path) else []
+        return [f for f in self._order if f.has(path)]
+
+    def winner(self, path: Path_) -> TomlFile | None:
+        """The file whose value of ``path`` Umbriel uses: the last one to set it.
+
+        For a rule list (``[[window_rule]]``) every file adds entries; this is
+        then the file that sets it last."""
+        found = self.definers(path)
+        return found[-1] if found else None
 
     def effective(self, path: Path_, default=None):
-        """Value as Umbriel sees it: includes are merged after the main file."""
-        value = default
-        for f in self.files:
-            v = f.get(path, _MISSING)
-            if v is not _MISSING:
-                value = v
-        return value
+        """Value as Umbriel sees it, with the files merged in apply order."""
+        value = _MISSING
+        for f in self.definers(path):
+            value = merge_value(value, f.get(path))
+        return default if value is _MISSING else value
+
+    def merged(self) -> dict:
+        """The whole configuration as Umbriel sees it (without ``include``)."""
+        return merge_files([plain(f.doc) for f in self._order])
+
+    def collected(self, path: Path_) -> list[tuple[TomlFile, int]]:
+        """Where the entries of a rule list such as ``("window_rule",)`` come from:
+        (file, index in that file) in the order Umbriel applies them. A file
+        that sets the list to ``[]`` drops what files before it added."""
+        out: list[tuple[TomlFile, int]] = []
+        collecting = True  # what came before is a rule list (or nothing), so entries add up
+        for f in self._order:
+            value = f.get(path, _MISSING)
+            if value is _MISSING:
+                continue
+            if isinstance(value, list) and value and _tables_only(value):
+                out = (out if collecting else []) + [(f, i) for i in range(len(value))]
+                collecting = True
+            else:
+                out, collecting = [], isinstance(value, list) and not value
+        return out
 
     # ----------------------------------------------------------------- undo
 

@@ -18,7 +18,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
-from . import restart, runtime_overrides, shaders  # noqa: E402
+from . import restart, runtime_overrides, search, shaders  # noqa: E402
 from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .diagnostics import Located, count_label, short_location  # noqa: E402
@@ -111,7 +111,7 @@ class SuggestButton(Gtk.MenuButton):
         for value, desc in self._items():
             row = Gtk.ListBoxRow()
             row.value = value
-            row.haystack = f"{value} {desc}".lower()
+            row.haystack = f"{value} {desc}"
             vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=2, margin_bottom=2)
             lbl = Gtk.Label(label=value, xalign=0, ellipsize=Pango.EllipsizeMode.END)
             vb.append(lbl)
@@ -126,8 +126,7 @@ class SuggestButton(Gtk.MenuButton):
         self._search.grab_focus()
 
     def _filter(self, row) -> bool:
-        q = self._search.get_text().lower().strip()
-        return not q or all(part in row.haystack for part in q.split())
+        return search.matches(self._search.get_text(), row.haystack)
 
     def _activated(self, _lb, row):
         self.get_popover().popdown()
@@ -189,10 +188,17 @@ class OptionBinding:
     def __init__(self, ctx: AppContext, opt: Option, path: tuple, tf: TomlFile | None = None):
         self.ctx, self.opt, self.path = ctx, opt, path
         self.tf = tf or ctx.cfg.main
+        # Umbriel applies the main file last, so its value wins. Only a key the
+        # main file leaves out comes from an include: then the row is locked
+        # (``foreign``). A row of an included file whose key a later file sets
+        # again is ``shadowed`` by it.
         self.foreign: TomlFile | None = None
+        self.shadowed: TomlFile | None = None
+        winner = ctx.cfg.winner(path)
         if self.tf is ctx.cfg.main and not self.tf.has(path):
-            definers = [f for f in ctx.cfg.definers(path) if f is not self.tf]
-            self.foreign = definers[-1] if definers else None
+            self.foreign = winner
+        elif winner is not None and winner is not self.tf and self.tf.has(path):
+            self.shadowed = winner
 
     @property
     def is_set(self) -> bool:
@@ -202,7 +208,7 @@ class OptionBinding:
         if self.tf.has(self.path):
             return self.tf.get(self.path)
         if self.foreign is not None:
-            return self.foreign.get(self.path)
+            return self.ctx.cfg.effective(self.path)
         if default is not _MISSING:
             return default
         return self.opt.default if self.opt.has_default else None
@@ -216,12 +222,19 @@ class OptionBinding:
 
 class RowHint(NamedTuple):
     """A note on an option row: a line in the subtitle and an icon next to the controls,
-    optionally with a button (``action``: label, tooltip, callback)."""
+    optionally with a button (``action``: label, tooltip, callback) and further
+    buttons (``more``: the same, each shown as its own button).
+
+    Without ``action_icon`` the action button carries the hint's icon; with it
+    the hint's icon stands on its own and the button shows ``action_icon``
+    (a lock is a state, not what "Edit" does)."""
 
     icon: str
     text: str
     css: str = "dim-label"
     action: tuple[str, str, Callable[[], None]] | None = None
+    more: tuple[tuple[str, str, str, Callable[[], None]], ...] = ()  # (icon, label, tooltip, callback)
+    action_icon: str | None = None
 
 
 DIAGNOSTIC_ICONS = {"error": "dialog-error-symbolic", "warning": "dialog-warning-symbolic"}
@@ -257,11 +270,48 @@ def override_hint(ctx: AppContext, path: tuple, key: tuple, value) -> RowHint:
                     lambda: ctx.unset_overrides([key])))
 
 
-def row_hints(ctx: AppContext, b: OptionBinding) -> list[RowHint]:
-    """Notes shown on an option row: Umbriel's findings for its key, a runtime
-    override, then the restart note."""
+LOCKED_ICON = "changes-prevent-symbolic"
+EDIT_ICON = "document-edit-symbolic"
+SET_HERE_ICON = "edit-copy-symbolic"  # it copies the value into the main file
+
+
+def origin_hint(ctx: AppContext, b: OptionBinding, on_override: Callable[[], None] | None = None) -> RowHint | None:
+    """Where a value the row cannot change comes from: "Set in noctalia.toml" with "Edit"
+    (its line in the raw editor) and, for a locked row, "Set here" (copy the value
+    into the main file, which Umbriel applies last)."""
+    if b.foreign is not None:
+        tf, text = b.foreign, _("Set in {file}").format(file=b.foreign.path.name)
+        why = _("Included files are applied first and the main file last: "
+                "a value set in the main file overrides this one.")
+    elif b.shadowed is not None:
+        tf, text = b.shadowed, _("Overridden by {file}").format(file=b.shadowed.path.name)
+        why = _("Umbriel uses the value from that file, which is applied later.")
+    else:
+        return None
+    tooltip = _("Edit {file} in the raw editor").format(file=tf.path) + f"\n{why}"
+    more = ()
+    if b.foreign is not None and on_override is not None:
+        more = ((SET_HERE_ICON, _("Set here"),
+                 _("Copy the value into {file} and edit it there; the include stays as it is.").format(
+                     file=ctx.cfg.main.path.name), on_override),)
+    return RowHint(LOCKED_ICON if b.foreign is not None else "dialog-information-symbolic", text, "origin-hint",
+                   (_("Edit"), tooltip, lambda: ctx.show_location(str(tf.real_path), b.path)), more,
+                   action_icon=EDIT_ICON)
+
+
+def override_in_main(ctx: AppContext, b: OptionBinding) -> None:
+    """Write the value a locked row shows into the main file; from then on it wins there."""
+    if b.foreign is None:
+        return
+    ctx.set(ctx.cfg.main, b.path, ctx.cfg.effective(b.path))
+
+
+def row_hints(ctx: AppContext, b: OptionBinding, on_override: Callable[[], None] | None = None) -> list[RowHint]:
+    """Notes shown on an option row: where a locked value comes from, Umbriel's
+    findings for its key, a runtime override, then the restart note."""
     row_file = str(b.tf.real_path)
-    hints = [diagnostic_hint(it, row_file) for it in ctx.diagnostics.for_option(b.path, row_file)]
+    hints = [h for h in (origin_hint(ctx, b, on_override),) if h is not None]
+    hints += [diagnostic_hint(it, row_file) for it in ctx.diagnostics.for_option(b.path, row_file)]
     if (found := ctx.override_for(b.path)) is not None:
         hints.append(override_hint(ctx, b.path, *found))
     if restart.needs_restart(b.opt.path):
@@ -282,8 +332,16 @@ def _hint_icon(h: RowHint) -> Gtk.Image:
 def _hint_button(h: RowHint) -> Gtk.Button:
     """A hint with an action is one button: its icon and a short label (the hint text in the tooltip)."""
     label, tooltip, callback = h.action
-    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=h.icon, label=label), valign=Gtk.Align.CENTER,
+    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=h.action_icon or h.icon, label=label), valign=Gtk.Align.CENTER,
                      tooltip_text=f"{h.text}\n{tooltip}", css_classes=["flat", h.css, "row-hint-action"])
+    btn.update_property([Gtk.AccessibleProperty.LABEL], [f"{label}: {h.text}"])
+    btn.connect("clicked", lambda *_a: callback())
+    return btn
+
+
+def _more_button(h: RowHint, icon: str, label: str, tooltip: str, callback: Callable[[], None]) -> Gtk.Button:
+    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=icon, label=label), valign=Gtk.Align.CENTER,
+                     tooltip_text=tooltip, css_classes=["flat", "row-hint-action"])
     btn.update_property([Gtk.AccessibleProperty.LABEL], [f"{label}: {h.text}"])
     btn.connect("clicked", lambda *_a: callback())
     return btn
@@ -301,7 +359,12 @@ def _set_hint_icons(box: Gtk.Box, hints: list[RowHint]) -> None:
     while (child := box.get_first_child()) is not None:
         box.remove(child)
     for h in hints:
-        box.append(_hint_icon(h) if h.action is None else _hint_button(h))
+        if h.action is None or h.action_icon is not None:
+            box.append(_hint_icon(h))
+        if h.action is not None:
+            box.append(_hint_button(h))
+        for more in h.more:
+            box.append(_more_button(h, *more))
     box.set_visible(bool(hints))
 
 
@@ -359,17 +422,17 @@ def _bind_row(row: Gtk.Widget, b: OptionBinding, update: Callable[[], None]) -> 
 # --------------------------------------------------------------------------- diagnostics in a page
 
 
-def _descendants(widget: Gtk.Widget):
+def descendants(widget: Gtk.Widget):
     child = widget.get_first_child()
     while child is not None:
         yield child
-        yield from _descendants(child)
+        yield from descendants(child)
         child = child.get_next_sibling()
 
 
 def update_diagnostics(ctx: AppContext, root: Gtk.Widget) -> None:
     """Show the current ``ctx.diagnostics`` on the option rows and entry markers below ``root``."""
-    for w in list(_descendants(root)):
+    for w in list(descendants(root)):
         update = getattr(w, "update_hints", None)
         if update is not None:
             update()
@@ -401,7 +464,7 @@ def find_option_row(root: Gtk.Widget, path: tuple, file: str | None = None) -> G
     """The row below ``root`` that edits ``path`` (in ``file`` when keys are counted per file)."""
     path = tuple(path)
     fallback = None
-    for w in _descendants(root):
+    for w in descendants(root):
         if getattr(w, "option_path", None) != path:
             continue
         if file is None or os.path.realpath(w.option_file) == os.path.realpath(file):
@@ -474,13 +537,38 @@ def find_shown_row(root: Gtk.Widget, item: Located) -> Gtk.Widget | None:
     row = find_option_row(root, item.path, item.file)
     if row is not None:
         return row
-    for w in _descendants(root):
+    for w in descendants(root):
         prefix = getattr(w, "diag_prefix", None)
         if prefix is not None and item.path[:len(prefix)] == prefix and \
                 (item.file is None or not any(isinstance(seg, int) for seg in prefix)
                  or os.path.realpath(item.file) == os.path.realpath(w.diag_file)):
             return w
     return None
+
+
+def find_group(root: Gtk.Widget, schema_path: str) -> Gtk.Widget | None:
+    """The group below ``root`` that edits a list, map or table (``schema_path`` attribute)."""
+    return next((w for w in descendants(root) if getattr(w, "schema_path", None) == schema_path), None)
+
+
+def find_entry_row(root: Gtk.Widget, path: tuple, file: str | None = None) -> Gtk.Widget | None:
+    """The row below ``root`` for an entry of a list (``path`` ends with its index) or an option."""
+    path = tuple(path)
+    for w in descendants(root):
+        found = getattr(w, "diag_prefix", None) or getattr(w, "option_path", None)
+        where = getattr(w, "diag_file", None) or getattr(w, "option_file", None)
+        if found == path and (not file or where is None or os.path.realpath(where) == os.path.realpath(file)):
+            return w
+    return None
+
+
+def is_shown(widget: Gtk.Widget, root: Gtk.Widget | None = None) -> bool:
+    """Whether ``widget`` and every parent up to ``root`` are visible (a filter may hide them)."""
+    while widget is not None and widget is not root:
+        if not widget.get_visible():
+            return False
+        widget = widget.get_parent()
+    return True
 
 
 def shown_at_option(root: Gtk.Widget, item: Located) -> bool:
@@ -493,9 +581,7 @@ def _subtitle(ctx: AppContext, b: OptionBinding, hints: list[RowHint]) -> str:
     if desc:
         parts.append(esc(desc))
     parts += _hint_lines(hints)
-    if b.foreign is not None:
-        parts.append("<i>" + esc(_("Set in {file}").format(file=b.foreign.path.name)) + "</i>")
-    elif not b.is_set:
+    if b.foreign is None and not b.is_set:
         if b.opt.has_default and b.opt.default not in ("", [], None):
             parts.append("<small>" + esc(_("Default: {value}").format(value=_fmt(b.opt.default))) + "</small>")
         elif not b.opt.has_default and b.opt.type in ("int", "float", "bool"):
@@ -523,10 +609,28 @@ def _tooltip(ctx: AppContext, b: OptionBinding) -> str:
     return "\n".join(lines)
 
 
+def lock_row(row: Gtk.Widget, keep: list[Gtk.Widget]) -> None:
+    """Make a row read-only but keep ``keep`` (hint buttons, the docs button) usable:
+    an insensitive row would disable them as well."""
+    kept = set()
+    for w in keep:
+        kept.add(w)
+        kept.update(descendants(w))
+    for w in descendants(row):
+        if w not in kept and isinstance(w, (Gtk.Switch, Gtk.SpinButton, Gtk.Editable, Gtk.Button,
+                                            Gtk.MenuButton, Gtk.ColorDialogButton, Gtk.DropDown)):
+            w.set_sensitive(False)
+    if isinstance(row, Adw.ActionRow):
+        row.set_activatable(False)  # a switch or combo row would change its value on activation
+    row.add_css_class("locked-row")
+    row.locked = True
+
+
 def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refresh: Callable[[], None]):
     """Add reset + docs buttons and common texts to a row."""
     row.set_tooltip_markup(_tooltip(ctx, b))
-    hints = row_hints(ctx, b)
+    on_override = (lambda: (override_in_main(ctx, b), refresh())) if b.foreign is not None else None
+    hints = row_hints(ctx, b, on_override)
 
     def show_subtitle(hints: list[RowHint]) -> None:
         if isinstance(row, Adw.ActionRow):
@@ -542,16 +646,18 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
         icons = _add_hint_icons(row, hints)
 
         def update() -> None:
-            new = row_hints(ctx, b)
+            new = row_hints(ctx, b, on_override)
             show_subtitle(new)
             _set_hint_icons(icons, new)
 
         _bind_row(row, b, update)
         row.add_suffix(reset)
         row.add_suffix(docs)
-    add_try_menu(ctx, row, b)
-    if b.foreign is not None:
+        if b.foreign is not None:  # every control is in place by now
+            lock_row(row, [icons, docs])
+    elif b.foreign is not None:
         row.set_sensitive(False)
+    add_try_menu(ctx, row, b)
     return reset
 
 
@@ -725,7 +831,8 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
 def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> Adw.PreferencesRow:
     row = Adw.ExpanderRow(title=esc(title))
     values = list(b.value([]) or [])
-    hints = row_hints(ctx, b)
+    on_override = (lambda: (override_in_main(ctx, b), refresh())) if b.foreign is not None else None
+    hints = row_hints(ctx, b, on_override)
     first_line = [esc(", ".join(values)) if values else (esc(ctx.docs.describe(b.opt.path)) or _("empty"))]
 
     def subtitle(first: str) -> None:
@@ -740,16 +847,15 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
     icons = _add_hint_icons(row, hints)
 
     def update() -> None:
-        hints[:] = row_hints(ctx, b)
+        hints[:] = row_hints(ctx, b, on_override)
         subtitle(first_line[0])
         _set_hint_icons(icons, hints)
 
     _bind_row(row, b, update)
     row.add_suffix(reset)
-    row.add_suffix(doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key))
+    docs = doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key)
+    row.add_suffix(docs)
     add_try_menu(ctx, row, b)
-    if b.foreign is not None:
-        row.set_sensitive(False)
     sugg = suggestions(ctx, b.opt)
 
     def commit():
@@ -790,6 +896,9 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
     if sugg is not None:
         add.add_suffix(SuggestButton(lambda: suggestions(ctx, b.opt) or [], add_item))
     row.add_row(add)
+    if b.foreign is not None:
+        lock_row(row, [icons, docs])
+        add.set_activatable(False)
     return row
 
 
