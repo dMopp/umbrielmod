@@ -49,20 +49,25 @@ UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks (they 
 CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule", "layer_rule"}
 
 
-def _details(text: str) -> Gtk.Widget:
-    """Monospace, selectable text that breaks long paths and keys, scrollable when long."""
-    label = Gtk.Label(label=text, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, xalign=0,
-                      valign=Gtk.Align.START, css_classes=["monospace"])
+def _unselect_on_first_focus(label: Gtk.Label) -> Gtk.Label:
+    """A dialog focuses its first selectable label, and GTK then selects all of
+    it (gtk-label-select-on-focus): drop that once. Selecting with the mouse and
+    copying keep working."""
 
     def unselect(lbl, _pspec):
-        # The dialog focuses the label first, and GTK then selects all of it
-        # (gtk-label-select-on-focus): drop that once. Selecting with the mouse
-        # and copying keep working.
         if lbl.has_focus():
             lbl.disconnect(handler)
             GLib.idle_add(lambda: lbl.select_region(0, 0) or False)
 
     handler = label.connect("notify::has-focus", unselect)
+    return label
+
+
+def _details(text: str) -> Gtk.Widget:
+    """Monospace, selectable text that breaks long paths and keys, scrollable when long."""
+    label = _unselect_on_first_focus(Gtk.Label(label=text, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                                               selectable=True, xalign=0, valign=Gtk.Align.START,
+                                               css_classes=["monospace"]))
     return Gtk.ScrolledWindow(child=label, min_content_height=120, max_content_height=400,
                               propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
 
@@ -152,7 +157,7 @@ class MainWindow(Adw.ApplicationWindow):
         for code, name in i18n.available_languages().items():
             langs.append(name, f"win.language('{code}')")
         menu.append_submenu(_("Language"), langs)
-        if updater.is_managed():
+        if self._update_source() is not None:
             upd = Gio.Menu()
             upd.append(_("Check for updates"), "win.check-updates")
             upd.append(_("Check for updates automatically"), "win.auto-update")
@@ -502,9 +507,17 @@ class MainWindow(Adw.ApplicationWindow):
 
     # ----------------------------------------------------------------- self-update
 
+    @staticmethod
+    def _update_source() -> str | None:
+        """updater.install_source() when this installation can be checked for
+        updates: "managed" (installs them on request) or a package manager
+        (only says how to update); None for source checkouts and unknown ones."""
+        source = updater.install_source()
+        return source if source == "managed" or source in updater.PACKAGED else None
+
     def _update_checks_enabled(self) -> bool:
         """Look for updates on start and every few hours? (Never installs.)"""
-        return (updater.is_managed() and settings.get("auto_update", True) is not False
+        return (self._update_source() is not None and settings.get("auto_update", True) is not False
                 and os.environ.get("UMBRIELMOD_NO_UPDATE") != "1")
 
     @staticmethod
@@ -529,14 +542,16 @@ class MainWindow(Adw.ApplicationWindow):
 
     def check_updates(self, quiet: bool):
         """Look for a newer version and offer it in the banner. Never installs:
-        that needs a click on "Install" (``install_update``)."""
-        if not updater.is_managed():
+        that needs a click on "Install" (``install_update``). Package-manager
+        installations only get a hint on how to update (``show_update_help``)."""
+        source = MainWindow._update_source()
+        if source is None:
             return
         if not quiet:
             self.toast(_("Checking for updates…"))
 
         def work():
-            info = updater.check()
+            info = updater.check() if source == "managed" else updater.check_packaged(source)
             GLib.idle_add(done, info)
 
         def done(info):
@@ -559,17 +574,78 @@ class MainWindow(Adw.ApplicationWindow):
     def _offer_update(self, info: updater.UpdateInfo):
         MainWindow._update_offer = info
         self.update_banner.set_title(esc(_("Update {version} available").format(version=self._update_label(info))))
-        self.update_banner.set_button_label(_("Install"))
+        self.update_banner.set_button_label(_("Install") if info.source == "managed" else _("How to update?"))
         self.update_banner.set_revealed(True)
 
     def _on_update_banner(self):
         if MainWindow._update_installed:
             self.restart()
         elif MainWindow._update_offer is not None:
-            self.install_update(MainWindow._update_offer)
+            info = MainWindow._update_offer
+            if info.source == "managed":
+                self.install_update(info)
+            else:
+                self.show_update_help(info)
+
+    def show_update_help(self, info: updater.UpdateInfo):
+        """A package-manager installation: say how to update it there. Nothing
+        is installed from here. A dialog of its own: an AlertDialog is too
+        narrow for the commands."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=24, margin_end=24,
+                      margin_top=6, margin_bottom=24)
+        box.append(Gtk.Label(
+            label=_("You have {installed}, installed with {manager}. UmbrielMod does not update this installation "
+                    "itself – update it with {manager}:").format(
+                installed=info.local, manager=updater.source_name(info.source)),
+            wrap=True, xalign=0, margin_bottom=6))
+        for text, command in updater.upgrade_steps(info.source, info.ref):
+            box.append(Gtk.Label(label=text, wrap=True, xalign=0, margin_top=6, css_classes=["dim-label"]))
+            box.append(self._command_row(command))
+        url = f"{updater.REPO_URL.removesuffix('.git')}/releases/tag/{info.ref}"
+        notes = Gtk.Button(label=_("Release notes"), halign=Gtk.Align.CENTER, margin_top=12, css_classes=["pill"])
+        notes.connect("clicked", lambda _b: self.open_uri(url))
+        box.append(notes)
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        tv.set_content(Gtk.ScrolledWindow(child=box, propagate_natural_height=True,
+                                          hscrollbar_policy=Gtk.PolicyType.NEVER))
+        dlg = Adw.Dialog(title=_("Update {version} available").format(version=info.ref), content_width=620,
+                         child=tv)
+        dlg.present(self)
+
+    def _command_row(self, command: str) -> Gtk.Widget:
+        """A command in monospace with a button that copies it."""
+        label = _unselect_on_first_focus(Gtk.Label(label=command, selectable=True, wrap=True,
+                                                   wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, hexpand=True,
+                                                   margin_start=12, margin_top=8, margin_bottom=8,
+                                                   css_classes=["monospace"]))
+        copy = Gtk.Button(icon_name="edit-copy-symbolic", tooltip_text=_("Copy"), valign=Gtk.Align.CENTER,
+                          margin_end=6, css_classes=["flat"])
+
+        def copied(btn):
+            # said on the button: a toast would appear behind the dialog
+            self.get_clipboard().set(command)
+            btn.set_icon_name("object-select-symbolic")
+            btn.set_tooltip_text(_("Copied"))
+
+            def back():
+                btn.set_icon_name("edit-copy-symbolic")
+                btn.set_tooltip_text(_("Copy"))
+                return False
+
+            GLib.timeout_add_seconds(2, back)
+
+        copy.connect("clicked", copied)
+        row = Gtk.Box(spacing=6, css_classes=["card"])
+        row.append(label)
+        row.append(copy)
+        return row
 
     def install_update(self, info: updater.UpdateInfo):
         """Install an offered update – only ever called from the user's click."""
+        if info.source != "managed":  # a package manager updates this installation, not UmbrielMod
+            self.show_update_help(info)
+            return
         if info.channel == "release":
             self._run_update(info, allow_unsigned=False)
             return

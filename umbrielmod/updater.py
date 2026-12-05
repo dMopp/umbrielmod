@@ -17,13 +17,21 @@ version's ``install.sh --install --skip-deps``. Development builds from the
 branch channel are not signed; they are only installed on an explicit request
 (``allow_unsigned``) after a warning. The running app keeps working (all
 modules are already imported); a restart picks up the new version.
+
+Installations made by a package manager (Nix, an AUR package, pip/pipx/uv)
+never update themselves: ``install_source()`` tells them apart, and
+``check_packaged()`` only looks up the newest release tag of ``REPO_URL`` so the
+app can say how to update with that package manager. ``apply()`` refuses to run
+for them.
 """
 
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from contextlib import contextmanager
@@ -37,6 +45,14 @@ ROOT = Path(__file__).resolve().parent.parent
 _ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
 RELEASE_TAG = re.compile(r"v\d+(\.\d+)*")
 SIGNERS = Path("data") / "allowed_signers"  # release signing keys, relative to the install
+REPO_URL = "https://github.com/dMopp/umbrielmod.git"
+# where an installation came from; the packaged ones only get a hint, never an install
+PACKAGED = ("nix", "aur", "pip")
+# a package build may name its package manager in this file next to the modules
+PACKAGE_MARKER = "PACKAGED_BY"
+NIX_STORE = Path("/nix/store")
+SYSTEM_PREFIXES = (Path("/usr"),)  # site-packages here belong to the system package manager
+PIP_INSTALLERS = ("pip", "pipx", "uv")
 
 
 @dataclass
@@ -45,6 +61,7 @@ class UpdateInfo:
     ref: str  # tag (vX.Y.Z) or branch name to install
     local: str  # installed version or commit
     remote: str  # newest version or commit
+    source: str = "managed"  # install_source() of the installation the check was made for
 
     @property
     def available(self) -> bool:
@@ -78,6 +95,55 @@ def is_managed(root: Path = ROOT) -> bool:
     return os.environ.get("UMBRIELMOD_MANAGED") == "1" and (root / ".git").exists()
 
 
+def _pacman_owns(path: Path) -> bool:
+    if shutil.which("pacman") is None:
+        return False
+    try:
+        proc = subprocess.run(["pacman", "-Qqo", str(path)], capture_output=True, env=_ENV, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0
+
+
+def _pip_installer(root: Path) -> str:
+    """The INSTALLER of the umbrielmod distribution in ``root`` ("" if none),
+    or "" for an editable install (that is a source checkout)."""
+    from importlib import metadata
+
+    for dist in metadata.distributions(path=[str(root)]):
+        if (dist.metadata["Name"] or "").lower() != "umbrielmod":
+            continue
+        try:
+            direct = json.loads(dist.read_text("direct_url.json") or "{}")
+        except ValueError:
+            direct = {}
+        if isinstance(direct, dict) and (direct.get("dir_info") or {}).get("editable"):
+            return ""
+        return (dist.read_text("INSTALLER") or "").strip().lower()
+    return ""
+
+
+def install_source(root: Path = ROOT) -> str:
+    """Where this installation came from: "managed" (install.sh, updates
+    itself), "nix", "aur", "pip" (pip, pipx or uv – these only get a hint),
+    "dev" (a source checkout) or "unknown" (e.g. a distribution package)."""
+    if is_managed(root):
+        return "managed"
+    try:
+        marker = (root / "umbrielmod" / PACKAGE_MARKER).read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        marker = ""
+    if marker in PACKAGED:
+        return marker
+    if root == NIX_STORE or NIX_STORE in root.parents:
+        return "nix"
+    if root.name not in ("site-packages", "dist-packages"):
+        return "dev" if (root / "pyproject.toml").exists() else "unknown"
+    if any(prefix in root.parents for prefix in SYSTEM_PREFIXES) and _pacman_owns(root / "umbrielmod" / "__init__.py"):
+        return "aur"
+    return "pip" if _pip_installer(root) in PIP_INSTALLERS else "unknown"
+
+
 def _git(root: Path, *args: str, timeout: float = 20) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8", errors="replace", env=_ENV, timeout=timeout)
 
@@ -90,9 +156,10 @@ def branch(root: Path = ROOT) -> str:
     return out if out and out != "HEAD" else "main"
 
 
-def latest_release(root: Path = ROOT, timeout: float = 10) -> str | None:
-    """Newest ``X.Y.Z`` from the origin's ``vX.Y.Z`` tags ("" when none)."""
-    proc = _git(root, "ls-remote", "--tags", "--refs", "origin", "v*", timeout=timeout)
+def latest_release(root: Path = ROOT, timeout: float = 10, remote: str = "origin") -> str | None:
+    """Newest ``X.Y.Z`` from the remote's ``vX.Y.Z`` tags ("" when none, None
+    when the remote could not be asked)."""
+    proc = _git(root, "ls-remote", "--tags", "--refs", remote, "v*", timeout=timeout)
     if proc.returncode != 0:
         return None
     versions = []
@@ -144,6 +211,62 @@ def check(root: Path = ROOT, timeout: float = 10) -> UpdateInfo | None:
     return UpdateInfo("branch", br, local, remote)
 
 
+def installed_version() -> str:
+    """``__version__``; ``UMBRIELMOD_TEST_VERSION`` pretends an older one so the
+    update hint of a packaged build can be tried out (tests only)."""
+    from . import __version__
+
+    return os.environ.get("UMBRIELMOD_TEST_VERSION") or __version__
+
+
+def check_packaged(source: str, url: str = REPO_URL, timeout: float = 10) -> UpdateInfo | None:
+    """For a package-manager installation: is a newer release tagged than the
+    installed version? Needs no checkout, only git (``git ls-remote`` against
+    ``url``); returns None when that is not possible (offline, no git).
+    Pre-releases do not count, and a build of ``main`` between two releases is
+    only told about a release that is newer than its ``__version__``."""
+    try:
+        # ls-remote with a URL needs no repository; -C / keeps it away from any checkout
+        latest = latest_release(Path("/"), timeout, remote=url)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if latest is None:
+        return None
+    return UpdateInfo("release", f"v{latest}" if latest else "", installed_version(), latest, source)
+
+
+def source_name(source: str) -> str:
+    """The package manager of an installation, for "installed with {name}"."""
+    return {"nix": "Nix", "aur": "pacman (AUR)", "pip": _("pip, pipx or uv")}.get(source, source)
+
+
+def upgrade_steps(source: str, version: str) -> list[tuple[str, str]]:
+    """How to update a package-manager installation to ``version`` (vX.Y.Z):
+    (explanation, command to copy) per way of installing."""
+    if source == "nix":
+        return [
+            (_("NixOS: in the folder of your system flake, update the umbrielmod input and rebuild"),
+             "nix flake update umbrielmod\nsudo nixos-rebuild switch --flake ."),
+            (_("Home Manager on its own: in the folder of its flake"),
+             "nix flake update umbrielmod\nhome-manager switch --flake ."),
+            (_("Installed with nix profile"), "nix profile upgrade umbrielmod"),
+        ]
+    if source == "aur":
+        return [
+            (_("With your AUR helper, for example paru"), "paru -Syu umbrielmod"),
+            (_("or yay"), "yay -Syu umbrielmod"),
+        ]
+    if source == "pip":
+        # the release tag itself: an upgrade by name would keep a pinned tag (or look on PyPI)
+        spec = f'"git+{REPO_URL}@{version}"'
+        return [
+            (_("Installed with pipx"), f"pipx install --force {spec}"),
+            (_("Installed with uv"), f"uv tool install --force {spec}"),
+            (_("Installed with pip"), f"pip install --upgrade {spec}"),
+        ]
+    return []
+
+
 class VerificationError(Exception):
     """A release tag without a valid signature from a trusted key."""
 
@@ -170,7 +293,11 @@ def apply(info: UpdateInfo, root: Path = ROOT, *, allow_unsigned: bool = False) 
 
     A release is installed only if its tag verifies against the signing keys
     of the installed version. The unsigned branch channel needs
-    ``allow_unsigned=True`` (an explicit user decision after a warning)."""
+    ``allow_unsigned=True`` (an explicit user decision after a warning).
+    Installations made by a package manager are never touched: they are
+    updated with that package manager."""
+    if info.source != "managed" or install_source(root) in PACKAGED:
+        return False, _("This installation is managed by a package manager; update it there.")
     log: list[str] = []
     try:
         if info.channel == "release":

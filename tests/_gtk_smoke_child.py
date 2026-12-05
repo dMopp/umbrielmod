@@ -639,6 +639,103 @@ def check_rules_from_open(work: Path) -> None:
     spin()
 
 
+UPDATE_SCHEMA = {"options": [
+    {"path": "general", "type": "table"},
+    {"path": "general.autostart", "type": "string_array", "default": []},
+]}
+
+
+def check_update_hint(work: Path) -> None:
+    """5m: a Nix installation is told about a new release and how to update; nothing is installed."""
+    from umbrielmod import updater
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    def fail(*_a, **_k):
+        raise AssertionError("a package installation must never update itself")
+
+    info = updater.UpdateInfo("release", "v9.9.9", "0.6.1", "9.9.9", "nix")
+    updater.install_source = lambda root=None: "nix"
+    updater.check = fail
+    updater.apply = fail
+    updater.check_packaged = lambda source, *a, **k: info
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text('[general]\nautostart = ["kitty"]\n')
+    ctx = AppContext(Config(cfg_path), Schema(UPDATE_SCHEMA), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    toasts: list[Adw.Toast] = []
+    win.toasts.add_toast = toasts.append
+    opened: list[str] = []
+    win.open_uri = opened.append
+    win.present()
+    spin(300)
+
+    # the menu offers the checks, as for install.sh installations
+    menu = win.sidebar.get_ancestor(Adw.ToolbarView)
+    button = next(w for w in descendants(menu) if isinstance(w, Gtk.MenuButton))
+    model = button.get_menu_model()
+    labels = []
+    for i in range(model.get_n_items()):
+        section = model.get_item_link(i, "section")
+        for m in [model] if section is None else [section]:
+            for j in range(m.get_n_items()):
+                label = m.get_item_attribute_value(j, "label", GLib.VariantType.new("s"))
+                labels.append(label.get_string() if label else "")
+    assert "Check for updates" in labels and "Check for updates automatically" in labels, labels
+
+    win.check_updates(quiet=False)  # the start-up check is off in tests (UMBRIELMOD_NO_UPDATE)
+    loop_until = GLib.get_monotonic_time() + 5_000_000
+    while not win.update_banner.get_revealed() and GLib.get_monotonic_time() < loop_until:
+        spin(50)
+    assert win.update_banner.get_revealed()
+    assert win.update_banner.get_title() == "Update v9.9.9 available", win.update_banner.get_title()
+    assert win.update_banner.get_button_label() == "How to update?", win.update_banner.get_button_label()
+
+    win.update_banner.emit("button-clicked")
+    spin()
+    dlg = win.get_visible_dialog()
+    assert isinstance(dlg, Adw.Dialog) and not isinstance(dlg, Adw.AlertDialog), dlg
+    assert dlg.get_title() == "Update v9.9.9 available", dlg.get_title()
+    widgets = list(descendants(dlg))
+    body = next(w for w in widgets if isinstance(w, Gtk.Label) and "0.6.1" in w.get_label())
+    assert "Nix" in body.get_label(), body.get_label()
+    buttons = [w for w in widgets if isinstance(w, Gtk.Button)]
+    assert not [b for b in buttons if (b.get_label() or "") in ("Install", "Installieren")], "never an install button"
+    commands = [w for w in widgets if isinstance(w, Gtk.Label) and w.get_selectable()]
+    assert [c.get_label() for c in commands] == ["nix flake update umbrielmod\nsudo nixos-rebuild switch --flake .",
+                                                 "nix flake update umbrielmod\nhome-manager switch --flake .",
+                                                 "nix profile upgrade umbrielmod"], [c.get_label() for c in commands]
+    commands[0].grab_focus()  # what the dialog does when the window is active; GTK then selects all
+    spin()
+    assert not any(c.get_selection_bounds()[0] for c in commands), "no command opens selected"
+    copy = next(b for b in buttons if b.get_icon_name() == "edit-copy-symbolic")
+    copy.emit("clicked")
+    spin()
+    pasted: list[str] = []
+    clipboard = win.get_clipboard()
+    clipboard.read_text_async(None, lambda cb, res: pasted.append(cb.read_text_finish(res)))
+    spin(300)
+    assert pasted == [commands[0].get_label()], pasted
+    assert copy.get_icon_name() == "object-select-symbolic" and copy.get_tooltip_text() == "Copied"
+    notes = next(b for b in buttons if b.get_label() == "Release notes")
+    notes.emit("clicked")
+    assert opened == ["https://github.com/dMopp/umbrielmod/releases/tag/v9.9.9"], opened
+    dlg.force_close()
+    spin()
+    win.install_update(info)  # even a direct call only shows the how-to
+    spin()
+    assert isinstance(win.get_visible_dialog(), Adw.Dialog)
+    win.get_visible_dialog().force_close()
+    win.close()
+    spin()
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():
