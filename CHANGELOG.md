@@ -19,6 +19,13 @@ that section into the next version.
   breaks the Nix build (and its sandboxed test run) is caught before it is
   merged.
 
+### Changed
+
+- The README is up to date with 0.7.0: shorter, one section on updates for
+  every kind of installation, current screenshots taken with an example
+  configuration, and new ones of the search and of *Review changes* (also in
+  the AppStream metadata).
+
 ## [0.7.0] - 2026-12-05
 
 ### Added
