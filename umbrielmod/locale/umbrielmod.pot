@@ -54,23 +54,23 @@ msgstr ""
 msgid "Changed outside UmbrielMod since it was loaded:\n{files}"
 msgstr ""
 
-#: umbrielmod/context.py:146
+#: umbrielmod/context.py:144
 msgid "Applied temporarily, not saved"
 msgstr ""
 
-#: umbrielmod/context.py:135
+#: umbrielmod/context.py:133
 msgid "Temporary change removed"
 msgstr ""
 
-#: umbrielmod/context.py:136
+#: umbrielmod/context.py:134
 msgid "Temporary changes removed"
 msgstr ""
 
-#: umbrielmod/context.py:138
+#: umbrielmod/context.py:136
 msgid "Could not unset: {message}"
 msgstr ""
 
-#: umbrielmod/context.py:148
+#: umbrielmod/context.py:146
 msgid "Umbriel refused the value: {message}"
 msgstr ""
 
@@ -416,7 +416,7 @@ msgid "(optional)"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:221
-#: umbrielmod/widgets.py:288
+#: umbrielmod/widgets.py:280
 msgid "Overridden by {file}"
 msgstr ""
 
@@ -735,12 +735,12 @@ msgid "Invalid"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:511
+#: umbrielmod/widgets.py:503
 msgid "Error"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:511
+#: umbrielmod/widgets.py:503
 msgid "Warning"
 msgstr ""
 
@@ -930,7 +930,7 @@ msgstr ""
 
 #: umbrielmod/pages/schema_page.py:116
 #: umbrielmod/pages/shaders.py:668
-#: umbrielmod/widgets.py:299
+#: umbrielmod/widgets.py:291
 msgid "Open"
 msgstr ""
 
@@ -1479,16 +1479,16 @@ msgstr ""
 msgid "The release {tag} is not signed by a trusted key. The update was not installed."
 msgstr ""
 
-#: umbrielmod/widgets.py:285
+#: umbrielmod/widgets.py:277
 msgid "Included files are applied first and the main file last: a value set in the main file overrides this one."
 msgstr ""
 
-#: umbrielmod/widgets.py:380
+#: umbrielmod/widgets.py:372
 msgid "Try temporarily"
 msgstr ""
 
-#: umbrielmod/widgets.py:639
-#: umbrielmod/widgets.py:842
+#: umbrielmod/widgets.py:631
+#: umbrielmod/widgets.py:834
 msgid "Reset to default (removes the key)"
 msgstr ""
 
@@ -1500,19 +1500,19 @@ msgstr ""
 msgid "Set with “umbriel config set”, applies until Umbriel exits. Click to unset."
 msgstr ""
 
-#: umbrielmod/widgets.py:289
+#: umbrielmod/widgets.py:281
 msgid "Umbriel uses the value from that file, which is applied later."
 msgstr ""
 
-#: umbrielmod/widgets.py:737
+#: umbrielmod/widgets.py:729
 msgid "Not set"
 msgstr ""
 
-#: umbrielmod/widgets.py:789
+#: umbrielmod/widgets.py:781
 msgid "TOML value, e.g. \"text\", 1.5, [1, 2] or { a = 1 }"
 msgstr ""
 
-#: umbrielmod/widgets.py:884
+#: umbrielmod/widgets.py:876
 msgid "Add entry"
 msgstr ""
 
@@ -1548,28 +1548,28 @@ msgstr ""
 msgid "Temporary ({key})"
 msgstr ""
 
-#: umbrielmod/widgets.py:295
+#: umbrielmod/widgets.py:287
 msgid "Set here"
 msgstr ""
 
-#: umbrielmod/widgets.py:318
+#: umbrielmod/widgets.py:310
 msgid "Takes effect after restarting Umbriel"
 msgstr ""
 
-#: umbrielmod/widgets.py:513
+#: umbrielmod/widgets.py:505
 msgid "Show"
 msgstr ""
 
-#: umbrielmod/widgets.py:514
+#: umbrielmod/widgets.py:506
 msgid "Go to the option or the line in the raw editor"
 msgstr ""
 
-#: umbrielmod/widgets.py:833
-#: umbrielmod/widgets.py:860
+#: umbrielmod/widgets.py:825
+#: umbrielmod/widgets.py:852
 msgid "empty"
 msgstr ""
 
-#: umbrielmod/widgets.py:878
+#: umbrielmod/widgets.py:870
 msgid "Remove"
 msgstr ""
 
@@ -1593,44 +1593,44 @@ msgstr ""
 msgid "{message} (in {file}, line {line})"
 msgstr ""
 
-#: umbrielmod/widgets.py:284
+#: umbrielmod/widgets.py:276
 msgid "Set in {file}"
 msgstr ""
 
-#: umbrielmod/widgets.py:598
+#: umbrielmod/widgets.py:590
 msgid "Range: {min} – {max}"
 msgstr ""
 
-#: umbrielmod/widgets.py:737
+#: umbrielmod/widgets.py:729
 msgid "Default ({value})"
 msgstr ""
 
-#: umbrielmod/widgets.py:936
+#: umbrielmod/widgets.py:928
 msgid "Add option"
 msgstr ""
 
-#: umbrielmod/widgets.py:296
+#: umbrielmod/widgets.py:288
 msgid "Copy the value into {file} and edit it there; the include stays as it is."
 msgstr ""
 
-#: umbrielmod/widgets.py:600
-#: umbrielmod/widgets.py:583
+#: umbrielmod/widgets.py:592
+#: umbrielmod/widgets.py:575
 msgid "Default: {value}"
 msgstr ""
 
-#: umbrielmod/widgets.py:605
+#: umbrielmod/widgets.py:597
 msgid "Right-click: try temporarily"
 msgstr ""
 
-#: umbrielmod/widgets.py:864
+#: umbrielmod/widgets.py:856
 msgid "Entry {n}"
 msgstr ""
 
-#: umbrielmod/widgets.py:585
+#: umbrielmod/widgets.py:577
 msgid "Not set – Umbriel decides"
 msgstr ""
 
-#: umbrielmod/widgets.py:603
+#: umbrielmod/widgets.py:595
 msgid "Description taken from {path}"
 msgstr ""
 
