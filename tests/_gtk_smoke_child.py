@@ -485,6 +485,160 @@ def check_restart_hint(work: Path) -> None:
     spin()
 
 
+RULES_SCHEMA = {"options": [  # the rule keys of Umbriel 0.1.0's schema that the check needs
+    {"path": "general", "type": "table"},
+    {"path": "general.autostart", "type": "string_array", "default": []},
+    {"path": "window_rule", "type": "array_of_tables"},
+    {"path": "window_rule[].match", "type": "table"},
+    {"path": "window_rule[].match.app_id", "type": "string_or_string_array", "format": "regex"},
+    {"path": "window_rule[].match.title", "type": "string_or_string_array", "format": "regex"},
+    {"path": "window_rule[].opacity", "type": "float", "min": 0.0, "max": 1.0},
+    {"path": "layer_rule", "type": "array_of_tables"},
+    {"path": "layer_rule[].blur", "type": "bool"},
+    {"path": "layer_rule[].match", "type": "table"},
+    {"path": "layer_rule[].match.layer", "type": "enum", "values": ["background", "bottom", "top", "overlay"]},
+    {"path": "layer_rule[].match.namespace", "type": "string_or_string_array", "format": "regex"},
+]}
+
+
+def check_rules_from_open(work: Path) -> None:
+    """5g: a layer rule from an open layer; a window rule by app ID, title or both."""
+    import tomllib
+
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.pages.rules import LayerRulesPage, WindowRulesPage
+    from umbrielmod.schema import Schema
+    from umbrielmod.widgets import SuggestButton
+    from umbrielmod.window import MainWindow
+
+    fixtures = Path(__file__).resolve().parent / "fixtures"
+    open_windows = umbriel.parse_windows_event((fixtures / "umbriel-windows-event.json").read_text())
+    open_layers = umbriel.parse_layers_json((fixtures / "umbriel-layers.json").read_text())
+    umbriel.windows = lambda: open_windows  # never the session's windows and layers
+    umbriel.layers = lambda: open_layers
+    umbriel.check = lambda path: umbriel.Validation([], "")  # no umbriel binary needed to save
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text('[general]\nautostart = ["kitty"]\n')
+    ctx = AppContext(Config(cfg_path), Schema(RULES_SCHEMA), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    toasts: list[str] = []
+    win.toast = toasts.append
+    ctx.toast = toasts.append
+    win.present()
+    spin(400)
+
+    def rules(section: str) -> list[dict]:
+        return [e["match"] for e in tomllib.loads(ctx.cfg.main.as_string()).get(section, [])]
+
+    def picker(page) -> SuggestButton:
+        button = next(w for w in descendants(page) if isinstance(w, SuggestButton) and w.get_child() is not None
+                      and isinstance(w.get_child(), Adw.ButtonContent))
+        assert button.get_tooltip_text(), "the picker explains itself"
+        return button
+
+    def entries(button: SuggestButton) -> list[tuple[str, str]]:
+        button.popup()
+        spin()
+        rows = []
+        while (row := button._list.get_row_at_index(len(rows))) is not None:
+            rows.append(tuple(w.get_text() for w in descendants(row) if isinstance(w, Gtk.Label)))
+        return rows
+
+    def pick(button: SuggestButton, index: int) -> None:
+        button._list.emit("row-activated", button._list.get_row_at_index(index))
+        spin()
+
+    def answer(response: str, by: str | None = None) -> Adw.AlertDialog:
+        dlg = win.get_visible_dialog()
+        assert isinstance(dlg, Adw.AlertDialog), dlg
+        if by:
+            dlg.checks[by].set_active(True)
+        dlg.emit("response", response)
+        dlg.force_close()
+        spin()
+        return dlg
+
+    # layer rules have a page of their own (no longer the generic schema page)
+    win.sidebar.select_row(win._row_of("layer_rule"))
+    spin()
+    page = win._pages["layer_rule"]
+    assert isinstance(page, LayerRulesPage), page
+    button = picker(page)
+    assert button.get_child().get_label() == "From open layer"
+    assert entries(button) == [
+        ("wallpaper", "background layer on HDMI-A-1"), ("bar-top", "top layer on HDMI-A-1, DP-1"),
+        ("bar-bottom", "top layer on HDMI-A-1"), ("dock", "top layer on HDMI-A-1"),
+        ("launcher", "overlay layer on HDMI-A-1"),
+    ]
+    pick(button, 1)
+    assert rules("layer_rule") == [{"namespace": "^bar-top$"}], rules("layer_rule")
+    assert toasts[-1] == "Rule for layer bar-top created", toasts
+    assert win.get_visible_dialog() is None
+
+    # window rules: two windows of one app stay two entries; the dialog offers app ID, title or both
+    win.sidebar.select_row(win._row_of("window_rule"))
+    spin()
+    page = win._pages["window_rule"]
+    assert isinstance(page, WindowRulesPage), page
+    button = picker(page)
+    assert button.get_child().get_label() == "From open window"
+    assert entries(button) == [
+        ("org.example.Browser", "Example Domain — Browser"),
+        ("org.example.Browser", "Release notes (v2.0) — Browser"),
+        ("terminal", "~/src: make [1/2]"),
+    ]
+    pick(button, 1)
+    dlg = win.get_visible_dialog()
+    assert isinstance(dlg, Adw.AlertDialog) and dlg.checks["app_id"].get_active(), "app ID is the default"
+    # the monospace markup is not returned by every libadwaita version
+    previews = [r.get_subtitle().removeprefix("<tt>").removesuffix("</tt>")
+                for r in descendants(dlg.get_extra_child()) if isinstance(r, Adw.ActionRow)]
+    assert previews == [r"app_id = ^org\.example\.Browser$",
+                        r"title = ^Release notes \(v2\.0\) — Browser$",
+                        "app_id = ^org\\.example\\.Browser$\ntitle = ^Release notes \\(v2\\.0\\) — Browser$"], previews
+    answer("create", "title")
+    assert rules("window_rule") == [{"title": r"^Release notes \(v2\.0\) — Browser$"}], rules("window_rule")
+    assert toasts[-1] == "Rule for window title “Release notes (v2.0) — Browser” created", toasts
+
+    entries(button)
+    pick(button, 2)
+    answer("cancel", "both")
+    assert len(rules("window_rule")) == 1, "cancel creates nothing"
+    entries(button)
+    pick(button, 2)
+    answer("create", "both")
+    assert rules("window_rule")[1] == {"app_id": "^terminal$", "title": r"^~/src: make \[1/2\]$"}
+    assert toasts[-1] == "Rule for terminal with title “~/src: make [1/2]” created", toasts
+    entries(button)
+    pick(button, 0)
+    answer("create")  # the default
+    assert rules("window_rule")[2] == {"app_id": r"^org\.example\.Browser$"}
+    assert toasts[-1] == "Rule for org.example.Browser created (Example Domain — Browser)", toasts
+
+    # a window without a title gets its rule at once, one with nothing to match none
+    open_windows[:] = [{"app_id": "foot", "title": ""}, {"app_id": "", "title": ""}]
+    assert entries(button) == [("foot",), ("(no app ID)",)]
+    pick(button, 0)
+    assert win.get_visible_dialog() is None and rules("window_rule")[3] == {"app_id": "^foot$"}
+    pick(button, 1)
+    assert win.get_visible_dialog() is None and len(rules("window_rule")) == 4
+    assert toasts[-1] == "This window has neither an app ID nor a title", toasts
+
+    # saved as written
+    assert win.save()
+    saved = tomllib.loads(cfg_path.read_text())
+    assert [r["match"] for r in saved["window_rule"]] == rules("window_rule")
+    assert saved["layer_rule"] == [{"match": {"namespace": "^bar-top$"}}]
+    win.close()
+    spin()
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():

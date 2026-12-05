@@ -460,12 +460,77 @@ def windows() -> list[dict]:
         proc.kill()
         proc.wait()
         proc.stdout.close()
+    return parse_windows_event(line.split(b"\n", 1)[0].decode("utf-8", "replace"))
+
+
+def parse_windows_event(text: str) -> list[dict]:
+    """The windows of one `umbriel subscribe windows` event (``{"event": …, "data": [...]}``)."""
     try:
-        data = json.loads(line.split(b"\n", 1)[0].decode("utf-8", "replace"))
+        data = json.loads(text)
     except ValueError:
         return []
     items = data.get("data") if isinstance(data, dict) else None
     return [w for w in items if isinstance(w, dict)] if isinstance(items, list) else []
+
+
+# --------------------------------------------------------------------------- layers
+
+LAYERS = ("background", "bottom", "top", "overlay")  # layer-shell layers, bottom to top
+
+
+@dataclass(frozen=True)
+class Layer:
+    """One layer-shell surface (bar, dock, launcher, wallpaper …) of `umbriel layers --json`."""
+
+    namespace: str
+    layer: str = ""  # one of LAYERS, or "" when Umbriel did not say
+    output: str = ""
+    anchor: tuple[str, ...] = ()
+    keyboard_interactivity: str = ""
+    mapped: bool = True
+    focused: bool = False
+
+
+def parse_layers_json(text: str) -> list[Layer] | None:
+    """Layer surfaces from `umbriel layers --json`; None if ``text`` is not that output.
+
+    Also takes the IPC reply itself (``{"ok": [...]}``). Entries without a
+    namespace are left out: a layer rule cannot name them."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if isinstance(data, dict) and "ok" in data:
+        data = data["ok"]
+    if not isinstance(data, list):
+        return None
+    layers: list[Layer] = []
+    for item in data:
+        if not isinstance(item, dict) or not _text(item.get("namespace")):
+            continue
+        anchor = item.get("anchor") if isinstance(item.get("anchor"), list) else []
+        layer = _text(item.get("layer"))
+        layers.append(Layer(
+            namespace=item["namespace"],
+            layer=layer if layer in LAYERS else "",
+            output=_text(item.get("output")),
+            anchor=tuple(a for a in anchor if isinstance(a, str)),
+            keyboard_interactivity=_text(item.get("keyboard_interactivity")),
+            mapped=item.get("mapped") is not False,
+            focused=item.get("focused") is True,
+        ))
+    return layers
+
+
+def layers() -> list[Layer]:
+    """Open layer surfaces; empty without a compositor or with an Umbriel that has no `layers --json`."""
+    try:
+        proc = _run("layers", "--json")
+    except UmbrielError:
+        return []
+    if proc.returncode != 0:
+        return []
+    return parse_layers_json(proc.stdout) or []
 
 
 _COMPOSITOR_NAMES = (BINARY, f".{BINARY}-wrapped")  # Nix wraps the binary
