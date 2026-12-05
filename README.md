@@ -161,7 +161,9 @@ version you have installed and refuses unsigned or foreign-signed releases;
 only then does it run the new version's installer and offer a restart. Turn the
 checks off under *Menu → Check for updates automatically*, check manually with
 *Menu → Check for updates*, or set `UMBRIELMOD_NO_UPDATE=1`. Only installations
-made by the installer update themselves; source checkouts never do.
+made by the installer update themselves; package installations only say how to
+update (see [Updates by kind of installation](#updates-by-kind-of-installation)),
+and source checkouts never do.
 
 Installer options: `--install` (non-interactive: asks nothing and answers
 "no"), `--yes` (agree to installing system packages with sudo and uv from
@@ -191,7 +193,8 @@ environment.systemPackages = [ inputs.umbrielmod.packages.${pkgs.system}.default
 ```
 
 An overlay is available as `umbrielmod.overlays.default`. Nix installations do
-not update themselves; update with `nix profile upgrade umbrielmod` or `nix flake update`.
+not update themselves; they tell you about a new release and how to update (see
+[Updates by kind of installation](#updates-by-kind-of-installation)).
 `umbriel` still has to be on `PATH`, and Noctalia's icon font is found through
 `XDG_DATA_DIRS` or next to the `noctalia` binary.
 
@@ -219,6 +222,35 @@ makepkg -si
 
 `umbriel` comes from the AUR (`umbriel-git`); install it first, or build with
 an AUR helper that resolves it.
+
+### Updates by kind of installation
+
+Only installations made by `install.sh` update themselves (after you click
+*Install*, see [Updates](#updates)). Installations from a package manager are
+updated with that package manager; UmbrielMod checks for new releases the same
+way – on start, every six hours and with *Menu → Check for updates*, switched
+off like above – and shows *Update vX.Y.Z available* with **How to update?**,
+which lists the commands to copy. It never installs anything there.
+
+| Installed with | Update with |
+| --- | --- |
+| `install.sh` | *Install* in the app |
+| Nix flake (NixOS) | in the folder of your system flake: `nix flake update umbrielmod`, then `sudo nixos-rebuild switch --flake .` |
+| Nix flake (Home Manager on its own) | `nix flake update umbrielmod`, then `home-manager switch --flake .` |
+| `nix profile` | `nix profile upgrade umbrielmod` |
+| AUR | your AUR helper, e.g. `paru -Syu umbrielmod` |
+| pipx / uv / pip | `pipx install --force "git+https://github.com/dMopp/umbrielmod.git@vX.Y.Z"` (or `uv tool install --force …`, `pip install --upgrade …`) |
+| source checkout | `git pull` – no hint |
+
+The check is one `git ls-remote` against
+`https://github.com/dMopp/umbrielmod.git` and needs `git` (the Nix package and
+the PKGBUILD bring it); without git or network it stays silent. Only release
+tags count, no pre-releases. The flake input follows `main`, so a build made
+between two releases already carries the next version number and is only told
+about a release that is newer than that. UmbrielMod recognises the kind of
+installation by its location (the Nix store), a `PACKAGED_BY` file the PKGBUILD
+writes next to the modules (or `pacman -Qo`), and the `INSTALLER` record of
+pip, pipx and uv.
 
 ### Requirements
 

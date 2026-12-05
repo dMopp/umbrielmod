@@ -73,6 +73,11 @@ check() {
 package() {
   cd "$pkgname"
   python -m installer --destdir="$pkgdir" dist/*.whl
+  # tells UmbrielMod that pacman updates it: new releases get a hint, never a self-update
+  local pkg
+  for pkg in "$pkgdir"/usr/lib/python3*/site-packages/umbrielmod; do
+    printf 'aur\n' > "$pkg/PACKAGED_BY"
+  done
   install -Dm644 data/io.github.umbrielmod.desktop -t "$pkgdir/usr/share/applications"
   install -Dm644 data/io.github.umbrielmod.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
   # AppStream metadata exists from 0.7.0 on
