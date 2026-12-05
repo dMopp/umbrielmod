@@ -338,11 +338,12 @@ class MainWindow(Adw.ApplicationWindow):
         if self.ctx.redo():
             self.refresh_all()
 
-    def save(self, on_done: Callable[[bool], None] | None = None) -> bool:
+    def save(self, on_done: Callable[[bool], None] | None = None, *, accept_warnings: bool = False) -> bool:
         """Validate and save. Returns True when it saved right away. When a
         question comes first (files changed on disk, warnings, a read-only
         link) it returns False and saves after the answer. ``on_done(saved)``
-        is called exactly once, whatever happens."""
+        is called exactly once, whatever happens. ``accept_warnings`` saves
+        despite warnings without asking (errors and conflicts still stop it)."""
         done = on_done or (lambda saved: None)
         raw = self._raw_pending()
         if raw is not None:  # typed text is part of what the user wants to save
@@ -355,7 +356,7 @@ class MainWindow(Adw.ApplicationWindow):
             self._update_state()
             done(True)
             return True
-        return self._save(done, accept_warnings=False, overwrite=False)
+        return self._save(done, accept_warnings=accept_warnings, overwrite=False)
 
     def _save(self, done: Callable[[bool], None], *, accept_warnings: bool, overwrite: bool) -> bool:
         cfg = self.ctx.cfg
@@ -365,6 +366,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._update_state()
         if result.ok:
             self.banner.set_revealed(False)
+            self.ctx.saved(result)
             if needs_restart:
                 toast = Adw.Toast(title=esc(_("Saved – some changes take effect only after restarting Umbriel")),
                                   button_label=_("Details"), timeout=8)

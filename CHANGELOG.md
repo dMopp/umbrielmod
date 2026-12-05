@@ -23,6 +23,18 @@ that section into the next version.
   `focus_at_startup` – say "Takes effect after restarting Umbriel" in their
   row. A test compares the list with Umbriel's documentation, so options a new
   Umbriel version documents as restart-only are noticed.
+- **Keep or revert display settings.** After saving a change to how an output
+  is driven (mode, scale, position, transform, enabled, render scale, bit
+  depth, HDR, variable refresh), the Outputs page asks "Keep these display
+  settings?" with a 15-second countdown. Without an answer, or with *Revert*,
+  the previous settings of the affected files are put back and saved, so a
+  black or unusable screen repairs itself. Other changes saved at the same
+  time stay; the revert is an undo step of its own.
+- The mode menu of each output also offers *Highest refresh rate* and *Highest
+  resolution* (`highest_refresh`, `highest_resolution`) when the installed
+  Umbriel accepts them.
+- Outputs are read with `umbriel outputs --json`; the text output is still
+  read for Umbriel versions without it.
 
 ### Fixed
 

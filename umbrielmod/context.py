@@ -18,6 +18,7 @@ class AppContext:
         self.docs = docs
         self._actions: list[umbriel.Action] | None = None
         self._listeners: list[Callable[[], None]] = []
+        self._saved_listeners: list[Callable[[object], None]] = []
         self.toast: Callable[[str], None] = print
         self.open_uri: Callable[[str], None] = lambda uri: None
         self._last_edit: tuple = ()
@@ -36,9 +37,25 @@ class AppContext:
     def on_changed(self, callback: Callable[[], None]) -> None:
         self._listeners.append(callback)
 
+    def off_changed(self, callback: Callable[[], None]) -> None:
+        if callback in self._listeners:
+            self._listeners.remove(callback)
+
     def changed(self) -> None:
         for cb in list(self._listeners):
             cb()
+
+    def on_saved(self, callback: Callable[[object], None]) -> None:
+        """``callback(result)`` after every successful save (``result``: Config.SaveResult)."""
+        self._saved_listeners.append(callback)
+
+    def off_saved(self, callback: Callable[[object], None]) -> None:
+        if callback in self._saved_listeners:
+            self._saved_listeners.remove(callback)
+
+    def saved(self, result) -> None:
+        for cb in list(self._saved_listeners):
+            cb(result)
 
     def checkpoint(self, tf: TomlFile, path: tuple = ()) -> None:
         """Record an undo step; rapid edits of the same field are coalesced."""
