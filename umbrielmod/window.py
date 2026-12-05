@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
-from . import __version__, i18n, preview, settings, theme, updater
+from . import __version__, i18n, preview, restart, settings, theme, updater
 from . import docs as docsmod
 from .context import AppContext
 from .i18n import N_, _
@@ -360,11 +360,21 @@ class MainWindow(Adw.ApplicationWindow):
     def _save(self, done: Callable[[bool], None], *, accept_warnings: bool, overwrite: bool) -> bool:
         cfg = self.ctx.cfg
         self._ignore_monitor_until = GLib.get_monotonic_time() + 2_000_000
+        needs_restart = restart.pending(cfg)  # what is on disk is compared, so before saving
         result = cfg.save(accept_warnings=accept_warnings, overwrite_external=overwrite)
         self._update_state()
         if result.ok:
             self.banner.set_revealed(False)
-            self.toast(_("Saved – Umbriel applies the changes automatically"))
+            if needs_restart:
+                toast = Adw.Toast(title=esc(_("Saved – some changes take effect only after restarting Umbriel")),
+                                  button_label=_("Details"), timeout=8)
+                toast.connect("button-clicked", lambda *_a: self._ask(
+                    _("Restart Umbriel to apply"),
+                    _("Umbriel reads these options only when it starts. Log out and back in to apply them."),
+                    [("close", _("Close"))], lambda _r: None, details="\n".join(needs_restart)))
+                self.toasts.add_toast(toast)
+            else:
+                self.toast(_("Saved – Umbriel applies the changes automatically"))
             self._watch_files()
             done(True)
             return True

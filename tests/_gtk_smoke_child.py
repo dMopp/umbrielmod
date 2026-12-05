@@ -237,6 +237,92 @@ def check_broken_start(work: Path) -> None:
     assert not win.ctx.cfg.main.error
 
 
+RESTART_SCHEMA = {"options": [
+    {"path": "general", "type": "table"},
+    {"path": "general.xwayland", "type": "bool", "default": True},
+    {"path": "general.autostart", "type": "string_array", "default": []},
+    {"path": "general.mod_key", "type": "enum", "default": "Super", "values": ["Super", "Alt"]},
+    {"path": "layout", "type": "table"},
+    {"path": "layout.gap", "type": "int", "default": 4},
+]}
+
+
+def descendants(widget: Gtk.Widget):
+    child = widget.get_first_child()
+    while child is not None:
+        yield child
+        yield from descendants(child)
+        child = child.get_next_sibling()
+
+
+def hint_icons(row: Gtk.Widget) -> list[Gtk.Image]:
+    return [w for w in descendants(row) if isinstance(w, Gtk.Image) and w.has_css_class("row-hint")]
+
+
+def check_restart_hint(work: Path) -> None:
+    """5b: rows of restart-only options say so; saving such a change says so in the toast."""
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.widgets import option_row
+    from umbrielmod.window import MainWindow
+
+    umbriel.check = lambda path: umbriel.Validation([], "")  # no umbriel binary needed to save
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(MAIN.replace("[include]", "[layout]\ngap = 4\n\n[include]"))
+    (cfg_path.parent / "extra.toml").write_text(EXTRA)
+    schema = Schema(RESTART_SCHEMA)
+    ctx = AppContext(Config(cfg_path), schema, Docs.load())
+    hint = "Takes effect after restarting Umbriel"
+
+    rows = {p: option_row(ctx, schema.options[p], tuple(p.split("."))) for p in schema.options if "." in p}
+    for path in ("general.xwayland", "general.autostart"):  # a switch row and a list (expander) row
+        row = rows[path]
+        assert hint in row.get_subtitle(), (path, row.get_subtitle())
+        icons = hint_icons(row)
+        assert len(icons) == 1 and icons[0].get_tooltip_text() == hint, path
+        assert icons[0].get_icon_name() == "view-refresh-symbolic", icons[0].get_icon_name()
+    for path in ("general.mod_key", "layout.gap"):
+        assert hint not in (rows[path].get_subtitle() or "") and not hint_icons(rows[path]), path
+    # the list row keeps the hint when an entry is added
+    autostart = rows["general.autostart"]
+    add = next(w for w in descendants(autostart) if isinstance(w, Adw.ActionRow) and w.get_title() == "Add entry")
+    add.emit("activated")
+    assert ctx.cfg.main.get(("general", "autostart")) == ["kitty", ""]
+    assert autostart.get_subtitle().startswith("kitty, \n") and hint in autostart.get_subtitle(), autostart.get_subtitle()
+
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    toasts: list[Adw.Toast] = []
+    win.toasts.add_toast = toasts.append
+    win.present()
+    spin(300)
+
+    assert win.save() and toasts, "saved"
+    assert "after restarting Umbriel" in toasts[-1].get_title() and toasts[-1].get_button_label(), toasts[-1].get_title()
+    toasts[-1].emit("button-clicked")
+    spin()
+    dlg = win.get_visible_dialog()
+    assert isinstance(dlg, Adw.AlertDialog), dlg
+    details = dlg.get_extra_child().get_child()
+    if isinstance(details, Gtk.Viewport):
+        details = details.get_child()
+    assert details.get_text() == "general.autostart", details.get_text()
+    dlg.force_close()
+    spin()
+
+    ctx.set(ctx.cfg.main, ("layout", "gap"), 9)
+    assert win.save()
+    assert toasts[-1].get_title() == "Saved – Umbriel applies the changes automatically", toasts[-1].get_title()
+    assert not toasts[-1].get_button_label()
+    win.close()
+    spin()
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():
