@@ -224,7 +224,7 @@ def row_hints(ctx: AppContext, b: OptionBinding) -> list[RowHint]:
     """Notes shown on an option row. Further kinds (e.g. diagnostics) are added here."""
     hints = []
     if restart.needs_restart(b.opt.path):
-        hints.append(RowHint("system-reboot-symbolic", _("Takes effect after restarting Umbriel")))
+        hints.append(RowHint("view-refresh-symbolic", _("Takes effect after restarting Umbriel")))
     return hints
 
 

@@ -284,6 +284,7 @@ def check_restart_hint(work: Path) -> None:
         assert hint in row.get_subtitle(), (path, row.get_subtitle())
         icons = hint_icons(row)
         assert len(icons) == 1 and icons[0].get_tooltip_text() == hint, path
+        assert icons[0].get_icon_name() == "view-refresh-symbolic", icons[0].get_icon_name()
     for path in ("general.mod_key", "layout.gap"):
         assert hint not in (rows[path].get_subtitle() or "") and not hint_icons(rows[path]), path
     # the list row keeps the hint when an entry is added
