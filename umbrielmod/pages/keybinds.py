@@ -53,6 +53,15 @@ def compose_bind(action: str, opts: dict):
     return {"action": action, **extra}
 
 
+def edited_bind(old_value, action: str, edited: dict):
+    """Value of a bind after the dialog changed *action* and the options in *edited*.
+
+    Options the dialog does not show (``release`` and anything newer Umbriel
+    knows) are kept as they were instead of being dropped."""
+    _old_action, opts = parse_bind(old_value)
+    return compose_bind(action, {**opts, **edited})
+
+
 def find_conflicts(binds: dict) -> dict[str, list[str]]:
     seen: dict[tuple, list[str]] = defaultdict(list)
     for key, value in binds.items():
@@ -180,6 +189,8 @@ class KeybindsPage(Gtk.Box):
             flags.append(_("cooldown {ms} ms").format(ms=opts["cooldown_ms"]))
         if opts.get("submap"):
             flags.append(_("submap {name}").format(name=opts["submap"]))
+        if opts.get("release"):
+            flags.append(_("on release: {action}").format(action=opts["release"]))
         sub = action + (f"  ·  {', '.join(flags)}" if flags else "")
         row = Adw.ActionRow(title=esc(title), subtitle=esc(sub), activatable=True)
         row.set_title_lines(1)
@@ -392,9 +403,9 @@ class KeybindDialog(Adw.Dialog):
             "cooldown_ms": int(self.cooldown.get_value()),
             "submap": self.submap.get_text().strip(),
         }
-        value = compose_bind(action, opts)
         tf = self.ctx.cfg.main
         binds = tf.get(("keybinds",)) or {}
+        value = edited_bind(binds.get(self.key) if self.key else None, action, opts)
         if combo != self.key and combo in binds:
             self.ctx.toast(_("{key} already exists – edit it there or delete it first").format(key=combo))
             return

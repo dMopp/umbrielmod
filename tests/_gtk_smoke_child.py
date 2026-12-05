@@ -1,0 +1,200 @@
+"""GTK checks run by test_gtk_smoke.py in a child process on its own Broadway display.
+
+Usage: python tests/_gtk_smoke_child.py <check> <work dir>
+Exit codes: 0 passed, 1 failed (assertion), 3 not on an isolated Broadway
+display, 77 skipped (a needed tool is missing).
+"""
+
+from __future__ import annotations
+
+import shutil
+import sys
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+SKIP = 77
+
+MAIN = '[general]\nautostart = ["kitty"]\n\n[include]\nfiles = ["extra.toml"]\n'
+EXTRA = '[colors]\nbackground = "#282828FF"\n'
+BINDS = '[general]\nautostart = ["kitty"]\n\n[keybinds]\n"Mod+X" = { action = "spawn foot", release = "spawn notify-send up" }\n'
+
+
+def spin(ms: int = 150) -> None:
+    loop = GLib.MainLoop()
+    GLib.timeout_add(ms, lambda: loop.quit() or False)
+    loop.run()
+
+
+def raw_page(work: Path):
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.pages.raw import RawPage
+
+    (work / "config.toml").write_text(MAIN)
+    (work / "extra.toml").write_text(EXTRA)
+    ctx = AppContext(Config(work / "config.toml"), None, None)
+    ctx.toast = lambda message: None
+    notified: list[bool] = []
+    page = RawPage(ctx, lambda: notified.append(page.pending))
+    return page, notified
+
+
+def check_raw_pending(work: Path) -> None:
+    page, notified = raw_page(work)
+    cfg = page.ctx.cfg
+    page.buffer.set_text(MAIN.replace("kitty", "foot"))
+    assert page.pending and notified == [True]
+    assert page.pending_file() is cfg.main and not cfg.dirty
+    page.refresh()  # e.g. after undo elsewhere: the typed text stays
+    assert page.pending and '"foot"' in page._text()
+    page.buffer.set_text("[general\n")
+    ok, message = page.apply()
+    assert not ok and "TOML" in message and page.pending
+    assert cfg.undo_stack == [] and cfg.redo_stack == []  # no undo step for text that did not apply
+    page.buffer.set_text(MAIN.replace("kitty", "foot"))
+    assert page.apply() == (True, "")
+    assert not page.pending and cfg.dirty and cfg.main.get(("general", "autostart")) == ["foot"]
+
+
+def check_raw_file_switch(work: Path) -> None:
+    page, notified = raw_page(work)
+    asked = []
+    page.confirm_pending = lambda go, cancel=None: asked.append(go)
+    page.buffer.set_text("typed")
+    page.files.set_selected(1)
+    # still the edited file with the typed text, until the user decided
+    assert asked and page.files.get_selected() == 0 and page._text() == "typed"
+    page.discard()
+    asked[0]()
+    assert page.files.get_selected() == 1 and page._text() == EXTRA and not page.pending
+    assert notified == [True, False]
+
+
+def check_raw_discard(work: Path) -> None:
+    page, _notified = raw_page(work)
+    page.buffer.set_text("typed")
+    page.discard()
+    assert not page.pending and page._text() == MAIN
+
+
+def check_main_window(work: Path) -> None:
+    """The real main window: stale pages, typed raw text, keybind options, preview lifecycle."""
+    if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary
+        sys.exit(SKIP)
+    from umbrielmod import shaders
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.pages.keybinds import KeybindDialog
+    from umbrielmod.pages.preview_window import PreviewWindow
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    cfg_path = work / "cfg" / "config.toml"  # not Umbriel's default path: the preview must refuse it
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(BINDS)
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    schema = Schema.load()
+    ctx = AppContext(Config(cfg_path), schema, Docs.load(schema.revision))
+    errors: list[str] = []
+
+    def window(win: MainWindow) -> MainWindow:
+        win.error_dialog = lambda heading, message: errors.append(message)
+        return win
+
+    def go(win: MainWindow, pid: str) -> None:
+        win.sidebar.select_row(win._row_of(pid))
+        spin()
+
+    def answer(win: MainWindow, response: str) -> None:
+        dlg = win.get_visible_dialog()
+        assert isinstance(dlg, Adw.AlertDialog), dlg
+        dlg.emit("response", response)
+        dlg.force_close()  # a click on the button closes it; emitting the signal does not
+        spin()
+
+    win = window(MainWindow(app, ctx))
+    win.present()
+    spin(400)
+
+    # B1: a change elsewhere reaches the raw editor
+    go(win, "raw")
+    raw = win._pages["raw"]
+    go(win, "layout")
+    ctx.set(ctx.cfg.main, ("layout", "gap"), 9)
+    assert "raw" in win._stale
+    go(win, "raw")
+    assert "gap = 9" in raw._text()
+
+    # B2: typed text is unsaved; leaving asks; Save applies it first
+    raw.buffer.set_text(raw._text() + "# typed\n")
+    spin()
+    assert win.act_save.get_enabled() and raw.pending
+    go(win, "keybinds")
+    assert win.current_page_id() == "raw"
+    answer(win, "cancel")
+    assert win.current_page_id() == "raw" and raw.pending
+    raw.buffer.set_text("[general\n")
+    assert not win.save() and errors and cfg_path.read_text() == BINDS
+    raw.buffer.set_text(ctx.cfg.main.as_string() + "# typed\n")
+    assert win.save() and "# typed" in cfg_path.read_text()
+    raw.buffer.set_text(ctx.cfg.main.as_string() + "# applied\n")
+    go(win, "keybinds")
+    answer(win, "apply")
+    assert win.current_page_id() == "keybinds" and "# applied" in ctx.cfg.main.as_string()
+
+    # B2: a language switch rebuilds the window, so it asks first too
+    go(win, "raw")
+    raw.buffer.set_text(ctx.cfg.main.as_string() + "# language\n")
+    win.lookup_action("language").activate(GLib.Variant("s", "en"))
+    spin()
+    assert MainWindow._current is win
+    answer(win, "apply")
+    assert MainWindow._current is not win and "# language" in ctx.cfg.main.as_string()
+    win = window(MainWindow._current)
+
+    # B3: the dialog keeps `release`
+    dialog = KeybindDialog(ctx, "Mod+X", lambda: None)
+    dialog.cooldown.set_value(200)
+    dialog._save()
+    bind = dict(ctx.cfg.main.get(("keybinds", "Mod+X")))
+    assert bind.get("release") == "spawn notify-send up" and bind.get("cooldown_ms") == 200, bind
+    assert win.save(), errors
+
+    # B4/B8: the preview belongs to the app and closes with the main window
+    effect_dir = work / "repo" / "border" / "e"
+    effect_dir.mkdir(parents=True)
+    (effect_dir / "effect.toml").write_text('[effects.preset.e]\nkind = "border"\nshader = "x.glsl"\n')
+    (effect_dir / "x.glsl").write_text("//\n")
+    preview = PreviewWindow.show(ctx, shaders.load_effect(work / "repo", effect_dir), win)
+    spin(400)
+    assert preview.get_application() is app and preview.get_transient_for() is win
+    assert not preview._start_result[0]  # refused: Umbriel does not run this config
+    preview._later(5000, lambda: True)
+    win.close()
+    spin(300)
+    assert preview.closed and PreviewWindow._open is None and preview._timers == set()
+    assert app.get_windows() == []
+    assert not (cfg_path.parent / ".umbrielmod-preview.toml").exists()
+
+
+def main() -> None:
+    check, work = sys.argv[1], Path(sys.argv[2])
+    if not Gtk.init_check():
+        sys.exit(3)
+    display = Gdk.Display.get_default()
+    if display is None or display.__gtype__.name != "GdkBroadwayDisplay":
+        print(f"not on a Broadway display: {display}", file=sys.stderr)
+        sys.exit(3)
+    Adw.init()
+    globals()[f"check_{check}"](work)
+
+
+if __name__ == "__main__":
+    main()

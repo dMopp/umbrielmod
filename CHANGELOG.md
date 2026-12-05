@@ -28,6 +28,30 @@ that section into the next version.
   with `uv sync --locked`, audits dependencies (pip-audit) and workflows
   (zizmor), and `flake.lock` is updated weekly.
 
+### Fixed
+
+- Pages no longer show outdated values after a change on another page. The raw
+  editor showed the old text, and "Apply" there silently undid changes made
+  elsewhere; after deleting a rule in the raw editor the rule page edited the
+  wrong rules.
+- Text typed in the raw editor but not applied yet counts as unsaved: saving
+  applies it first (and saves nothing if it is not valid TOML), and switching
+  the page, the file or the language, closing the window or a reload on an
+  outside change asks first instead of dropping it.
+- Editing a keybind keeps options the dialog does not show, such as the
+  `release` action; they were removed on "Apply". The list now shows the
+  release action.
+- The live preview closes with the main window and switches Umbriel back to
+  the real configuration; before, the app could quit while Umbriel stayed on
+  `.umbrielmod-preview.toml`. Its timers stop when it closes, so an effect is
+  no longer switched on again afterwards.
+- If Umbriel cannot switch back from the preview, UmbrielMod says so and keeps
+  the preview file instead of deleting the file Umbriel still uses.
+- An edit right after undo or redo is its own undo step again; editing the same
+  field within a second and a half was merged into the step before.
+- Raw text or a backup that is not valid TOML no longer leaves an empty undo
+  step behind or clears redo.
+
 ## [0.6.0] - 2026-11-09
 
 ### Added
