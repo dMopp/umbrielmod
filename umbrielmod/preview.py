@@ -67,6 +67,7 @@ class PreviewSession:
         self.windows: list[tuple[str, int, int]] = []
         self.replaced = False
         self.applied: list[tuple[str, ...]] = []  # reset actions to run on stop
+        self.closed = False  # after stop(): late timers must not switch anything on again
 
     @property
     def kind(self) -> str:
@@ -86,6 +87,8 @@ class PreviewSession:
         preview windows ``(title, width, height)``. Returns (ok, message)."""
         if windows is not None:
             self.windows = list(windows)
+        if self.closed:
+            return False, _("The preview was closed.")
         if not self.cfg.main.exists:  # nothing to switch back to afterwards
             return False, _("Save the configuration once before using the live preview.")
         if not self.replaced and not is_active(self.cfg):
@@ -141,7 +144,7 @@ class PreviewSession:
         return True, ""
 
     def apply_to_window(self, window_id: str) -> tuple[bool, str]:
-        if self.kind not in ("border", "window"):
+        if self.kind not in ("border", "window") or self.closed:
             return True, ""
         ok, msg = umbriel.msg(f"effect-{self.kind}-set", self.name, "--window", window_id)
         if ok:
@@ -150,7 +153,7 @@ class PreviewSession:
 
     def set_global(self, enabled: bool) -> tuple[bool, str]:
         """Screen/cursor presets: show on the whole output / pointer."""
-        if self.kind not in ("screen", "cursor"):
+        if self.kind not in ("screen", "cursor") or self.closed:
             return True, ""
         reset = (f"effect-{self.kind}-reset",)
         if enabled:
@@ -162,17 +165,27 @@ class PreviewSession:
             self.applied.remove(reset)
         return umbriel.msg(*reset)
 
-    def stop(self) -> None:
+    def stop(self) -> tuple[bool, str]:
+        """Reset what the preview switched on and go back to the real config.
+
+        If Umbriel cannot switch back, the preview file stays (Umbriel still
+        uses it) and ``replaced`` stays set, so a later ``stop()`` or
+        ``recover()`` on the next start can try again. Returns (ok, message)."""
+        self.closed = True
         for action in self.applied:
             umbriel.msg(*action)
         self.applied.clear()
-        if self.replaced:
-            umbriel.config_replace(str(self.cfg.main.abs_path))
-            self.replaced = False
-            try:
-                preview_path(self.cfg).unlink(missing_ok=True)
-            except OSError:
-                pass  # recover() tries again on the next start
+        if not self.replaced:
+            return True, ""
+        ok, msg = umbriel.config_replace(str(self.cfg.main.abs_path))
+        if not ok:
+            return False, msg
+        self.replaced = False
+        try:
+            preview_path(self.cfg).unlink(missing_ok=True)
+        except OSError:
+            pass  # recover() tries again on the next start
+        return True, ""
 
 
 def _resolve(base: Path, entry: str) -> Path:

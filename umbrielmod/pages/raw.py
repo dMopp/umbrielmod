@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Callable
+
 import tomlkit
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
@@ -12,15 +14,24 @@ from ..widgets import esc
 
 
 class RawPage(Gtk.Box):
-    def __init__(self, ctx: AppContext):
+    """Text editor for one config file at a time.
+
+    Typed text is not part of the configuration until “Apply”. Until then it
+    counts as unsaved (``pending``): saving applies it first, and switching the
+    file or the page asks what to do with it.
+    """
+
+    def __init__(self, ctx: AppContext, on_edited: Callable[[], None] | None = None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.ctx = ctx
+        self.on_edited = on_edited or (lambda: None)  # called when ``pending`` changes
         self._loading = False
         self._edited = False
+        self._shown: cfgmod.TomlFile | None = None  # the file whose text is in the buffer
 
         bar = Gtk.Box(spacing=6, margin_top=6, margin_bottom=6, margin_start=12, margin_end=12)
         self.files = Gtk.DropDown()
-        self.files.connect("notify::selected", lambda *_: self.load())
+        self.files.connect("notify::selected", lambda *_: self._file_selected())
         bar.append(self.files)
         self.status = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
         self.status.add_css_class("dim-label")
@@ -28,7 +39,7 @@ class RawPage(Gtk.Box):
         check = Gtk.Button(label=_("Validate"))
         check.connect("clicked", lambda *_: self.check())
         apply = Gtk.Button(label=_("Apply"), css_classes=["suggested-action"])
-        apply.connect("clicked", lambda *_: self.apply())
+        apply.connect("clicked", lambda *_: self.apply())  # an error is shown in the status line
         bar.append(check)
         bar.append(apply)
         self.append(bar)
@@ -179,32 +190,116 @@ class RawPage(Gtk.Box):
         files = self.ctx.cfg.files
         return files[idx] if idx < len(files) else self.ctx.cfg.main
 
+    @property
+    def pending(self) -> bool:
+        """Is there typed text that was not applied yet?"""
+        return self._edited
+
+    def pending_file(self) -> cfgmod.TomlFile | None:
+        return self._shown if self._edited else None
+
+    def _names(self) -> list[str]:
+        return [str(f.path).replace(str(self.ctx.cfg.dir) + "/", "") for f in self.ctx.cfg.files]
+
     def refresh(self):
-        names = [str(f.path).replace(str(self.ctx.cfg.dir) + "/", "") for f in self.ctx.cfg.files]
-        sel = min(self.files.get_selected(), len(names) - 1) if self.files.get_model() else 0
+        files = self.ctx.cfg.files
+        names = self._names()
+        shown = self._shown.real_path if self._shown is not None else None
+        sel = next((i for i, f in enumerate(files) if f.real_path == shown), None)
+        if sel is None:
+            sel = min(self.files.get_selected(), len(names) - 1) if self.files.get_model() else 0
         self._loading = True
         self.files.set_model(Gtk.StringList.new(names))
         self.files.set_selected(max(sel, 0))
         self._loading = False
+        if self._edited and self._current().real_path == shown:
+            self._shown = self._current()  # keep the typed text; “Apply” still writes it
+            return
         self.load()
 
     def load(self):
         if self._loading:
             return
         tf = self._current()
+        was_edited = self._edited
         self._loading = True
         self.buffer.set_text(tf.as_string())
         self._loading = False
         self._edited = False
+        self._shown = tf
         self.status.set_label(str(tf.path))
         self._find(keep=0)
+        if was_edited:
+            self.on_edited()
+
+    def discard(self):
+        """Throw the typed text away and show the file again."""
+        self.load()
+
+    def _file_selected(self):
+        if self._loading:
+            return
+        new = self.files.get_selected()
+        if self._shown is not None and self._current() is self._shown:
+            return  # the shown file again (the drop-down may report a reset selection twice)
+        if not self._edited:
+            self.load()
+            return
+        # keep showing the edited file until the user decided what happens to its text
+        old = self.ctx.cfg.files.index(self._shown) if self._shown in self.ctx.cfg.files else 0
+        self._loading = True
+        self.files.set_selected(old)
+        self._loading = False
+
+        def go():
+            self._loading = True
+            self.files.set_selected(new)
+            self._loading = False
+            self.load()
+
+        self.confirm_pending(go)
+
+    def confirm_pending(self, on_continue: Callable[[], None], on_cancel: Callable[[], None] | None = None):
+        """Ask whether to apply or discard the typed text, then run *on_continue*.
+
+        Cancel, or text that cannot be applied, runs *on_cancel* instead."""
+        dlg = Adw.AlertDialog(heading=_("Apply the edited text?"),
+                              body=_("The raw editor contains changes that have not been applied yet."))
+        dlg.add_response("cancel", _("Cancel"))
+        dlg.add_response("discard", _("Discard"))
+        dlg.add_response("apply", _("Apply"))
+        dlg.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("apply")
+        dlg.set_close_response("cancel")
+
+        def resp(_d, r):
+            if r == "apply":
+                ok, error = self.apply()
+                if not ok:
+                    self.ctx.toast(error)
+                    if on_cancel:
+                        on_cancel()
+                    return
+                on_continue()
+            elif r == "discard":
+                self.discard()
+                on_continue()
+            elif on_cancel:
+                on_cancel()
+
+        dlg.connect("response", resp)
+        dlg.present(self)
 
     def _changed(self, *_args):  # not *_: that would shadow the gettext _
         if not self._loading:
+            was_edited = self._edited
             self._edited = True
             self.status.set_label(_("Edited – “Apply” loads the text into the editor"))
             if self.search_bar.get_search_mode():
                 GLib.idle_add(self._refind)
+            if not was_edited:
+                self.on_edited()
 
     def _refind(self):
         self._find(select=False)
@@ -229,19 +324,24 @@ class RawPage(Gtk.Box):
         if not ok:
             self.ctx.toast(msg.splitlines()[0] if msg else _("Invalid"))
 
-    def apply(self):
+    def apply(self) -> tuple[bool, str]:
+        """Load the typed text into the configuration. Returns (ok, error message)."""
         tf = self._current()
         try:
             self.ctx.cfg.checkpoint(tf)
             tf.set_text(self._text())
         except ValueError as exc:
-            self.status.set_label(_("TOML error: {error}").format(error=exc))
-            return
+            message = _("TOML error: {error}").format(error=exc)
+            self.status.set_label(message)
+            return False, message
         if tf is self.ctx.cfg.main:
             self.ctx.cfg.resolve_includes()
         self._edited = False
         self.ctx.changed()
+        if self._names() != [self.files.get_model().get_string(i) for i in range(self.files.get_model().get_n_items())]:
+            self.refresh()  # the includes changed: offer the new file list
         self.ctx.toast(_("Text applied – not saved yet"))
+        return True, ""
 
 
 class BackupsPage(Adw.PreferencesPage):

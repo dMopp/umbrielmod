@@ -192,7 +192,7 @@ class ShadersPage(Gtk.Box):
         if self.window.save():
             self.ctx.toast((_("{name} installed and activated") if activate else _("{name} installed")).format(name=effect.title))
         else:
-            self.ctx.cfg.undo()
+            self.ctx.undo()
             self.ctx.changed()
             if not was_installed:  # nothing refers to the files: do not leave them behind
                 try:
@@ -229,7 +229,7 @@ class ShadersPage(Gtk.Box):
                 while self.nav.get_visible_page().get_tag() != "root":
                     self.nav.pop()
             else:
-                self.ctx.cfg.undo()
+                self.ctx.undo()
                 self.ctx.changed()
             self.window.refresh_all()
 

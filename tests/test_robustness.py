@@ -305,6 +305,36 @@ def test_preview_global_effect_is_reset(tmp_path, monkeypatch):
     assert sent == [("effect-screen-set", "e"), ("effect-screen-reset",)]
 
 
+def test_preview_session_does_nothing_after_stop(tmp_path, monkeypatch):
+    # B8: a timer firing after the preview closed must not switch the effect on again
+    session, sent = preview_session(tmp_path, monkeypatch, "screen")
+    replaced = []
+    monkeypatch.setattr(umbriel, "config_replace", lambda path: (replaced.append(path), (True, ""))[1])
+    assert session.stop() == (True, "")
+    assert session.set_global(True) == (True, "")
+    assert session.apply_to_window("abc") == (True, "")
+    ok, _message = session.start([])
+    assert not ok
+    assert sent == [] and replaced == [] and session.applied == []
+    assert not preview.preview_path(session.cfg).exists()
+
+
+def test_failed_switch_back_keeps_the_preview_file(tmp_path, monkeypatch):
+    # B9: Umbriel still runs the preview file, so it must stay until switching back worked
+    session, _sent = preview_session(tmp_path, monkeypatch, "border")
+    answers = [(True, ""), (False, "compositor busy"), (True, "")]
+    replaced = []
+    monkeypatch.setattr(umbriel, "config_replace", lambda path: (replaced.append(path), answers.pop(0))[1])
+    assert session.start([]) == (True, "")
+    target = preview.preview_path(session.cfg)
+    assert target.exists()
+    assert session.stop() == (False, "compositor busy")
+    assert target.exists() and session.replaced
+    assert session.stop() == (True, "")  # a second attempt switches back and cleans up
+    assert not target.exists() and not session.replaced
+    assert replaced[1:] == [str(session.cfg.main.abs_path)] * 2
+
+
 # ------------------------------------------------------------------ config linked in
 
 

@@ -58,6 +58,15 @@ class AppContext:
         tf.delete(path, prune=prune)
         self.changed()
 
+    def undo(self) -> bool:
+        # the next edit must start a new undo step even if it hits the same field
+        self._last_edit = ()
+        return self.cfg.undo()
+
+    def redo(self) -> bool:
+        self._last_edit = ()
+        return self.cfg.redo()
+
     def edit(self, tf: TomlFile, fn: Callable[[], None]) -> None:
         """Run a structural edit (several changes) as one undo step."""
         self.cfg.checkpoint(tf)

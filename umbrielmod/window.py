@@ -55,7 +55,7 @@ class MainWindow(Adw.ApplicationWindow):
         MainWindow._current = self
         ctx.toast = self.toast
         ctx.open_uri = self.open_uri
-        ctx.on_changed(self._update_state)
+        ctx.on_changed(self._on_ctx_changed)
         self._pages: dict[str, Gtk.Widget] = {}
         self._stale: set[str] = set()
         self._ignore_monitor_until = 0.0
@@ -178,7 +178,7 @@ class MainWindow(Adw.ApplicationWindow):
             return ShadersPage(ctx, self)
         if spec == "raw":
             from .pages.raw import RawPage
-            return RawPage(ctx)
+            return RawPage(ctx, self._update_state)
         if spec == "backups":
             from .pages.raw import BackupsPage
             return BackupsPage(ctx, self.refresh_all)
@@ -188,6 +188,12 @@ class MainWindow(Adw.ApplicationWindow):
         if row is None:
             return
         pid = row.page_id
+        raw = self._raw_pending()
+        if raw is not None and pid != "raw" and self.current_page_id() == "raw":
+            # stay on the raw editor until the user decided what happens to the typed text
+            self.sidebar.select_row(self._row_of("raw"))
+            raw.confirm_pending(lambda: self.sidebar.select_row(row))
+            return
         title, spec, docpage = next((_(t), s, d) for p, t, _i, s, d in PAGES if p == pid)
         child = self.page_doc.get_first_child()
         if child is not None:
@@ -206,18 +212,44 @@ class MainWindow(Adw.ApplicationWindow):
         self.content_page.set_title(title)
         self.split.set_show_content(True)
 
+    def _row_of(self, pid: str) -> Gtk.ListBoxRow | None:
+        i = 0
+        while (row := self.sidebar.get_row_at_index(i)) is not None:
+            if row.page_id == pid:
+                return row
+            i += 1
+        return None
+
     def current_page_id(self) -> str | None:
         return self.stack.get_visible_child_name()
 
+    def _mark_others_stale(self):
+        """Every page except the visible one rebuilds from the config when it is shown next."""
+        cur = self.current_page_id()
+        self._stale.update(pid for pid in self._pages if pid != cur)
+
+    def _on_ctx_changed(self):
+        # The visible page made the change and already shows it (rebuilding it
+        # would take the focus out of the field being edited); all others may
+        # show old values, indices or text and must not act on them.
+        self._mark_others_stale()
+        self._update_state()
+
     def refresh_all(self):
         cur = self.current_page_id()
-        for pid, page in self._pages.items():
-            if pid == cur:
-                if hasattr(page, "refresh"):
-                    page.refresh()
-            else:
-                self._stale.add(pid)
+        page = self._pages.get(cur)
+        if page is not None and hasattr(page, "refresh"):
+            page.refresh()
+        self._mark_others_stale()
         self._update_state()
+
+    def _raw_pending(self):
+        """The raw editor page if it holds typed text that was not applied yet."""
+        raw = self._pages.get("raw")
+        return raw if raw is not None and getattr(raw, "pending", False) else None
+
+    def _dirty(self) -> bool:
+        return self.ctx.cfg.dirty or self._raw_pending() is not None
 
     # ----------------------------------------------------------------- actions
 
@@ -253,26 +285,36 @@ class MainWindow(Adw.ApplicationWindow):
         self.add_action(lang)
 
     def _update_state(self):
-        dirty = self.ctx.cfg.dirty
+        dirty = self._dirty()
         self.act_save.set_enabled(dirty)
         self.act_discard.set_enabled(dirty)
         self.act_undo.set_enabled(bool(self.ctx.cfg.undo_stack))
         self.act_redo.set_enabled(bool(self.ctx.cfg.redo_stack))
-        names = ", ".join([f.path.name for f in self.ctx.cfg.dirty_files()] +
-                          [p.name for p in self.ctx.cfg.dirty_raw()])
+        files = [f.path.name for f in self.ctx.cfg.dirty_files()] + [p.name for p in self.ctx.cfg.dirty_raw()]
+        raw = self._raw_pending()
+        if raw is not None and raw.pending_file() is not None and raw.pending_file().path.name not in files:
+            files.append(raw.pending_file().path.name)
+        names = ", ".join(files)
         self.title.set_subtitle(_("Unsaved: {files}").format(files=names) if dirty else str(self.ctx.cfg.main.path))
 
     def undo(self):
-        if self.ctx.cfg.undo():
+        if self.ctx.undo():
             self.refresh_all()
 
     def redo(self):
-        if self.ctx.cfg.redo():
+        if self.ctx.redo():
             self.refresh_all()
 
     def save(self) -> bool:
+        raw = self._raw_pending()
+        if raw is not None:  # typed text is part of what the user wants to save
+            ok, error = raw.apply()
+            if not ok:
+                self.error_dialog(_("Configuration not saved"), error)
+                return False
         cfg = self.ctx.cfg
         if not cfg.dirty:
+            self._update_state()
             return True
         self._ignore_monitor_until = GLib.get_monotonic_time() + 2_000_000
         ok, message = cfg.save()
@@ -285,7 +327,7 @@ class MainWindow(Adw.ApplicationWindow):
         return ok
 
     def reload(self, force: bool):
-        if self.ctx.cfg.dirty and not force:
+        if self._dirty() and not force:
             dlg = Adw.AlertDialog(heading=_("Discard unsaved changes?"),
                                   body=_("The configuration will be reloaded from disk."))
             dlg.add_response("cancel", _("Cancel"))
@@ -295,6 +337,9 @@ class MainWindow(Adw.ApplicationWindow):
             dlg.present(self)
             return
         self.ctx.cfg.reload()
+        raw = self._pages.get("raw")
+        if raw is not None:
+            raw.discard()
         self.banner.set_revealed(False)
         self._watch_files()
         self.refresh_all()
@@ -377,7 +422,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.update_banner.set_revealed(True)
 
     def restart(self):
-        if self.ctx.cfg.dirty:
+        if self._dirty():
             dlg = Adw.AlertDialog(heading=_("Unsaved changes"),
                                   body=_("Save the changes before restarting?"))
             dlg.add_response("cancel", _("Cancel"))
@@ -396,6 +441,10 @@ class MainWindow(Adw.ApplicationWindow):
         updater.restart(sys.argv)
 
     def set_language(self, action: Gio.SimpleAction, code: str):
+        raw = self._raw_pending()
+        if raw is not None:  # the rebuilt window would lose the typed text
+            raw.confirm_pending(lambda: self.set_language(action, code))
+            return
         action.set_state(GLib.Variant("s", code))
         settings.set("language", code or None)
         i18n.load(code or None)
@@ -468,7 +517,7 @@ class MainWindow(Adw.ApplicationWindow):
             return False
         if not self.ctx.cfg.changed_on_disk():
             return False
-        if self.ctx.cfg.dirty:
+        if self._dirty():
             self.banner.set_revealed(True)
         else:
             self.ctx.cfg.reload()
@@ -480,7 +529,8 @@ class MainWindow(Adw.ApplicationWindow):
         return False
 
     def _on_close(self, *_args):  # not *_: that would shadow the gettext _
-        if not self.ctx.cfg.dirty:
+        if not self._dirty():
+            _preview_window.PreviewWindow.close_open()  # it must not keep the app (and Umbriel) on the preview
             return False
         dlg = Adw.AlertDialog(heading=_("Unsaved changes"),
                               body=_("Save the changes before closing?"))
@@ -492,6 +542,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         def resp(_d, r):
             if r == "discard" or (r == "save" and self.save()):
+                _preview_window.PreviewWindow.close_open()
                 self.ctx.cfg.reload()
                 self.destroy()
 

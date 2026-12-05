@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import sys
+from typing import Callable
+
 from gi.repository import Adw, GLib, Gtk
 
 from .. import preview, shaders, umbriel
@@ -52,17 +55,38 @@ class PreviewWindow(Adw.Window):
         win.present()
         return win
 
+    @classmethod
+    def close_open(cls) -> None:
+        """Close the open preview, e.g. because the main window closes."""
+        if cls._open is not None:
+            cls._open.close()
+
+    @classmethod
+    def _on_app_shutdown(cls, *_args) -> None:
+        if cls._open is not None:
+            cls._open._teardown()
+
     def __init__(self, ctx: AppContext, effect: shaders.Effect, parent: Gtk.Window | None):
         title = _("Preview: {name}").format(name=effect.title)
         is_anim = effect.kind == "animation"
-        super().__init__(title=title, default_width=760 if is_anim else 900, default_height=640 if is_anim else 600)
+        # Part of the application: its end (or the main window closing) must
+        # switch Umbriel back from the preview configuration.
+        app = parent.get_application() if parent is not None else None
+        super().__init__(title=title, default_width=760 if is_anim else 900, default_height=640 if is_anim else 600,
+                         application=app, transient_for=parent)
         self.ctx, self.effect = ctx, effect
         self.parent_window = parent
         self.session = preview.PreviewSession(ctx.cfg, effect)
         self.window_id: str | None = None
+        self.closed = False
+        self._timers: set[int] = set()  # GLib sources that must not fire after closing
+        self._test_windows: list[Gtk.Window] = []
         self._tries = 0
         self._demo_buttons: list[Gtk.Button] = []
         self.durations = effect.animation_durations()
+        if app is not None and not getattr(app, "_umbrielmod_preview_hook", False):
+            app._umbrielmod_preview_hook = True
+            app.connect("shutdown", PreviewWindow._on_app_shutdown)
 
         tv = Adw.ToolbarView()
         header = Adw.HeaderBar()
@@ -75,7 +99,8 @@ class PreviewWindow(Adw.Window):
         tv.add_bottom_bar(self._controls())
         self.set_content(tv)
         self.connect("close-request", self._on_close)
-        self.connect("map", lambda *_: GLib.idle_add(self._start))
+        self.connect("destroy", lambda *_: self._teardown())  # also when destroyed without closing
+        self.connect("map", lambda *_: self._later(0, self._start))
 
     # ----------------------------------------------------------------- content
 
@@ -183,7 +208,7 @@ class PreviewWindow(Adw.Window):
             self.status.set_label(_("Unsaved shader changes become visible after saving."))
         for b in self._demo_buttons:
             b.set_sensitive(True)
-        GLib.timeout_add(300, self._find_window)
+        self._later(300, self._find_window)
         return False
 
     def _find_window(self):
@@ -230,7 +255,7 @@ class PreviewWindow(Adw.Window):
             self._fail(_("Umbriel could not load the effect:") + "\n" + msg)
             return
         # the config reload resets runtime selections; apply the effect again
-        GLib.timeout_add(400, lambda: self._apply() and False)
+        self._later(400, lambda: self._apply() and False)
 
     # ----------------------------------------------------------------- animation demos
 
@@ -256,7 +281,7 @@ class PreviewWindow(Adw.Window):
                 step(i + 1)
                 return False
 
-            GLib.timeout_add(max(delay, 1), fire)
+            self._later(max(delay, 1), fire)
 
         step(0)
 
@@ -265,6 +290,8 @@ class PreviewWindow(Adw.Window):
                        default_height=TEST_WINDOW_SIZE[1])
         w.set_content(Adw.StatusPage(title=self.effect.title, description=_("Animation test"),
                                      icon_name="applications-graphics-symbolic"))
+        self._test_windows.append(w)
+        w.connect("destroy", lambda w: w in self._test_windows and self._test_windows.remove(w))
         return w
 
     def _play(self, demo: str):
@@ -318,8 +345,46 @@ class PreviewWindow(Adw.Window):
         self.status.remove_css_class("dim-label")
         self.status.add_css_class("error")
 
-    def _on_close(self, *_args):
-        self.session.stop()
+    # ----------------------------------------------------------------- timers and closing
+
+    def _later(self, ms: int, fn: Callable[[], bool]) -> None:
+        """Run *fn* after *ms* (0: when idle), again while it returns True – but never after closing."""
+        if self.closed:
+            return
+        sid = 0
+
+        def run():
+            if self.closed:
+                return False
+            again = bool(fn())
+            if not again:
+                self._timers.discard(sid)
+            return again
+
+        sid = GLib.timeout_add(ms, run) if ms else GLib.idle_add(run)
+        self._timers.add(sid)
+
+    def _teardown(self) -> None:
+        """Stop timers and demo windows, then switch Umbriel back (once)."""
+        if self.closed:
+            return
+        self.closed = True
+        context = GLib.MainContext.default()
+        for sid in self._timers:
+            source = context.find_source_by_id(sid)
+            if source is not None and not source.is_destroyed():
+                source.destroy()
+        self._timers.clear()
+        for w in list(self._test_windows):
+            w.close()
+        ok, msg = self.session.stop()
         if PreviewWindow._open is self:
             PreviewWindow._open = None
+        if not ok:
+            report = _("Umbriel could not switch back from the preview configuration: {error}").format(error=msg)
+            print(report, file=sys.stderr)
+            self.ctx.toast(report)
+
+    def _on_close(self, *_args):
+        self._teardown()
         return False

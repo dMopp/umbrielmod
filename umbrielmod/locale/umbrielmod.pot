@@ -50,7 +50,7 @@ msgstr ""
 msgid "Could not read the Umbriel schema:\n{error}\n\nIs `umbriel` installed and on PATH?"
 msgstr ""
 
-#: umbrielmod/config.py:569
+#: umbrielmod/config.py:600
 msgid "These files cannot be written (read-only or managed by another tool?):\n{files}"
 msgstr ""
 
@@ -103,181 +103,187 @@ msgstr ""
 msgid "System"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:272
+#: umbrielmod/pages/keybinds.py:283
 msgid "Cooldown (ms)"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:311
-#: umbrielmod/pages/keybinds.py:227
+#: umbrielmod/pages/keybinds.py:322
+#: umbrielmod/pages/keybinds.py:238
 msgid "Key combination"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:84
+#: umbrielmod/pages/keybinds.py:93
 msgid "Search keys or actions…"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:87
+#: umbrielmod/pages/keybinds.py:96
 msgid "Show conflicts only"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:94
+#: umbrielmod/pages/keybinds.py:103
 #: umbrielmod/window.py:27
 msgid "Keybinds"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:174
+#: umbrielmod/pages/keybinds.py:183
 msgid "no repeat"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:176
+#: umbrielmod/pages/keybinds.py:185
 msgid "also when locked"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:178
+#: umbrielmod/pages/keybinds.py:187
 msgid "despite inhibit"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:212
+#: umbrielmod/pages/keybinds.py:223
+#: umbrielmod/pages/raw.py:268
 #: umbrielmod/pages/shaders.py:167
 #: umbrielmod/pages/shaders.py:214
 #: umbrielmod/pages/shaders.py:487
-#: umbrielmod/window.py:487
-#: umbrielmod/window.py:291
-#: umbrielmod/window.py:383
+#: umbrielmod/window.py:537
+#: umbrielmod/window.py:333
+#: umbrielmod/window.py:428
 msgid "Cancel"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:214
-#: umbrielmod/pages/raw.py:30
+#: umbrielmod/pages/keybinds.py:225
+#: umbrielmod/pages/raw.py:270
+#: umbrielmod/pages/raw.py:41
 #: umbrielmod/pages/shaders.py:489
 msgid "Apply"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:224
-#: umbrielmod/pages/keybinds.py:226
+#: umbrielmod/pages/keybinds.py:235
+#: umbrielmod/pages/keybinds.py:237
 msgid "Key"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:225
+#: umbrielmod/pages/keybinds.py:236
 msgid "Same format as the config, e.g. Mod+Shift+Q, XF86AudioMute, Mod+WheelDown."
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:230
+#: umbrielmod/pages/keybinds.py:241
 msgid "Record the next key combination"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:247
-#: umbrielmod/pages/keybinds.py:248
-#: umbrielmod/pages/keybinds.py:255
+#: umbrielmod/pages/keybinds.py:258
+#: umbrielmod/pages/keybinds.py:259
+#: umbrielmod/pages/keybinds.py:266
 msgid "Action"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:261
+#: umbrielmod/pages/keybinds.py:272
 msgid "Argument"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:266
+#: umbrielmod/pages/keybinds.py:277
 msgid "Options"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:267
+#: umbrielmod/pages/keybinds.py:278
 msgid "Repeat while held"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:268
+#: umbrielmod/pages/keybinds.py:279
 msgid "Also on the lock screen"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:269
+#: umbrielmod/pages/keybinds.py:280
 msgid "Also while shortcuts are inhibited"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:274
+#: umbrielmod/pages/keybinds.py:285
 msgid "Submap"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:300
+#: umbrielmod/pages/keybinds.py:311
 msgid "Press the key combination…"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:381
+#: umbrielmod/pages/keybinds.py:392
 msgid "Enter a key and an action"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:91
+#: umbrielmod/pages/keybinds.py:100
 #: umbrielmod/pages/schema_page.py:249
 msgid "New"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:169
+#: umbrielmod/pages/keybinds.py:178
 msgid "Run: {command}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:201
+#: umbrielmod/pages/keybinds.py:212
 msgid "Edit keybind"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:201
+#: umbrielmod/pages/keybinds.py:212
 msgid "New keybind"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:253
+#: umbrielmod/pages/keybinds.py:264
 msgid "unknown action"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:284
+#: umbrielmod/pages/keybinds.py:295
 msgid "Delete keybind"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:127
+#: umbrielmod/pages/keybinds.py:136
 msgid "Same key with the same modifiers (order and spelling do not matter)."
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:148
+#: umbrielmod/pages/keybinds.py:157
 msgid "Read-only"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:158
+#: umbrielmod/pages/keybinds.py:167
 msgid "No keybinds found"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:180
+#: umbrielmod/pages/keybinds.py:189
 msgid "cooldown {ms} ms"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:182
+#: umbrielmod/pages/keybinds.py:191
 msgid "submap {name}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:385
+#: umbrielmod/pages/keybinds.py:193
+msgid "on release: {action}"
+msgstr ""
+
+#: umbrielmod/pages/keybinds.py:396
 msgid "The action {action} needs an argument {spec}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:399
+#: umbrielmod/pages/keybinds.py:410
 msgid "{key} already exists – edit it there or delete it first"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:191
+#: umbrielmod/pages/keybinds.py:202
 msgid "Conflicts with: {keys}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:374
+#: umbrielmod/pages/keybinds.py:385
 msgid "Already used: {key} → {action}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:126
+#: umbrielmod/pages/keybinds.py:135
 msgid "{n} key combinations conflict"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:364
+#: umbrielmod/pages/keybinds.py:375
 msgid "Argument {spec}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:365
+#: umbrielmod/pages/keybinds.py:376
 msgid "(optional)"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:147
+#: umbrielmod/pages/keybinds.py:156
 msgid "From {file}"
 msgstr ""
 
@@ -317,236 +323,256 @@ msgstr ""
 msgid "{mode} (from config)"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:20
+#: umbrielmod/pages/preview_window.py:23
 msgid "Open & close a window"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:21
+#: umbrielmod/pages/preview_window.py:24
 msgid "Opens a test window and closes it again once the animation has finished."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:23
+#: umbrielmod/pages/preview_window.py:26
 msgid "Switch workspace"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:24
+#: umbrielmod/pages/preview_window.py:27
 msgid "Switches to the next workspace and back again."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:26
+#: umbrielmod/pages/preview_window.py:29
 msgid "Move a window"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:27
+#: umbrielmod/pages/preview_window.py:30
 msgid "Opens a test window, moves it left and back, then closes it."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:29
+#: umbrielmod/pages/preview_window.py:32
 msgid "Open the overview"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:30
+#: umbrielmod/pages/preview_window.py:33
 msgid "Opens the overview and closes it again."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:215
+#: umbrielmod/pages/preview_window.py:240
 msgid "The effect is shown on your screen until the preview closes."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:216
+#: umbrielmod/pages/preview_window.py:241
 msgid "Move the pointer to see the cursor effect."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:244
+#: umbrielmod/pages/preview_window.py:269
 msgid "Playing…"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:56
+#: umbrielmod/pages/preview_window.py:70
 msgid "Preview: {name}"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:95
+#: umbrielmod/pages/preview_window.py:120
 msgid "First line"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:95
+#: umbrielmod/pages/preview_window.py:120
 msgid "Second line"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:95
+#: umbrielmod/pages/preview_window.py:120
 msgid "Third line"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:106
+#: umbrielmod/pages/preview_window.py:131
 msgid "Play on your desktop"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:107
+#: umbrielmod/pages/preview_window.py:132
 msgid "While this preview is open, Umbriel uses this animation for the events below. The buttons trigger them for real."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:147
+#: umbrielmod/pages/preview_window.py:172
 msgid "Apply to the whole screen"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:147
+#: umbrielmod/pages/preview_window.py:172
 msgid "Show cursor effect"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:165
+#: umbrielmod/pages/preview_window.py:190
 msgid "Close preview"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:180
+#: umbrielmod/pages/preview_window.py:205
 msgid "A temporary copy of your configuration is active while the preview is open."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:183
+#: umbrielmod/pages/preview_window.py:208
 msgid "Unsaved shader changes become visible after saving."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:205
+#: umbrielmod/pages/preview_window.py:230
 msgid "Border effects show while this window is focused."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:264
-#: umbrielmod/pages/preview_window.py:50
-#: umbrielmod/pages/preview_window.py:266
-#: umbrielmod/pages/preview_window.py:290
+#: umbrielmod/pages/preview_window.py:289
+#: umbrielmod/pages/preview_window.py:53
+#: umbrielmod/pages/preview_window.py:291
+#: umbrielmod/pages/preview_window.py:317
 msgid "Animation test"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:132
+#: umbrielmod/pages/preview_window.py:157
 msgid "Recording from the collection"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:133
+#: umbrielmod/pages/preview_window.py:158
 msgid "Rendered by the collection's headless Umbriel preview."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:153
+#: umbrielmod/pages/preview_window.py:178
 msgid "On: recoloured with your theme colours ([colors]). Off: the shader's original colours. Only affects this preview."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:162
+#: umbrielmod/pages/preview_window.py:187
 msgid "Apply again"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:194
+#: umbrielmod/pages/preview_window.py:219
 msgid "This window could not be found in Umbriel's window list."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:250
+#: umbrielmod/pages/preview_window.py:275
 msgid "Done – press “Play” to watch again."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:312
+#: umbrielmod/pages/preview_window.py:339
 msgid "Effect active."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:119
+#: umbrielmod/pages/preview_window.py:384
+msgid "Umbriel could not switch back from the preview configuration: {error}"
+msgstr ""
+
+#: umbrielmod/pages/preview_window.py:144
 msgid "Play"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:155
+#: umbrielmod/pages/preview_window.py:180
 msgid "Theme colours"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:177
-#: umbrielmod/pages/preview_window.py:230
+#: umbrielmod/pages/preview_window.py:202
+#: umbrielmod/pages/preview_window.py:255
 msgid "Umbriel could not load the effect:"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:211
+#: umbrielmod/pages/preview_window.py:236
 msgid "Press “Play” to see the animation."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:126
+#: umbrielmod/pages/preview_window.py:151
 msgid "This animation has no event that can be played from here."
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:70
+#: umbrielmod/pages/preview_window.py:94
 msgid "Rendered live by Umbriel · {kind}"
 msgstr ""
 
-#: umbrielmod/pages/preview_window.py:114
+#: umbrielmod/pages/preview_window.py:139
 msgid "{events} · {ms} ms"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:244
+#: umbrielmod/pages/raw.py:269
+#: umbrielmod/window.py:538
+#: umbrielmod/window.py:146
+#: umbrielmod/window.py:334
+#: umbrielmod/window.py:429
+msgid "Discard"
+msgstr ""
+
+#: umbrielmod/pages/raw.py:343
 msgid "Text applied – not saved yet"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:294
+#: umbrielmod/pages/raw.py:394
 msgid "Backup loaded – press “Save” to keep it"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:28
+#: umbrielmod/pages/raw.py:39
 msgid "Validate"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:56
+#: umbrielmod/pages/raw.py:67
 msgid "Search in the file"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:65
+#: umbrielmod/pages/raw.py:76
 msgid "Match case"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:67
+#: umbrielmod/pages/raw.py:78
 msgid "Previous match (Shift+Enter)"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:69
+#: umbrielmod/pages/raw.py:80
 msgid "Next match (Enter)"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:142
+#: umbrielmod/pages/raw.py:153
 msgid "No match"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:205
+#: umbrielmod/pages/raw.py:266
+msgid "Apply the edited text?"
+msgstr ""
+
+#: umbrielmod/pages/raw.py:267
+msgid "The raw editor contains changes that have not been applied yet."
+msgstr ""
+
+#: umbrielmod/pages/raw.py:298
 msgid "Edited – “Apply” loads the text into the editor"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:253
+#: umbrielmod/pages/raw.py:353
 #: umbrielmod/window.py:39
 msgid "Backups"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:282
+#: umbrielmod/pages/raw.py:382
 msgid "This file is no longer part of the configuration"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:174
+#: umbrielmod/pages/raw.py:185
 msgid "{current} of {total}"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:230
+#: umbrielmod/pages/raw.py:325
 msgid "Invalid"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:269
+#: umbrielmod/pages/raw.py:369
 msgid "Restore"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:275
+#: umbrielmod/pages/raw.py:375
 msgid "No backups yet"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:223
-#: umbrielmod/pages/raw.py:238
+#: umbrielmod/pages/raw.py:334
+#: umbrielmod/pages/raw.py:318
 msgid "TOML error: {error}"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:254
+#: umbrielmod/pages/raw.py:354
 msgid "Before every save a copy is stored in {dir} (the last 50 per file)."
 msgstr ""
 
-#: umbrielmod/pages/raw.py:288
+#: umbrielmod/pages/raw.py:388
 #: umbrielmod/pages/shaders.py:354
 #: umbrielmod/pages/shaders.py:228
-#: umbrielmod/window.py:315
+#: umbrielmod/window.py:360
 msgid "Error: {message}"
 msgstr ""
 
@@ -809,8 +835,8 @@ msgid "Install only"
 msgstr ""
 
 #: umbrielmod/pages/shaders.py:164
-#: umbrielmod/window.py:485
-#: umbrielmod/window.py:381
+#: umbrielmod/window.py:535
+#: umbrielmod/window.py:426
 msgid "Unsaved changes"
 msgstr ""
 
@@ -1063,11 +1089,15 @@ msgstr ""
 msgid "Configure preset “{name}”"
 msgstr ""
 
-#: umbrielmod/preview.py:90
-msgid "Save the configuration once before using the live preview."
+#: umbrielmod/preview.py:91
+msgid "The preview was closed."
 msgstr ""
 
 #: umbrielmod/preview.py:93
+msgid "Save the configuration once before using the live preview."
+msgstr ""
+
+#: umbrielmod/preview.py:96
 msgid "The live preview only works for the configuration Umbriel is running ({path})."
 msgstr ""
 
@@ -1218,20 +1248,13 @@ msgstr ""
 msgid "About UmbrielMod"
 msgstr ""
 
-#: umbrielmod/window.py:303
+#: umbrielmod/window.py:348
 msgid "Fetching the Umbriel documentation for the installed version…"
 msgstr ""
 
-#: umbrielmod/window.py:488
-#: umbrielmod/window.py:146
-#: umbrielmod/window.py:292
-#: umbrielmod/window.py:384
-msgid "Discard"
-msgstr ""
-
-#: umbrielmod/window.py:489
+#: umbrielmod/window.py:539
 #: umbrielmod/window.py:144
-#: umbrielmod/window.py:385
+#: umbrielmod/window.py:430
 msgid "Save"
 msgstr ""
 
@@ -1267,23 +1290,24 @@ msgstr ""
 msgid "Restart now"
 msgstr ""
 
-#: umbrielmod/window.py:280
+#: umbrielmod/window.py:322
 msgid "Saved – Umbriel applies the changes automatically"
 msgstr ""
 
-#: umbrielmod/window.py:283
+#: umbrielmod/window.py:325
+#: umbrielmod/window.py:313
 msgid "Configuration not saved"
 msgstr ""
 
-#: umbrielmod/window.py:349
+#: umbrielmod/window.py:394
 msgid "Checking for updates…"
 msgstr ""
 
-#: umbrielmod/window.py:421
+#: umbrielmod/window.py:470
 msgid "Graphical configuration for the Umbriel Wayland compositor"
 msgstr ""
 
-#: umbrielmod/window.py:486
+#: umbrielmod/window.py:536
 msgid "Save the changes before closing?"
 msgstr ""
 
@@ -1291,36 +1315,36 @@ msgstr ""
 msgid "Menu"
 msgstr ""
 
-#: umbrielmod/window.py:289
+#: umbrielmod/window.py:331
 msgid "Discard unsaved changes?"
 msgstr ""
 
-#: umbrielmod/window.py:290
+#: umbrielmod/window.py:332
 msgid "The configuration will be reloaded from disk."
 msgstr ""
 
-#: umbrielmod/window.py:370
+#: umbrielmod/window.py:415
 msgid "Update failed"
 msgstr ""
 
-#: umbrielmod/window.py:382
+#: umbrielmod/window.py:427
 msgid "Save the changes before restarting?"
 msgstr ""
 
-#: umbrielmod/window.py:422
-#: umbrielmod/window.py:422
+#: umbrielmod/window.py:471
+#: umbrielmod/window.py:471
 msgid "translator-credits"
 msgstr ""
 
-#: umbrielmod/window.py:479
+#: umbrielmod/window.py:528
 msgid "The configuration changed on disk and was reloaded"
 msgstr ""
 
-#: umbrielmod/window.py:263
+#: umbrielmod/window.py:298
 msgid "Unsaved: {files}"
 msgstr ""
 
-#: umbrielmod/window.py:375
+#: umbrielmod/window.py:420
 msgid "UmbrielMod was updated ({version}). Restart to use it."
 msgstr ""
 
@@ -1328,23 +1352,23 @@ msgstr ""
 msgid "A leftover preview configuration was reset"
 msgstr ""
 
-#: umbrielmod/window.py:478
+#: umbrielmod/window.py:527
 msgid "{file} is not valid TOML – fix it before saving"
 msgstr ""
 
-#: umbrielmod/window.py:360
+#: umbrielmod/window.py:405
 msgid "Installing an UmbrielMod update…"
 msgstr ""
 
-#: umbrielmod/window.py:343
+#: umbrielmod/window.py:388
 msgid "Updated to {version}"
 msgstr ""
 
-#: umbrielmod/window.py:358
+#: umbrielmod/window.py:403
 msgid "Could not check for updates"
 msgstr ""
 
-#: umbrielmod/window.py:358
+#: umbrielmod/window.py:403
 msgid "UmbrielMod is up to date"
 msgstr ""
 
