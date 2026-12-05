@@ -43,6 +43,14 @@ that section into the next version.
   matches the window's app ID, its title or both, and shows the regex of each.
   Two windows of the same app are listed separately; a window with only an app
   ID or only a title gets its rule at once.
+- **Update hint for package installations.** Installations from Nix, an AUR
+  package or pip/pipx/uv now hear about new releases too: *Update vX.Y.Z
+  available* with *How to update?*, which shows the commands for that package
+  manager to copy (`nix flake update umbrielmod` and a rebuild, `paru -Syu
+  umbrielmod`, `pipx install --force …`). They are never updated by UmbrielMod
+  itself. The check runs on start and every six hours like the self-update of
+  `install.sh` installations and is switched off the same way. The PKGBUILD
+  marks its package so the app recognises it.
 - **Umbriel's findings where they belong.** UmbrielMod validates the
   configuration in the background – after loading, after saving and shortly
   after the last edit (never per keystroke, the window does not wait for it).
