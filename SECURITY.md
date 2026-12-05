@@ -31,10 +31,11 @@ for new releases and offer them in the app (*Update vX.Y.Z available* →
   version's `install.sh --install --skip-deps`, which checks the signature once
   more before switching the checkout. Unsigned, foreign-signed or altered tags
   are refused with a message.
-- **Package installations** (Nix, AUR, pip/pipx/uv) never update themselves.
-  UmbrielMod only checks for a newer release tag (one `git ls-remote` against
-  GitHub) and shows how to update with the package manager; it downloads and
-  runs nothing, and the code that installs updates refuses to run there.
+- **Package installations** (Nix, the PKGBUILD, pip/pipx/uv) never update
+  themselves. UmbrielMod only checks for a newer release tag (one
+  `git ls-remote` against GitHub) and shows how to update with the package
+  manager; it downloads and runs nothing, and the code that installs updates
+  refuses to run there.
 - **Development builds** (`install.sh --branch …`) are not signed. They are
   offered like releases but installed only after a warning that you confirm.
 - **Switching it off:** *Menu → Check for updates automatically*, or start

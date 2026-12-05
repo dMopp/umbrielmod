@@ -18,8 +18,8 @@ branch channel are not signed; they are only installed on an explicit request
 (``allow_unsigned``) after a warning. The running app keeps working (all
 modules are already imported); a restart picks up the new version.
 
-Installations made by a package manager (Nix, an AUR package, pip/pipx/uv)
-never update themselves: ``install_source()`` tells them apart, and
+Installations made by a package manager (Nix, the PKGBUILD in packaging/aur,
+pip/pipx/uv) never update themselves: ``install_source()`` tells them apart, and
 ``check_packaged()`` only looks up the newest release tag of ``REPO_URL`` so the
 app can say how to update with that package manager. ``apply()`` refuses to run
 for them.
@@ -237,7 +237,7 @@ def check_packaged(source: str, url: str = REPO_URL, timeout: float = 10) -> Upd
 
 def source_name(source: str) -> str:
     """The package manager of an installation, for "installed with {name}"."""
-    return {"nix": "Nix", "aur": "pacman (AUR)", "pip": _("pip, pipx or uv")}.get(source, source)
+    return {"nix": "Nix", "aur": "makepkg (PKGBUILD)", "pip": _("pip, pipx or uv")}.get(source, source)
 
 
 def upgrade_steps(source: str, version: str) -> list[tuple[str, str]]:
@@ -252,9 +252,11 @@ def upgrade_steps(source: str, version: str) -> list[tuple[str, str]]:
             (_("Installed with nix profile"), "nix profile upgrade umbrielmod"),
         ]
     if source == "aur":
+        # built from packaging/aur of a clone (the package is not in the AUR):
+        # the pull brings the PKGBUILD of the new release, git pull works in any subfolder
         return [
-            (_("With your AUR helper, for example paru"), "paru -Syu umbrielmod"),
-            (_("or yay"), "yay -Syu umbrielmod"),
+            (_("In packaging/aur of your umbrielmod clone: git pull, then makepkg -si"),
+             "git pull\nmakepkg -si"),
         ]
     if source == "pip":
         # the release tag itself: an upgrade by name would keep a pinned tag (or look on PyPI)

@@ -1,4 +1,4 @@
-"""Package-manager installations (Nix, AUR, pip): a hint on new releases, never a self-update."""
+"""Package-manager installations (Nix, PKGBUILD, pip): a hint on new releases, never a self-update."""
 
 import json
 import os
@@ -213,8 +213,12 @@ def test_upgrade_steps_per_source():
     nix = "\n".join(cmd for _t, cmd in updater.upgrade_steps("nix", "v0.7.0"))
     assert "nix flake update umbrielmod\nsudo nixos-rebuild switch --flake ." in nix
     assert "home-manager switch --flake ." in nix and "nix profile upgrade umbrielmod" in nix
-    aur = [cmd for _t, cmd in updater.upgrade_steps("aur", "v0.7.0")]
-    assert aur[0] == "paru -Syu umbrielmod"
+    # the package is not in the AUR: update the clone the PKGBUILD was built from, no AUR helper
+    aur = updater.upgrade_steps("aur", "v0.7.0")
+    assert [cmd for _t, cmd in aur] == ["git pull\nmakepkg -si"]
+    assert "packaging/aur" in aur[0][0]
+    assert not any(helper in text + cmd for text, cmd in aur for helper in ("paru", "yay", "-Syu"))
+    assert "AUR" not in updater.source_name("aur")
     pip = [cmd for _t, cmd in updater.upgrade_steps("pip", "v0.7.0")]
     spec = '"git+https://github.com/dMopp/umbrielmod.git@v0.7.0"'
     assert pip == [f"pipx install --force {spec}", f"uv tool install --force {spec}", f"pip install --upgrade {spec}"]
