@@ -33,7 +33,6 @@ that section into the next version.
   in the AUR (yet). It now says what the README says – `git pull` in the clone,
   then `makepkg -si` in `packaging/aur` – and names the installation
   "makepkg (PKGBUILD)" instead of "pacman (AUR)".
-
 - **Rule lists split by other tables keep their place.** A configuration with
   a `[[window_rule]]` (or any other `[[…]]` list) after other tables counted
   as unsaved right after loading, and saving an edit moved those entries up to
