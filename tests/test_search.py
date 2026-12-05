@@ -67,6 +67,8 @@ def test_index_has_every_option_where_its_page_shows_it():
     assert entry("animation.beziers").kind == "collection" and entry("animation.beziers").group == "animation.beziers"
     assert not [e for e in INDEX if e.kind != "page" and e.key in ("layout", "layout.tab_bar", "animation.beziers.<name>")]
     assert entry("animation").kind == "page"
+    # a list that is a page of its own is found as that page, not twice
+    assert [(e.kind, e.key) for e in INDEX if e.key == "window_rule"] == [("page", "window_rule")]
 
 
 def test_keybinds_and_rules_are_found_with_their_file(tmp_path: Path):
@@ -83,7 +85,7 @@ def test_keybinds_and_rules_are_found_with_their_file(tmp_path: Path):
                                                              ("kitty", "", ("window_rule", 0))]
     assert rules[0].file == str((tmp_path / "extra.toml").resolve())
     assert [e.title for e in search.search(binds + rules, "foot")] == ["foot"]
-    assert [e.key for e in search.search(binds + rules, "kitty")] == ["window_rule[2]", "Mod+Return"]
+    assert [e.key for e in search.search(binds + rules, "kitty")] == ["window_rule", "Mod+Return"]
 
 
 def _write(path: Path, text: str) -> Path:

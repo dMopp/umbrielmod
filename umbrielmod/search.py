@@ -170,6 +170,8 @@ def option_entries(schema, docs, info: PageInfo, humanize: Callable[[str], str])
             kind = "option"
             path = () if in_collection else tuple(opt.path.split("."))
         title = info.group_title(opt.path.removesuffix("[]")) if kind == "collection" else humanize(opt.key)
+        if kind == "collection" and title == info.page_title(page):
+            continue  # the list is the whole page (window rules): the page's own entry finds it
         out.append(Entry(kind, opt.path, title, page, info.page_title(page),
                          section=info.group_title(group) if kind == "option" else "",
                          description=docs.describe(opt.path) if docs is not None else "",
@@ -199,10 +201,10 @@ def rule_entries(cfg: Config, section: str, page: str, page_title: str,
                  summary: Callable[[str, dict], tuple[str, str]]) -> list[Entry]:
     """The entries of a rule list (window or layer rules), in the order Umbriel applies them."""
     out = []
-    for n, (f, i) in enumerate(cfg.collected((section,)), 1):
+    for f, i in cfg.collected((section,)):
         entry = f.get((section, i)) or {}
         title, sub = summary(section, entry)
-        out.append(Entry("rule", f"{section}[{n}]", title, page, page_title, section=_file_note(cfg, f),
+        out.append(Entry("rule", section, title, page, page_title, section=_file_note(cfg, f),
                          path=(section, i), file=str(f.real_path), extra=section, description=sub))
     return out
 

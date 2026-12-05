@@ -348,7 +348,7 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(where)
         if entry.kind != "page":
             box.append(Gtk.Label(label=entry.key, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE,
-                                 css_classes=["dim-label", "caption", "monospace"]))
+                                 css_classes=["dim-label", "search-key"]))
         row.set_child(box)
         row.set_tooltip_text("\n".join(t for t in (entry.key, entry.description) if t))
         row.update_property([Gtk.AccessibleProperty.LABEL], [f"{entry.title}, {entry.where}"])

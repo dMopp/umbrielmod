@@ -287,7 +287,7 @@ def origin_hint(ctx: AppContext, b: OptionBinding, on_override: Callable[[], Non
         more = (("document-edit-symbolic", _("Set here"),
                  _("Copy the value into {file} and edit it there; the include stays as it is.").format(
                      file=ctx.cfg.main.path.name), on_override),)
-    return RowHint(LOCKED_ICON if b.foreign is not None else "dialog-information-symbolic", text, "dim-label",
+    return RowHint(LOCKED_ICON if b.foreign is not None else "dialog-information-symbolic", text, "origin-hint",
                    (_("Open"), tooltip, lambda: ctx.show_location(str(tf.real_path), b.path)), more)
 
 
