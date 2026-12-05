@@ -14,7 +14,7 @@ def isolated(tmp_path, monkeypatch):
         monkeypatch.setenv(var, str(tmp_path / name))
     monkeypatch.setenv("XDG_CONFIG_DIRS", str(tmp_path / "etc"))
     monkeypatch.setenv("XDG_DATA_DIRS", str(tmp_path / "share"))
-    monkeypatch.setattr(umbriel, "validate", lambda path: (True, "ok"))
+    monkeypatch.setattr(umbriel, "check", lambda path: umbriel.Validation())
     monkeypatch.setattr(config.shutil, "which", lambda name: None)
     monkeypatch.setattr(umbriel, "running_config", lambda: None)  # not the compositor of the machine running the tests
 
@@ -87,9 +87,9 @@ def test_validation_with_outside_include_and_symlink_loop(tmp_path, monkeypatch)
 
     def validate(path):
         seen["text"] = Path(path).read_text()
-        return True, "ok"
+        return umbriel.Validation()
 
-    monkeypatch.setattr(umbriel, "validate", validate)
+    monkeypatch.setattr(umbriel, "check", validate)
     outside = write(tmp_path / "noctalia" / "u.toml", "[colors]\n")
     p = write(tmp_path / "umbriel" / "config.toml", '[include]\nfiles = ["../noctalia/u.toml"]\n')
     os.symlink(p.parent, p.parent / "loop")
@@ -366,9 +366,9 @@ def test_linked_config_validation_copies_only_the_config_dir(tmp_path, monkeypat
     def validate(path):
         root = Path(path).parent
         seen.update(names=sorted(f.name for f in root.iterdir()), text=Path(path).read_text())
-        return True, "ok"
+        return umbriel.Validation()
 
-    monkeypatch.setattr(umbriel, "validate", validate)
+    monkeypatch.setattr(umbriel, "check", validate)
     cfg = Config(link)
     cfg.main.set(("colors", "warning"), "#00ff00ff")
     assert cfg.validate()[0]
@@ -485,9 +485,9 @@ def test_edited_outside_include_is_validated_with_its_edits(tmp_path, monkeypatc
         seen["main"] = main
         inc = next(line for line in main.splitlines() if "u.toml" in line).split('"')[1]
         seen["inc"] = Path(inc).read_text()
-        return True, "ok"
+        return umbriel.Validation()
 
-    monkeypatch.setattr(umbriel, "validate", validate)
+    monkeypatch.setattr(umbriel, "check", validate)
     outside = write(tmp_path / "noctalia" / "u.toml", '[colors]\nerror = "#000000ff"\n')
     p = write(tmp_path / "umbriel" / "config.toml", '[include]\nfiles = ["../noctalia/u.toml"]\n')
     cfg = Config(p)

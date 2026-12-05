@@ -18,7 +18,7 @@ from urllib.parse import quote, unquote
 
 import tomlkit
 from tomlkit.container import Container
-from tomlkit.items import AoT, InlineTable, Item, Table, Whitespace
+from tomlkit.items import AoT, Array, InlineTable, Item, Table, Whitespace
 
 from . import paths, umbriel
 from .i18n import _
@@ -122,6 +122,14 @@ def _insert(container, key: str, value) -> None:
         container.add(key, value)
         return
     insert_at(idx, key, value)
+    _mirror(container, key)
+
+
+def _mirror(container, key: str) -> None:
+    """A Table also keeps its keys in its own dict; Container._insert_at only
+    fills the body, and without this ``del table[key]`` raises KeyError."""
+    if isinstance(container, Table):
+        dict.__setitem__(container, key, _body(container)[key])
 
 
 def _copy_trivia(old: Item, new: Item) -> Item:
@@ -307,6 +315,8 @@ class TomlFile:
             if isinstance(parent, AoT) and -len(parent) <= key < len(parent):
                 body = parent.body
                 body.pop(key)
+            elif isinstance(parent, Array) and -len(parent) <= key < len(parent):
+                del parent[key]  # inline array: `window_rule = [{ ... }]`
             return
         if key in parent:
             del parent[key]
@@ -315,12 +325,25 @@ class TomlFile:
                 self.delete(path[:-1], prune=True)
 
     def rename(self, path: Path_, new_key: str, value=_MISSING) -> None:
-        """Rename a key in place (keeps its position and trailing comment)."""
+        """Rename a key in place (keeps its position and trailing comment).
+
+        A sub-table (``[keybinds."Mod+X"]``) keeps its header position, the
+        comments above it and those of the keys that stay."""
         parent = self.get_item(path[:-1]) if len(path) > 1 else self.doc
         old_key = path[-1]
         if parent is None or old_key not in parent:
             raise KeyError(path)
+        if new_key != old_key and new_key in parent:
+            raise KeyError(f"{new_key} already exists")
         old = parent.item(old_key) if hasattr(parent, "item") else parent[old_key]
+        if isinstance(old, Table) and not isinstance(old, InlineTable):
+            if value is _MISSING or isinstance(value, dict):
+                self._rename_table(parent, old_key, new_key, old, value)
+                return
+            # a table becomes a plain value: it belongs among the keys, not after the sub-tables
+            del parent[old_key]
+            _insert(parent, new_key, tomlkit.item(value))
+            return
         new = old if value is _MISSING else _copy_trivia(old, tomlkit.item(value))
         if isinstance(new, Table) and not isinstance(new, InlineTable) and value is not _MISSING:
             it = tomlkit.inline_table()
@@ -329,8 +352,6 @@ class TomlFile:
         if new_key == old_key:
             parent[old_key] = new
             return
-        if new_key in parent:
-            raise KeyError(f"{new_key} already exists")
         replace = _private_api(parent, _REPLACE)
         if replace is None:
             del parent[old_key]
@@ -338,9 +359,38 @@ class TomlFile:
             return
         replace(old_key, new_key, new)
 
+    def _rename_table(self, parent, old_key: str, new_key: str, old: Table, value) -> None:
+        if value is not _MISSING:
+            _sync_table(old, value)
+        if new_key == old_key:
+            return
+        try:
+            body = _body(parent).body
+        except AttributeError:  # a table split over several places has no single body
+            body = []
+        idx = next((i for i, (k, item) in enumerate(body) if k is not None and k.key == old_key and item is old), None)
+        moved = Table(old.value, old.trivia, old.is_aot_element(), is_super_table=old.is_super_table(), name=new_key)
+        del parent[old_key]  # leaves a placeholder at idx, so the index stays valid
+        insert_at = _private_api(parent, _INSERT_AT) if idx is not None else None
+        if insert_at is None:
+            _insert(parent, new_key, moved)
+            return
+        insert_at(idx, new_key, moved)
+        _mirror(parent, new_key)
+
     def append_table(self, path: Path_, value: dict | None = None) -> int:
-        """Append an entry to an array of tables; returns its index."""
+        """Append an entry to an array of tables; returns its index.
+
+        An inline array (``window_rule = [{ ... }]``) gets an inline table, so
+        the file stays valid TOML."""
         aot = self.get_item(path)
+        if isinstance(aot, Array):
+            entry = tomlkit.inline_table()
+            entry.update(value or {})
+            aot.append(entry)
+            return len(aot) - 1
+        if aot is not None and not isinstance(aot, AoT):
+            raise ValueError(f"{'.'.join(map(str, path))} is not an array of tables")
         table = tomlkit.table()
         for k, v in (value or {}).items():
             table[k] = v
@@ -355,11 +405,34 @@ class TomlFile:
 
     def move_table(self, path: Path_, index: int, new_index: int) -> None:
         aot = self.get_item(path)
-        if not isinstance(aot, AoT) or not (0 <= new_index < len(aot)):
+        if not isinstance(aot, (AoT, Array)) or not (0 <= index < len(aot) and 0 <= new_index < len(aot)):
+            return
+        if isinstance(aot, Array):  # inline array: tomlkit keeps commas and comments in order
+            entry = aot[index]
+            del aot[index]
+            aot.insert(new_index, entry)
             return
         body = aot.body
         body.insert(new_index, body.pop(index))
         # tomlkit renders from the AoT body list, so this keeps comments in tables
+
+
+def _sync_table(table: Table, value: dict) -> None:
+    """Make ``table`` hold exactly ``value``, keeping the comments of keys that stay."""
+    for key in [k for k in table if k not in value]:
+        del table[key]
+    for key, v in value.items():
+        new = tomlkit.item(v)
+        if isinstance(new, Table):
+            new = tomlkit.inline_table()
+            new.update(v)
+        if key in table:
+            old = table.item(key)
+            if plain(old) == v and type(plain(old)) is type(v):
+                continue
+            table[key] = _copy_trivia(old, new)
+        else:
+            _insert(table, key, new)
 
 
 # --------------------------------------------------------------------------- whole config
@@ -475,8 +548,13 @@ class Config:
             current = tf.as_string()
             if current == text:
                 continue
+            try:
+                # parse before touching the other stack: a step that cannot be
+                # restored (text of a file that was broken on disk) is dropped
+                tf.set_text(text)
+            except ValueError:
+                continue
             dst.append((real, current))
-            tf.set_text(text)
             if tf is self.main:
                 self.resolve_includes()
             return True
@@ -498,7 +576,9 @@ class Config:
         self.undo_stack.clear()
         self.redo_stack.clear()
 
-    def changed_on_disk(self) -> bool:
+    def changed_files(self) -> list[TomlFile]:
+        """Files whose content on disk differs from what was loaded."""
+        out = []
         for f in self.files:
             try:
                 on_disk = f.path.read_text(encoding="utf-8")
@@ -507,46 +587,83 @@ class Config:
             except (OSError, ValueError):
                 continue
             if on_disk != (f.text if f.exists else None):
-                return True
-        return False
+                out.append(f)
+        return out
 
-    def validate(self, overrides: dict[Path, str] | None = None) -> tuple[bool, str]:
+    def changed_on_disk(self) -> bool:
+        return bool(self.changed_files())
+
+    def _written(self, dirty: list[TomlFile], raw: dict[Path, str]) -> set[Path]:
+        """Real paths of the loaded files that save() would write."""
+        out = {f.real_path for f in dirty} | set(raw)
+        if raw and not dirty and self.main.exists:
+            out.add(self.main.real_path)  # rewritten unchanged so Umbriel reloads shaders
+        return out
+
+    def conflicts(self, dirty: list[TomlFile] | None = None, raw: dict[Path, str] | None = None) -> list[TomlFile]:
+        """Files changed on disk that saving would overwrite.
+
+        Included files that are not written (a colour file another tool rewrites,
+        say) are no conflict: validation reads them from disk anyway."""
+        dirty = self.dirty_files() if dirty is None else dirty
+        raw = self.dirty_raw() if raw is None else raw
+        written = self._written(dirty, raw)
+        return [f for f in self.changed_files() if f.real_path in written]
+
+    def refresh_from_disk(self) -> None:
+        """Re-read the files changed on disk that have no unsaved edits."""
+        if not self.main.dirty and self.main.real_path not in self.dirty_raw():
+            if self.main in self.changed_files():
+                self.main.reload()
+        self.resolve_includes()  # rebuilds every include without unsaved edits from disk
+
+    def check(self, overrides: dict[Path, str] | None = None) -> umbriel.Validation:
         """Validate the configuration with pending changes applied.
 
         The config directory is copied to a scratch directory so relative
-        includes resolve exactly as they will after saving.
+        includes resolve exactly as they will after saving. Paths in the
+        result are the real ones, not those of the scratch copy.
         """
         if overrides is None:
             overrides = {f.real_path: f.as_string() for f in self.dirty_files()}
+            overrides.update(self.dirty_raw())  # shader sources waiting to be written
         src = self.dir
         try:
             with tempfile.TemporaryDirectory(prefix="umbrielmod-") as tmp:
+                tmp = os.path.realpath(tmp)  # Umbriel reports resolved paths
                 root = Path(tmp) / "umbriel"
                 _copy_config_dir(src, root)
                 outside: dict[Path, Path] = {}  # edited files outside the config dir -> scratch copy
                 for real, text in overrides.items():
                     rel = self._in_config_dir(Path(real))
                     if rel is None:
+                        if self.file_for(Path(real)) is None:
+                            continue  # a shader file outside: the config refers to it by its own path
                         target = Path(tmp) / "outside" / str(len(outside)) / Path(real).name
                         outside[Path(os.path.realpath(real))] = target
-                        text = _absolute_includes(text, self._linked_dir(Path(real)))
+                        text = _absolute_includes(text, self._linked_dir(Path(real)), src, root)
                     else:
                         target = root / rel
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(text, encoding="utf-8")
                 self._pin_outside_includes(src, root, outside)
-                ok, message = umbriel.validate(str(root / self._in_config_dir(self.main.real_path)))
-                return ok, message.replace(str(root), str(src))
+                result = umbriel.check(str(root / self._in_config_dir(self.main.real_path)))
+                for real, copy in outside.items():
+                    result.replace_path(str(copy), str(real))
+                result.replace_path(str(root), str(src))
+                return result
         except OSError as exc:
-            return False, str(exc)
+            return umbriel.Validation([umbriel.Diagnostic("error", str(exc))], str(exc))
+
+    def validate(self, overrides: dict[Path, str] | None = None) -> tuple[bool, str]:
+        """(ok, message) of `check`: warnings alone do not make it fail."""
+        result = self.check(overrides)
+        return result.ok, result.message(str(self.dir))
 
     def _in_config_dir(self, real: Path) -> Path | None:
         """Path of a file relative to the config dir, also when it is linked in."""
         path = next((f.abs_path for f in self.files if f.real_path == real), real)
-        for base in (self.dir, Path(os.path.realpath(self.dir))):
-            if path.is_relative_to(base):
-                return path.relative_to(base)
-        return None
+        return _below(path, self.dir)
 
     def _linked_dir(self, real: Path) -> Path:
         """Directory a file's relative includes are resolved from."""
@@ -554,9 +671,11 @@ class Config:
         return path.parent
 
     def _pin_outside_includes(self, src: Path, root: Path, outside: dict[Path, Path] | None = None) -> None:
-        """Relative includes leaving the config dir (``../noctalia/x.toml``)
-        do not exist below the scratch copy: make them absolute there, and
-        point edited ones (``outside``) at their scratch copy with the edits."""
+        """Make the includes of the scratch copy point where they will point
+        after saving: relative ones leaving the config dir (``../noctalia/x.toml``)
+        become absolute, absolute or ``~`` ones into the config dir point at
+        the scratch copy (which holds the edits), and edited files outside
+        (``outside``) at their scratch copy."""
         outside = outside or {}
         for f in self.files:
             rel = self._in_config_dir(f.real_path)
@@ -577,9 +696,12 @@ class Config:
                     p = Path(os.path.expanduser(str(entry)))
                     real = p if p.is_absolute() else Path(os.path.normpath(f.abs_path.parent / p))
                     copy = outside.get(Path(os.path.realpath(real)))
+                    inside = _below(real, src)
                     if copy is not None:
                         p, changed = copy, True
-                    elif not p.is_absolute() and not real.is_relative_to(src):
+                    elif p.is_absolute() and inside is not None:
+                        p, changed = root / inside, True
+                    elif not p.is_absolute() and inside is None:
                         p, changed = real, True
                     pinned.append(str(p))
                 if changed:
@@ -587,19 +709,76 @@ class Config:
             if changed:
                 target.write_text(doc.as_string(), encoding="utf-8")
 
-    def save(self) -> tuple[bool, str]:
+    # ----------------------------------------------------------------- saving
+
+    def unwritable(self, files: list[TomlFile] | None = None, raw: dict[Path, str] | None = None) -> list[Path]:
+        files = self.dirty_files() if files is None else files
+        raw = self.dirty_raw() if raw is None else raw
+        return [p for p in (*raw, *(f.real_path for f in files)) if not _writable(p)]
+
+    def can_make_own_copy(self, tf: TomlFile) -> bool:
+        """``tf`` is a link to a file that cannot be written (``/etc/xdg/…``,
+        the Nix store) from a directory that can: the link can become a
+        regular file of its own."""
+        link = tf.abs_path
+        return os.path.islink(link) and not _writable(tf.real_path) and _writable(link)
+
+    def make_own_copy(self, tf: TomlFile) -> Path:
+        """Replace the link ``tf`` by a regular, writable file with the
+        content of its target, atomically. The target itself is never
+        written; a backup is made first. Returns the former target."""
+        link, target = tf.abs_path, tf.real_path
+        backup_file(link)  # the target's content, under the link's name
+        try:
+            data = target.read_bytes()
+            mode = (os.stat(target).st_mode & 0o777) | 0o600
+        except FileNotFoundError:
+            data, mode = tf.text.encode("utf-8"), 0o644
+        fd, tmp = tempfile.mkstemp(prefix=f".{link.name}.", suffix=".umbrielmod", dir=link.parent)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.chmod(tmp, mode)
+            os.replace(tmp, link)  # replaces the link itself, not what it points to
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+        new_real = tf.real_path
+        for stack in (self.undo_stack, self.redo_stack):
+            stack[:] = [(new_real if r == target else r, text) for r, text in stack]
+        return target
+
+    def save(self, *, accept_warnings: bool = False, overwrite_external: bool = False) -> SaveResult:
+        """Validate and write every changed file.
+
+        Refuses (``reason``) when files changed on disk since they were loaded
+        ("conflict", unless ``overwrite_external``), when Umbriel reports errors
+        ("invalid") or only warnings ("warnings", unless ``accept_warnings``),
+        and when files cannot be written ("blocked")."""
         dirty = self.dirty_files()
         raw = self.dirty_raw()
         if not dirty and not raw:
-            return True, "No changes"
-        ok, message = self.validate()
-        if not ok:
-            return False, message
-        blocked = [p for p in (*raw, *(f.real_path for f in dirty)) if not _writable(p)]
+            return SaveResult(True, "No changes")
+        if not overwrite_external:
+            changed = self.conflicts(dirty, raw)
+            if changed:
+                return SaveResult(False, _("Changed outside UmbrielMod since it was loaded:\n{files}").format(
+                    files="\n".join(str(f.path) for f in changed)), "conflict", changed=changed)
+        validation = self.check()
+        message = validation.message(str(self.dir))
+        if not validation.ok:
+            return SaveResult(False, message, "invalid", validation)
+        if validation.warnings and not accept_warnings:
+            return SaveResult(False, message, "warnings", validation)
+        blocked = self.unwritable(dirty, raw)
         if blocked:
-            return False, _("These files cannot be written (read-only or managed by another tool?):\n{files}").format(
-                files="\n".join(map(str, blocked)))
-        stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+            own = [f for f in dirty if f.real_path in blocked and self.can_make_own_copy(f)]
+            return SaveResult(False, _("These files cannot be written (read-only or managed by another tool?):\n{files}").format(
+                files="\n".join(map(str, blocked))), "blocked", validation, blocked=blocked, own_copy=own)
+        stamp = backup_stamp()
         try:
             for path, text in raw.items():
                 backup_file(path, stamp)
@@ -616,10 +795,41 @@ class Config:
                 # unchanged so Umbriel's config watcher picks the new source up.
                 atomic_write(self.main.real_path, self.main.as_string())
         except OSError as exc:
-            return False, str(exc)
+            return SaveResult(False, str(exc), "error", validation)
         self.pending_raw.clear()
         self.resolve_includes()
-        return True, message
+        return SaveResult(True, message, validation=validation)
+
+
+class SaveResult(tuple):
+    """``(ok, message)`` of Config.save, plus why it refused: ``reason`` is
+    "" (saved), "conflict", "invalid", "warnings", "blocked" or "error"."""
+
+    def __new__(cls, ok: bool, message: str, reason: str = "", validation: umbriel.Validation | None = None, *,
+                changed: list[TomlFile] = (), blocked: list[Path] = (), own_copy: list[TomlFile] = ()):
+        self = super().__new__(cls, (ok, message))
+        self.reason = reason
+        self.validation = validation
+        self.changed = list(changed)  # files changed on disk ("conflict")
+        self.blocked = list(blocked)  # files that cannot be written ("blocked")
+        self.own_copy = list(own_copy)  # of those: links that can become files of their own
+        return self
+
+    @property
+    def ok(self) -> bool:
+        return self[0]
+
+    @property
+    def message(self) -> str:
+        return self[1]
+
+
+def _below(path: Path, base: Path) -> Path | None:
+    """``path`` relative to ``base`` (or to where ``base`` links to); None outside."""
+    for b in (base, Path(os.path.realpath(base))):
+        if path.is_relative_to(b):
+            return path.relative_to(b)
+    return None
 
 
 def _include_tables(doc) -> list:
@@ -632,18 +842,24 @@ def _include_tables(doc) -> list:
     return [inc] + ([opt] if isinstance(opt, dict) else [])
 
 
-def _absolute_includes(text: str, base: Path) -> str:
+def _absolute_includes(text: str, base: Path, src: Path | None = None, root: Path | None = None) -> str:
     """``text`` with its relative includes made absolute against ``base``
-    (for a copy that is validated somewhere else)."""
+    (for a copy that is validated somewhere else); includes into the config
+    dir ``src`` point at its scratch copy ``root``."""
     try:
         doc = tomlkit.parse(text)
     except Exception:
         return text  # the validator reports the syntax error
+
+    def pinned(p: Path) -> Path:
+        p = p if p.is_absolute() else Path(os.path.normpath(base / p))
+        inside = _below(p, src) if src is not None and root is not None else None
+        return p if inside is None else root / inside
+
     for table in _include_tables(doc):
         entries = table.get("files")
         if isinstance(entries, list):
-            paths = [Path(os.path.expanduser(str(e))) for e in entries]
-            table["files"] = [str(p if p.is_absolute() else Path(os.path.normpath(base / p))) for p in paths]
+            table["files"] = [str(pinned(Path(os.path.expanduser(str(e))))) for e in entries]
     return doc.as_string()
 
 
@@ -699,17 +915,42 @@ def atomic_write(path: Path, text: str) -> None:
         raise
 
 
+_STAMP = "%Y%m%d-%H%M%S-%f"  # microseconds: two saves within a second keep both backups
+_OLD_STAMP = "%Y%m%d-%H%M%S"
+
+
+def backup_stamp() -> str:
+    return _dt.datetime.now().strftime(_STAMP)
+
+
+def _parse_stamp(stamp: str) -> tuple[_dt.datetime, int] | None:
+    """(time, counter) of a backup name's stamp (``<time>[.<counter>]``)."""
+    when, _sep, counter = stamp.partition(".")
+    for fmt in (_STAMP, _OLD_STAMP):
+        try:
+            return _dt.datetime.strptime(when, fmt), int(counter or 0)
+        except ValueError:
+            continue
+    return None
+
+
 def backup_file(path: Path, stamp: str | None = None, keep: int = 50) -> Path | None:
     path = Path(path)
     if not path.exists():
         return None
-    stamp = stamp or _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    stamp = stamp or backup_stamp()
     name = _backup_name(path)
     dest = backup_dir() / f"{stamp}__{name}"
+    n = 0
+    while dest.exists():  # never overwrite an earlier backup
+        n += 1
+        dest = backup_dir() / f"{stamp}.{n}__{name}"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(path, dest)
-    backups = sorted(f for f in backup_dir().iterdir() if f.name.partition("__")[2] == name)
-    for old in backups[:-keep]:
+    backups = sorted(((key, f) for f in backup_dir().iterdir()
+                      if f.name.partition("__")[2] == name and (key := _parse_stamp(f.name.partition("__")[0]))),
+                     key=lambda item: item[0])
+    for _key, old in backups[:-keep]:
         old.unlink(missing_ok=True)
     return dest
 
@@ -736,11 +977,8 @@ def list_backups() -> list[tuple[_dt.datetime, Path, Path]]:
         return out
     for f in backup_dir().iterdir():
         stamp, sep, name = f.name.partition("__")
-        if not sep:
+        key = _parse_stamp(stamp) if sep else None
+        if key is None:
             continue
-        try:
-            when = _dt.datetime.strptime(stamp, "%Y%m%d-%H%M%S")
-        except ValueError:
-            continue
-        out.append((when, f, _backup_original(name)))
-    return sorted(out, reverse=True)
+        out.append((key, f, _backup_original(name)))
+    return [(key[0], f, orig) for key, f, orig in sorted(out, key=lambda item: item[0], reverse=True)]

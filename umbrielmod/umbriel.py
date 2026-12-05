@@ -46,14 +46,140 @@ def schema_json() -> dict:
         raise UmbrielError(f"umbriel config schema: {exc}") from exc
 
 
-def validate(config_path: str) -> tuple[bool, str]:
-    """Run `umbriel config validate -c <path>`; returns (ok, message)."""
+@dataclass(frozen=True)
+class Diagnostic:
+    """One finding of `umbriel config validate`.
+
+    ``file`` is the path Umbriel read (after Config.check: the real file the
+    finding belongs to), ``line`` and ``column`` start at 1; all three are
+    None when Umbriel could not locate the finding."""
+
+    severity: str  # "error" or "warning"
+    message: str
+    file: str | None = None
+    line: int | None = None
+    column: int | None = None
+
+    @property
+    def is_error(self) -> bool:
+        return self.severity != "warning"
+
+    def location(self, base: str | None = None) -> str:
+        """``file:line:column`` (file relative to ``base`` when it lies below it)."""
+        if not self.file:
+            return ""
+        name = self.file
+        if base and os.path.isabs(name) and name.startswith(base.rstrip(os.sep) + os.sep):
+            name = os.path.relpath(name, base)
+        return ":".join([name] + [str(n) for n in (self.line, self.column) if n])
+
+    def display(self, base: str | None = None) -> str:
+        where = self.location(base)
+        return f"{self.severity}: {where}: {self.message}" if where else f"{self.severity}: {self.message}"
+
+
+@dataclass
+class Validation:
+    """Result of `umbriel config validate`: errors block saving, warnings do not."""
+
+    diagnostics: list[Diagnostic] = field(default_factory=list)
+    output: str = ""  # what Umbriel printed (without colours), for anything not parsed
+    failed: bool = False  # it failed without a single diagnostic (crash, missing binary)
+
+    @property
+    def errors(self) -> list[Diagnostic]:
+        return [d for d in self.diagnostics if d.is_error]
+
+    @property
+    def warnings(self) -> list[Diagnostic]:
+        return [d for d in self.diagnostics if not d.is_error]
+
+    @property
+    def ok(self) -> bool:
+        return not self.failed and not self.errors
+
+    def for_file(self, path: str) -> list[Diagnostic]:
+        """Findings in one file (e.g. to show them next to its options)."""
+        real = os.path.realpath(path)
+        return [d for d in self.diagnostics if d.file and os.path.realpath(d.file) == real]
+
+    def message(self, base: str | None = None) -> str:
+        if not self.diagnostics:
+            return self.output or ("config: ok" if self.ok else "configuration invalid")
+        return "\n".join(d.display(base) for d in self.diagnostics)
+
+    def replace_path(self, old: str, new: str) -> None:
+        """Report paths of a scratch copy as the paths they stand for."""
+
+        def fix(text: str | None) -> str | None:
+            return text.replace(old, new) if text else text
+
+        self.output = fix(self.output)
+        self.diagnostics = [Diagnostic(d.severity, fix(d.message), fix(d.file), d.line, d.column)
+                            for d in self.diagnostics]
+
+
+# `severity: [file:line[:column]: ]message`, the text output of versions without --json
+_DIAG_RE = re.compile(r"^(error|warning): (?:(/[^:\n]*|[^:\s][^:\n]*\.toml):(\d+)(?::(\d+))?: )?(.*)$")
+
+
+def _position(value) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
+def parse_validate_json(text: str) -> Validation | None:
+    """Diagnostics of `config validate --json`; None if ``text`` is not that output."""
     try:
-        proc = _run("config", "validate", "-c", config_path)
+        data = json.loads(text.strip().splitlines()[-1] if text.strip() else "")
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("diagnostics"), list):
+        return None
+    diags = []
+    for d in data["diagnostics"]:
+        if not isinstance(d, dict):
+            continue
+        diags.append(Diagnostic(
+            "warning" if d.get("severity") == "warning" else "error",
+            str(d.get("message", "")),
+            d.get("file") if isinstance(d.get("file"), str) and d.get("file") else None,
+            _position(d.get("line")), _position(d.get("column")),
+        ))
+    # "valid" is false for warnings as well; only errors count
+    # the JSON itself is no message for people; the diagnostics are
+    return Validation(diags, "", failed=data.get("valid") is False and not diags)
+
+
+def parse_validate_text(text: str, returncode: int) -> Validation:
+    """Diagnostics from the plain text output (Umbriel versions without --json)."""
+    diags = []
+    for line in text.splitlines():
+        m = _DIAG_RE.match(line.strip())
+        if m:
+            severity, file, line_no, column, message = m.groups()
+            diags.append(Diagnostic(severity, message, file, int(line_no) if line_no else None,
+                                    int(column) if column else None))
+    return Validation(diags, text.strip(), failed=returncode != 0 and not diags)
+
+
+def check(config_path: str) -> Validation:
+    """Run `umbriel config validate --json -c <path>` (plain text on versions
+    without --json). Umbriel also fails on mere warnings; only errors count."""
+    try:
+        proc = _run("config", "validate", "--json", "-c", config_path)
+        result = parse_validate_json(proc.stdout)
+        if result is not None:
+            return result
+        proc = _run("config", "validate", "-c", config_path)  # older Umbriel: no --json
     except UmbrielError as exc:
-        return False, str(exc)
-    message = _ANSI_RE.sub("", proc.stdout + proc.stderr).strip()
-    return proc.returncode == 0, message
+        return Validation([Diagnostic("error", str(exc))], str(exc))
+    return parse_validate_text(_ANSI_RE.sub("", proc.stdout + proc.stderr), proc.returncode)
+
+
+def validate(config_path: str) -> tuple[bool, str]:
+    """(ok, message) of `check`: only errors make it fail, not warnings."""
+    result = check(config_path)
+    return result.ok, result.message()
 
 
 def msg(action: str, *args: str) -> tuple[bool, str]:

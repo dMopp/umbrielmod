@@ -65,6 +65,46 @@ that section into the next version.
   field within a second and a half was merged into the step before.
 - Raw text or a backup that is not valid TOML no longer leaves an empty undo
   step behind or clears redo.
+- A configuration with only warnings can be saved again. Umbriel fails
+  `config validate` on warnings too; UmbrielMod now reads its `--json` output
+  (plain text on older Umbriel versions), blocks saving only on errors, asks
+  "Save anyway" on warnings and lists every finding with file, line and column.
+- Saving checks whether the files it writes changed on disk since they were
+  loaded and asks whether to overwrite them, reload or cancel; before, the
+  outside change was silently overwritten. Included files without unsaved edits
+  (a colour file rewritten on every wallpaper change, say) are taken over
+  instead, keeping your edits. A change by another program right after saving
+  is checked a moment later instead of being ignored.
+- A configuration that is a link to a read-only file (for example
+  `~/.config/umbriel/config.toml` → `/etc/xdg/umbriel/config.toml`) could never
+  be saved. UmbrielMod now offers to replace the link with a writable copy of
+  its own (after a backup; the linked file is never changed). The same works
+  for included files linked that way.
+- Includes written as absolute or `~` paths into the config folder are
+  validated with the unsaved changes; the old file was validated instead.
+- Inline arrays such as `window_rule = [{ … }]`: deleting and moving entries
+  works, and adding one no longer writes invalid TOML.
+- Changing the key of a keybind written as a sub-table
+  (`[keybinds."Mod+X"]`) failed with an error; it keeps its position and
+  comments now.
+- A key added to a table could not be removed again before saving (error).
+- Keybind conflicts are found across all included files, and the list says
+  which file the other bind is in.
+- Adding a named entry (for example a bezier curve) with a name that already
+  exists is refused instead of replacing the existing one.
+- Two saves within the same second no longer overwrite each other's backup.
+- Unsaved changes to shader files are validated before saving, and undoing to
+  a step that is not valid TOML no longer breaks undo and redo.
+- The output page hid the `layout.mode` option of each connected output along
+  with its mode.
+- A main configuration that is not valid TOML no longer stops UmbrielMod at
+  start: it opens in the raw editor with the parse error, so it can be fixed
+  and saved there.
+- Installing an effect into a configuration opened with `-c` from another
+  folder wrote an include that pointed nowhere, and every further click added
+  it again. The include now points at the installed effect.
+- Development: CI runs the tests as an ordinary user, so the tests for
+  read-only files are no longer skipped there.
 - A preview left behind by a crash is only deleted once Umbriel has switched
   back to the real configuration; if that fails, UmbrielMod says so and tries
   again on the next start.

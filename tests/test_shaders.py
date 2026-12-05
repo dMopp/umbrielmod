@@ -95,6 +95,23 @@ def test_install_activate_uninstall(env: Path):
     assert not (shaders.install_root() / "border").exists()
 
 
+def test_include_of_a_config_elsewhere_points_at_the_installed_effect(env: Path, tmp_path):
+    """B10: with `-c` the config lives elsewhere; the include must still reach the effect, once."""
+    eff = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    shaders.install_files(eff)
+    other = tmp_path / "elsewhere" / "config.toml"
+    other.parent.mkdir()
+    other.write_text("[general]\n")
+    cfg = cfgmod.Config(other)
+    shaders.add_include(cfg, eff)
+    shaders.add_include(cfg, eff)  # a second click: no duplicate
+    entries = cfg.main.get(("include", "files"))
+    assert entries == [str(shaders.install_root() / "border/vine/effect.toml")]
+    assert shaders.is_included(cfg, eff) and not any(f.error or not f.exists for f in cfg.includes())
+    shaders.remove_include(cfg, eff)
+    assert cfg.main.get(("include",)) is None
+
+
 def test_parse_progress():
     assert shaders.parse_progress("Receiving objects:  50% (1/2), 1.00 MiB | 2.00 MiB/s") == pytest.approx(0.425)
     assert shaders.parse_progress("Resolving deltas: 100% (3/3), done.") == pytest.approx(0.95)

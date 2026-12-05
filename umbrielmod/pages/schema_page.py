@@ -133,8 +133,17 @@ class MapGroup(Adw.PreferencesGroup):
         btn.set_child(Adw.ButtonContent(icon_name="list-add-symbolic", label=_("Add")))
         return btn
 
-    def _create(self, name: str):
+    def _create(self, name: str) -> bool:
+        """Add an entry; an existing name is refused instead of being replaced."""
         path = self.path + (name,)
+        if self.tf.has(path):
+            self.ctx.toast(_("{name} already exists").format(name=name))
+            return False
+        if self.tf is self.ctx.cfg.main:
+            owner = next((f for f in self.ctx.cfg.includes() if f.has(path)), None)
+            if owner is not None:  # included files are read after this one and would win anyway
+                self.ctx.toast(_("{name} is already defined in {file}").format(name=name, file=owner.path.name))
+                return False
 
         def do():
             if self.value_opt is not None and not self.value_opt.is_container:
@@ -149,6 +158,7 @@ class MapGroup(Adw.PreferencesGroup):
 
         self.ctx.edit(self.tf, do)
         self.refresh()
+        return True
 
     def refresh(self):
         for r in self._rows:

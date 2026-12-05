@@ -7,7 +7,7 @@ import sys
 import threading
 from collections.abc import Callable
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
 from . import __version__, i18n, preview, settings, theme, updater
 from . import docs as docsmod
@@ -49,6 +49,24 @@ UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks (they 
 CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule"}
 
 
+def _details(text: str) -> Gtk.Widget:
+    """Monospace, selectable text that breaks long paths and keys, scrollable when long."""
+    label = Gtk.Label(label=text, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, xalign=0,
+                      valign=Gtk.Align.START, css_classes=["monospace"])
+
+    def unselect(lbl, _pspec):
+        # The dialog focuses the label first, and GTK then selects all of it
+        # (gtk-label-select-on-focus): drop that once. Selecting with the mouse
+        # and copying keep working.
+        if lbl.has_focus():
+            lbl.disconnect(handler)
+            GLib.idle_add(lambda: lbl.select_region(0, 0) or False)
+
+    handler = label.connect("notify::has-focus", unselect)
+    return Gtk.ScrolledWindow(child=label, min_content_height=120, max_content_height=400,
+                              propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+
+
 class MainWindow(Adw.ApplicationWindow):
     _update_checked = False  # once per process, not again after a language switch
     _update_installed = ""
@@ -66,6 +84,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._pages: dict[str, Gtk.Widget] = {}
         self._stale: set[str] = set()
         self._ignore_monitor_until = 0.0
+        self._check_deferred = False
         self._monitors: list[Gio.FileMonitor] = []
 
         # every schema section must be reachable, even ones added after this was written
@@ -319,26 +338,117 @@ class MainWindow(Adw.ApplicationWindow):
         if self.ctx.redo():
             self.refresh_all()
 
-    def save(self) -> bool:
+    def save(self, on_done: Callable[[bool], None] | None = None) -> bool:
+        """Validate and save. Returns True when it saved right away. When a
+        question comes first (files changed on disk, warnings, a read-only
+        link) it returns False and saves after the answer. ``on_done(saved)``
+        is called exactly once, whatever happens."""
+        done = on_done or (lambda saved: None)
         raw = self._raw_pending()
         if raw is not None:  # typed text is part of what the user wants to save
             ok, error = raw.apply()
             if not ok:
                 self.error_dialog(_("Configuration not saved"), error)
+                done(False)
                 return False
-        cfg = self.ctx.cfg
-        if not cfg.dirty:
+        if not self.ctx.cfg.dirty:
             self._update_state()
+            done(True)
             return True
+        return self._save(done, accept_warnings=False, overwrite=False)
+
+    def _save(self, done: Callable[[bool], None], *, accept_warnings: bool, overwrite: bool) -> bool:
+        cfg = self.ctx.cfg
         self._ignore_monitor_until = GLib.get_monotonic_time() + 2_000_000
-        ok, message = cfg.save()
-        if ok:
+        result = cfg.save(accept_warnings=accept_warnings, overwrite_external=overwrite)
+        self._update_state()
+        if result.ok:
+            self.banner.set_revealed(False)
             self.toast(_("Saved – Umbriel applies the changes automatically"))
             self._watch_files()
+            done(True)
+            return True
+
+        def again(**changes) -> None:
+            self._save(done, **{"accept_warnings": accept_warnings, "overwrite": overwrite, **changes})
+
+        def cancelled() -> None:
+            done(False)
+
+        if result.reason == "conflict":
+            def conflict(response: str) -> None:
+                if response == "overwrite":
+                    again(overwrite=True)
+                    return
+                if response == "reload":
+                    self.reload(force=True)
+                cancelled()
+
+            self._ask(_("Changed outside UmbrielMod"),
+                      _("The configuration was changed on disk since it was loaded. Overwrite those changes "
+                        "with yours, or reload it from disk (your changes are lost)?"),
+                      [("cancel", _("Cancel")), ("reload", _("Reload")), ("overwrite", _("Overwrite"))],
+                      conflict, details=result.message, destructive=("reload", "overwrite"))
+        elif result.reason == "warnings":
+            self._ask(_("Umbriel reports warnings"),
+                      _("The configuration is valid, but Umbriel reports problems it will ignore. Save anyway?"),
+                      [("cancel", _("Cancel")), ("save", _("Save anyway"))],
+                      lambda r: again(accept_warnings=True) if r == "save" else cancelled(),
+                      details=result.message, suggested="save")
+        elif result.reason == "blocked" and result.own_copy and len(result.own_copy) == len(result.blocked):
+            links = "\n".join(f"{f.abs_path} → {f.real_path}" for f in result.own_copy)
+
+            def own_copy(response: str) -> None:
+                if response != "copy":
+                    cancelled()
+                    return
+                try:
+                    for f in result.own_copy:
+                        cfg.make_own_copy(f)
+                except OSError as exc:
+                    self.error_dialog(_("Configuration not saved"), str(exc))
+                    cancelled()
+                    return
+                again()
+
+            self._ask(_("Create your own copy?"),
+                      _("These files are links to files you cannot change. UmbrielMod can replace each link with "
+                        "a copy of its own that you can edit; the linked files stay as they are, and a backup is "
+                        "made first. A tool that manages the link (e.g. Home Manager) may complain or put it back."),
+                      [("cancel", _("Cancel")), ("copy", _("Create copy and save"))],
+                      own_copy, details=links, suggested="copy")
         else:
-            self.error_dialog(_("Configuration not saved"), message)
-        self._update_state()
-        return ok
+            heading = _("Configuration not saved")
+            if result.reason == "invalid" and result.validation is not None and result.validation.errors:
+                heading = _("Umbriel reports errors – configuration not saved")
+            self.error_dialog(heading, result.message)
+            cancelled()
+        return False
+
+    def _ask(self, heading: str, body: str, responses: list[tuple[str, str]], on_response: Callable[[str], None],
+             *, details: str = "", suggested: str | None = None, destructive: tuple[str, ...] = ()) -> None:
+        """A question with the first response as cancel; ``on_response(id)`` runs once."""
+        dlg = Adw.AlertDialog(heading=heading, body=body)
+        for rid, label in responses:
+            dlg.add_response(rid, label)
+            if rid == suggested:
+                dlg.set_response_appearance(rid, Adw.ResponseAppearance.SUGGESTED)
+            elif rid in destructive:
+                dlg.set_response_appearance(rid, Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.set_close_response(responses[0][0])
+        dlg.set_default_response(suggested or responses[0][0])
+        if details:
+            dlg.set_prefer_wide_layout(True)
+            dlg.set_extra_child(_details(details))
+        answered: list[str] = []
+
+        def response(_dlg, rid: str) -> None:
+            if not answered:  # closing after an answer reports the close response once more
+                answered.append(rid)
+                on_response(rid)
+
+        dlg.connect("response", response)
+        dlg.present(self)
 
     def reload(self, force: bool):
         if self._dirty() and not force:
@@ -507,8 +617,10 @@ class MainWindow(Adw.ApplicationWindow):
             dlg.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
 
             def resp(_d, r):
-                if r == "discard" or (r == "save" and self.save()):
+                if r == "discard":
                     updater.restart(sys.argv)
+                elif r == "save":
+                    self.save(lambda saved: saved and updater.restart(sys.argv))
 
             dlg.connect("response", resp)
             dlg.present(self)
@@ -562,11 +674,20 @@ class MainWindow(Adw.ApplicationWindow):
     def open_uri(self, uri: str):
         Gtk.UriLauncher(uri=uri).launch(self, None, None, None)
 
+    def show_broken(self, tf) -> None:
+        """Open a file that is not valid TOML in the raw editor and say why."""
+        self.sidebar.select_row(self._row_of("raw"))
+        raw = self._pages.get("raw")
+        if raw is not None and tf in self.ctx.cfg.files:
+            raw.files.set_selected(self.ctx.cfg.files.index(tf))
+        self._ask(_("{file} is not valid TOML").format(file=tf.path.name),
+                  _("Fix it here in the raw editor, apply and save. Until then the other pages do not "
+                    "show its settings."),
+                  [("ok", "OK")], lambda _r: None, details=str(tf.error))
+
     def error_dialog(self, heading: str, message: str):
-        dlg = Adw.AlertDialog(heading=heading)
-        label = Gtk.Label(label=message, wrap=True, selectable=True, xalign=0, css_classes=["monospace"])
-        dlg.set_extra_child(Gtk.ScrolledWindow(child=label, min_content_height=120, max_content_height=400,
-                                               propagate_natural_height=True))
+        dlg = Adw.AlertDialog(heading=heading, prefer_wide_layout=True)
+        dlg.set_extra_child(_details(message))
         dlg.add_response("ok", "OK")
         dlg.present(self)
 
@@ -588,12 +709,26 @@ class MainWindow(Adw.ApplicationWindow):
         GLib.timeout_add(300, self._check_external)
 
     def _check_external(self):
-        if GLib.get_monotonic_time() < self._ignore_monitor_until:
+        left = self._ignore_monitor_until - GLib.get_monotonic_time()
+        if left > 0:
+            # right after saving: look again once that is over instead of dropping
+            # the event, which may be a real change by another program
+            if not self._check_deferred:
+                self._check_deferred = True
+                GLib.timeout_add(left // 1000 + 50, self._deferred_check)
             return False
         if not self.ctx.cfg.changed_on_disk():
             return False
         if self._dirty():
-            self.banner.set_revealed(True)
+            # If only files without unsaved edits changed (a colour file another tool
+            # rewrites, say), take them over and keep the user's edits. Typed text in
+            # the raw editor belongs to one of the files: ask then, as for conflicts.
+            if self._raw_pending() is not None or self.ctx.cfg.conflicts():
+                self.banner.set_revealed(True)
+            else:
+                self.ctx.cfg.refresh_from_disk()
+                self._watch_files()
+                self.refresh_all()
         else:
             self.ctx.cfg.reload()
             self._watch_files()
@@ -602,6 +737,10 @@ class MainWindow(Adw.ApplicationWindow):
             self.toast(_("{file} is not valid TOML – fix it before saving").format(file=broken.path.name) if broken
                        else _("The configuration changed on disk and was reloaded"))
         return False
+
+    def _deferred_check(self):
+        self._check_deferred = False
+        return self._check_external()
 
     def _on_close(self, *_args):  # not *_: that would shadow the gettext _
         if not self._dirty():
@@ -615,11 +754,16 @@ class MainWindow(Adw.ApplicationWindow):
         dlg.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
 
+        def close() -> None:
+            _preview_window.PreviewWindow.close_open()
+            self.ctx.cfg.reload()
+            self.destroy()
+
         def resp(_d, r):
-            if r == "discard" or (r == "save" and self.save()):
-                _preview_window.PreviewWindow.close_open()
-                self.ctx.cfg.reload()
-                self.destroy()
+            if r == "discard":
+                close()
+            elif r == "save":
+                self.save(lambda saved: saved and close())
 
         dlg.connect("response", resp)
         dlg.present(self)

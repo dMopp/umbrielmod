@@ -527,13 +527,14 @@ def remove_files(effect: Effect) -> None:
 # --------------------------------------------------------------------------- config integration
 
 
-def include_entry(effect: Effect) -> str:
-    """Include path as written in the main config (relative to its dir)."""
+def include_entry(cfg: cfgmod.Config, effect: Effect) -> str:
+    """Include path as written in the main config: relative to the config's
+    own directory (where Umbriel resolves it, also with ``-c``), else absolute."""
     target = installed_dir(effect) / "effect.toml"
-    try:
-        return str(target.relative_to(cfgmod.config_dir()))
-    except ValueError:
-        return str(target)
+    for base in (cfg.dir, Path(os.path.realpath(cfg.dir))):
+        if target.is_relative_to(base):
+            return str(target.relative_to(base))
+    return str(target)
 
 
 def is_included(cfg: cfgmod.Config, effect: Effect) -> bool:
@@ -545,7 +546,7 @@ def add_include(cfg: cfgmod.Config, effect: Effect) -> None:
     if is_included(cfg, effect):
         return
     files = list(cfg.main.get(("include", "files"), []) or [])
-    files.append(include_entry(effect))
+    files.append(include_entry(cfg, effect))
     cfg.main.set(("include", "files"), _array(files))
     cfg.resolve_includes()
 

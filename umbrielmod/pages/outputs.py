@@ -13,6 +13,13 @@ from ..widgets import doc_button, esc, option_row
 from .schema_page import config_path
 
 SNAP = 40  # logical pixels
+MODE_OPTION = "output.<name>.mode"
+
+
+def connected_output_options(leaves: list) -> list:
+    """Options listed for a connected output: all but its mode, which has a row
+    of its own (only that one: ``output.<name>.layout.mode`` is listed)."""
+    return [o for o in leaves if o.path != MODE_OPTION]
 
 
 def _number(v) -> bool:
@@ -206,9 +213,7 @@ class OutputsPage(Adw.PreferencesPage):
             handled.add(key)
             g = Adw.PreferencesGroup(title=esc(out.name), description=esc(out.description))
             g.add(self._mode_row(out, key))
-            for opt in leaves:
-                if opt.path.endswith((".mode",)):
-                    continue
+            for opt in connected_output_options(leaves):
                 g.add(option_row(self.ctx, opt, config_path("output.<name>", ("output", key), opt)))
             self._push(g)
 
