@@ -1568,6 +1568,9 @@ def check_global_search(work: Path) -> None:
     assert "Set in extra.toml" in mod.get_subtitle(), mod.get_subtitle()
     found = buttons(mod)
     assert set(found) >= {"Open", "Set here"}, found
+    # the lock is a hint icon of its own; "Open" shows a file, not the lock
+    assert [i.get_icon_name() for i in hint_icons(mod)] == ["changes-prevent-symbolic"], hint_icons(mod)
+    assert found["Open"].get_child().get_icon_name() == "document-open-symbolic"
     assert found["Open"].get_sensitive() and str(cfg_path.parent / "extra.toml") in found["Open"].get_tooltip_text()
     assert "main file" in found["Open"].get_tooltip_text()
     # the main file and the include both set layout.gap: the main file wins, nothing is locked
@@ -1622,6 +1625,7 @@ def check_global_search(work: Path) -> None:
     rows = [w for w in descendants(win._pages["window_rule"]) if getattr(w, "option_path", None) == ("window_rule", 0)
             and w.has_css_class("locked-row")]
     assert rows and rows[0].has_css_class("diag-target"), rows
+    assert buttons(rows[0])["Open"].get_child().get_icon_name() == "document-open-symbolic"
     # nothing found; Escape ends the search
     win.search_entry.set_text("zzzz")
     spin(400)
@@ -1639,7 +1643,7 @@ def check_global_search(work: Path) -> None:
     assert is_shown(find_option_row(page, ("general", "mod_key")), page)  # set in an include
     assert not is_shown(find_option_row(page, ("general", "autostart")), page)
     assert win._row_of("general").changed_count.get_label() == "2"
-    assert win._row_of("input").changed_count.get_label() == "0"
+    assert not win._row_of("input").changed_count.get_visible()  # no "0"
     assert win._row_of("layout").changed_count.get_label() == "1"
     go("input")
     assert win._pages["input"]._empty.get_visible()  # a StatusPage instead of an empty page
@@ -1647,10 +1651,11 @@ def check_global_search(work: Path) -> None:
     ctx.set(ctx.cfg.main, ("input", "touchpad", "tap"), False)
     spin()
     assert win._row_of("input").changed_count.get_label() == "1"
+    assert win._row_of("input").changed_count.get_visible()
     ctx.undo()
     win.refresh_all()
     spin()
-    assert win._row_of("input").changed_count.get_label() == "0"
+    assert not win._row_of("input").changed_count.get_visible()
     # going to an option the filter hides turns the filter off
     win.search_entry.set_text("autostart")
     spin(400)

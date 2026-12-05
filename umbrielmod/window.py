@@ -443,7 +443,7 @@ class MainWindow(Adw.ApplicationWindow):
                 continue
             n = changes.count(search.page_paths(self.ctx.schema, spec))
             label.set_label(str(n))
-            label.set_visible(True)
+            label.set_visible(n > 0)  # a page without changes shows no number
             text = _("Changed options: {n}").format(n=n)
             label.set_tooltip_text(text)
             label.update_property([Gtk.AccessibleProperty.LABEL], [text])

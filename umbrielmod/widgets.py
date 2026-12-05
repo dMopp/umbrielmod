@@ -223,13 +223,18 @@ class OptionBinding:
 class RowHint(NamedTuple):
     """A note on an option row: a line in the subtitle and an icon next to the controls,
     optionally with a button (``action``: label, tooltip, callback) and further
-    buttons (``more``: the same, each shown as its own button)."""
+    buttons (``more``: the same, each shown as its own button).
+
+    Without ``action_icon`` the action button carries the hint's icon; with it
+    the hint's icon stands on its own and the button shows ``action_icon``
+    (a lock is a state, not what "Open" does)."""
 
     icon: str
     text: str
     css: str = "dim-label"
     action: tuple[str, str, Callable[[], None]] | None = None
     more: tuple[tuple[str, str, str, Callable[[], None]], ...] = ()  # (icon, label, tooltip, callback)
+    action_icon: str | None = None
 
 
 DIAGNOSTIC_ICONS = {"error": "dialog-error-symbolic", "warning": "dialog-warning-symbolic"}
@@ -266,6 +271,7 @@ def override_hint(ctx: AppContext, path: tuple, key: tuple, value) -> RowHint:
 
 
 LOCKED_ICON = "changes-prevent-symbolic"
+OPEN_ICON = "document-open-symbolic"
 
 
 def origin_hint(ctx: AppContext, b: OptionBinding, on_override: Callable[[], None] | None = None) -> RowHint | None:
@@ -288,7 +294,8 @@ def origin_hint(ctx: AppContext, b: OptionBinding, on_override: Callable[[], Non
                  _("Copy the value into {file} and edit it there; the include stays as it is.").format(
                      file=ctx.cfg.main.path.name), on_override),)
     return RowHint(LOCKED_ICON if b.foreign is not None else "dialog-information-symbolic", text, "origin-hint",
-                   (_("Open"), tooltip, lambda: ctx.show_location(str(tf.real_path), b.path)), more)
+                   (_("Open"), tooltip, lambda: ctx.show_location(str(tf.real_path), b.path)), more,
+                   action_icon=OPEN_ICON)
 
 
 def override_in_main(ctx: AppContext, b: OptionBinding) -> None:
@@ -324,7 +331,7 @@ def _hint_icon(h: RowHint) -> Gtk.Image:
 def _hint_button(h: RowHint) -> Gtk.Button:
     """A hint with an action is one button: its icon and a short label (the hint text in the tooltip)."""
     label, tooltip, callback = h.action
-    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=h.icon, label=label), valign=Gtk.Align.CENTER,
+    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=h.action_icon or h.icon, label=label), valign=Gtk.Align.CENTER,
                      tooltip_text=f"{h.text}\n{tooltip}", css_classes=["flat", h.css, "row-hint-action"])
     btn.update_property([Gtk.AccessibleProperty.LABEL], [f"{label}: {h.text}"])
     btn.connect("clicked", lambda *_a: callback())
@@ -351,7 +358,10 @@ def _set_hint_icons(box: Gtk.Box, hints: list[RowHint]) -> None:
     while (child := box.get_first_child()) is not None:
         box.remove(child)
     for h in hints:
-        box.append(_hint_icon(h) if h.action is None else _hint_button(h))
+        if h.action is None or h.action_icon is not None:
+            box.append(_hint_icon(h))
+        if h.action is not None:
+            box.append(_hint_button(h))
         for more in h.more:
             box.append(_more_button(h, *more))
     box.set_visible(bool(hints))

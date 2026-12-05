@@ -208,13 +208,13 @@ msgid "Scratchpad"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:21
-#: umbrielmod/pages/schema_page.py:39
+#: umbrielmod/pages/schema_page.py:40
 #: umbrielmod/window.py:62
 msgid "Workspaces"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:21
-#: umbrielmod/pages/schema_page.py:41
+#: umbrielmod/pages/schema_page.py:42
 #: umbrielmod/pages/shaders.py:38
 msgid "Overview"
 msgstr ""
@@ -341,7 +341,7 @@ msgid "Enter a key and an action"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:152
-#: umbrielmod/pages/schema_page.py:294
+#: umbrielmod/pages/schema_page.py:295
 msgid "New"
 msgstr ""
 
@@ -370,7 +370,7 @@ msgid "Same key with the same modifiers (order and spelling do not matter), also
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:230
-#: umbrielmod/pages/schema_page.py:115
+#: umbrielmod/pages/schema_page.py:116
 msgid "Read-only"
 msgstr ""
 
@@ -416,7 +416,7 @@ msgid "(optional)"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:221
-#: umbrielmod/widgets.py:280
+#: umbrielmod/widgets.py:286
 msgid "Overridden by {file}"
 msgstr ""
 
@@ -735,12 +735,12 @@ msgid "Invalid"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:503
+#: umbrielmod/widgets.py:513
 msgid "Error"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:503
+#: umbrielmod/widgets.py:513
 msgid "Warning"
 msgstr ""
 
@@ -832,206 +832,206 @@ msgstr ""
 msgid "Rule for layer {namespace} created"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:29
+#: umbrielmod/pages/schema_page.py:30
 #: umbrielmod/window.py:68
 msgid "General"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:30
+#: umbrielmod/pages/schema_page.py:31
 msgid "Environment variables"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:31
+#: umbrielmod/pages/schema_page.py:32
 msgid "Events"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:32
+#: umbrielmod/pages/schema_page.py:33
 msgid "Screen sharing"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:33
+#: umbrielmod/pages/schema_page.py:34
 msgid "Included files"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:34
+#: umbrielmod/pages/schema_page.py:35
 msgid "DRM / graphics cards"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:35
+#: umbrielmod/pages/schema_page.py:36
 #: umbrielmod/window.py:58
 msgid "Input"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:36
+#: umbrielmod/pages/schema_page.py:37
 #: umbrielmod/window.py:60
 msgid "Appearance"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:37
+#: umbrielmod/pages/schema_page.py:38
 msgid "Colours"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:38
+#: umbrielmod/pages/schema_page.py:39
 #: umbrielmod/window.py:61
 msgid "Layout"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:40
+#: umbrielmod/pages/schema_page.py:41
 msgid "Workspace rules"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:42
+#: umbrielmod/pages/schema_page.py:43
 msgid "Hot corners"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:43
+#: umbrielmod/pages/schema_page.py:44
 msgid "Scratchpads"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:44
+#: umbrielmod/pages/schema_page.py:45
 #: umbrielmod/window.py:64
 msgid "Animations"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:45
+#: umbrielmod/pages/schema_page.py:46
 #: umbrielmod/window.py:65
 msgid "Window rules"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:46
+#: umbrielmod/pages/schema_page.py:47
 #: umbrielmod/window.py:66
 msgid "Layer rules"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:47
+#: umbrielmod/pages/schema_page.py:48
 msgid "Security context rules"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:48
+#: umbrielmod/pages/schema_page.py:49
 #: umbrielmod/pages/shaders.py:264
 msgid "Effects"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:49
+#: umbrielmod/pages/schema_page.py:50
 msgid "Per-device settings"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:50
+#: umbrielmod/pages/schema_page.py:51
 msgid "Bézier curves"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:51
+#: umbrielmod/pages/schema_page.py:52
 msgid "Spring curves"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:52
+#: umbrielmod/pages/schema_page.py:53
 msgid "Effect pools"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:116
-#: umbrielmod/pages/shaders.py:668
-#: umbrielmod/widgets.py:291
-msgid "Open"
-msgstr ""
-
-#: umbrielmod/pages/schema_page.py:367
+#: umbrielmod/pages/schema_page.py:368
 msgid "Move up (later entries override earlier ones)"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:369
+#: umbrielmod/pages/schema_page.py:370
 msgid "Move down"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:150
+#: umbrielmod/pages/schema_page.py:151
 msgid "Name"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:151
+#: umbrielmod/pages/schema_page.py:152
 msgid "Create"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:235
+#: umbrielmod/pages/schema_page.py:236
 msgid "Delete entry"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:262
+#: umbrielmod/pages/schema_page.py:263
 msgid "All windows"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:371
+#: umbrielmod/pages/schema_page.py:372
 msgid "Duplicate"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:372
+#: umbrielmod/pages/schema_page.py:373
 msgid "Delete"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:390
+#: umbrielmod/pages/schema_page.py:391
 msgid "More options…"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:428
+#: umbrielmod/pages/schema_page.py:429
 msgid "Problems Umbriel reports"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:429
+#: umbrielmod/pages/schema_page.py:430
 msgid "These entries have no field on this page. “Show” opens them in the raw editor."
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:451
+#: umbrielmod/pages/schema_page.py:452
 msgid "No changed options here"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:452
+#: umbrielmod/pages/schema_page.py:453
 msgid "Every option on this page has Umbriel's default. Turn off “Changed only” to see them all."
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:455
+#: umbrielmod/pages/schema_page.py:456
 msgid "Show all options"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:117
+#: umbrielmod/pages/shaders.py:668
+#: umbrielmod/widgets.py:297
+msgid "Open"
+msgstr ""
+
+#: umbrielmod/pages/schema_page.py:118
 msgid "Open {file} in the raw editor"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:167
-#: umbrielmod/pages/schema_page.py:391
+#: umbrielmod/pages/schema_page.py:168
+#: umbrielmod/pages/schema_page.py:392
 msgid "Add"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:264
+#: umbrielmod/pages/schema_page.py:265
 msgid "All layers"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:266
+#: umbrielmod/pages/schema_page.py:267
 msgid "Entry"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:174
+#: umbrielmod/pages/schema_page.py:175
 msgid "{name} already exists"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:216
+#: umbrielmod/pages/schema_page.py:217
 msgid "No entries"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:338
+#: umbrielmod/pages/schema_page.py:339
 msgid "No entries yet"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:179
+#: umbrielmod/pages/schema_page.py:180
 msgid "{name} is already defined in {file}"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:213
+#: umbrielmod/pages/schema_page.py:214
 msgid "From {file} (read-only)"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:330
+#: umbrielmod/pages/schema_page.py:331
 msgid "(from {file}, read-only)"
 msgstr ""
 
-#: umbrielmod/pages/schema_page.py:335
+#: umbrielmod/pages/schema_page.py:336
 msgid "Entries from included files that a later empty list drops: {n}"
 msgstr ""
 
@@ -1479,40 +1479,40 @@ msgstr ""
 msgid "The release {tag} is not signed by a trusted key. The update was not installed."
 msgstr ""
 
-#: umbrielmod/widgets.py:277
+#: umbrielmod/widgets.py:283
 msgid "Included files are applied first and the main file last: a value set in the main file overrides this one."
 msgstr ""
 
-#: umbrielmod/widgets.py:372
+#: umbrielmod/widgets.py:382
 msgid "Try temporarily"
 msgstr ""
 
-#: umbrielmod/widgets.py:631
-#: umbrielmod/widgets.py:834
+#: umbrielmod/widgets.py:641
+#: umbrielmod/widgets.py:844
 msgid "Reset to default (removes the key)"
 msgstr ""
 
-#: umbrielmod/widgets.py:264
+#: umbrielmod/widgets.py:269
 msgid "Unset"
 msgstr ""
 
-#: umbrielmod/widgets.py:264
+#: umbrielmod/widgets.py:269
 msgid "Set with “umbriel config set”, applies until Umbriel exits. Click to unset."
 msgstr ""
 
-#: umbrielmod/widgets.py:281
+#: umbrielmod/widgets.py:287
 msgid "Umbriel uses the value from that file, which is applied later."
 msgstr ""
 
-#: umbrielmod/widgets.py:729
+#: umbrielmod/widgets.py:739
 msgid "Not set"
 msgstr ""
 
-#: umbrielmod/widgets.py:781
+#: umbrielmod/widgets.py:791
 msgid "TOML value, e.g. \"text\", 1.5, [1, 2] or { a = 1 }"
 msgstr ""
 
-#: umbrielmod/widgets.py:876
+#: umbrielmod/widgets.py:886
 msgid "Add entry"
 msgstr ""
 
@@ -1536,40 +1536,40 @@ msgstr ""
 msgid "Bézier curve"
 msgstr ""
 
-#: umbrielmod/widgets.py:245
+#: umbrielmod/widgets.py:250
 msgid "{message} (in {file})"
 msgstr ""
 
-#: umbrielmod/widgets.py:260
+#: umbrielmod/widgets.py:265
 msgid "Temporary: {value}"
 msgstr ""
 
-#: umbrielmod/widgets.py:262
+#: umbrielmod/widgets.py:267
 msgid "Temporary ({key})"
 msgstr ""
 
-#: umbrielmod/widgets.py:287
+#: umbrielmod/widgets.py:293
 msgid "Set here"
 msgstr ""
 
-#: umbrielmod/widgets.py:310
+#: umbrielmod/widgets.py:317
 msgid "Takes effect after restarting Umbriel"
 msgstr ""
 
-#: umbrielmod/widgets.py:505
+#: umbrielmod/widgets.py:515
 msgid "Show"
 msgstr ""
 
-#: umbrielmod/widgets.py:506
+#: umbrielmod/widgets.py:516
 msgid "Go to the option or the line in the raw editor"
 msgstr ""
 
-#: umbrielmod/widgets.py:825
-#: umbrielmod/widgets.py:852
+#: umbrielmod/widgets.py:835
+#: umbrielmod/widgets.py:862
 msgid "empty"
 msgstr ""
 
-#: umbrielmod/widgets.py:870
+#: umbrielmod/widgets.py:880
 msgid "Remove"
 msgstr ""
 
@@ -1589,48 +1589,48 @@ msgstr ""
 msgid "Spring"
 msgstr ""
 
-#: umbrielmod/widgets.py:244
+#: umbrielmod/widgets.py:249
 msgid "{message} (in {file}, line {line})"
 msgstr ""
 
-#: umbrielmod/widgets.py:276
+#: umbrielmod/widgets.py:282
 msgid "Set in {file}"
 msgstr ""
 
-#: umbrielmod/widgets.py:590
+#: umbrielmod/widgets.py:600
 msgid "Range: {min} – {max}"
 msgstr ""
 
-#: umbrielmod/widgets.py:729
+#: umbrielmod/widgets.py:739
 msgid "Default ({value})"
 msgstr ""
 
-#: umbrielmod/widgets.py:928
+#: umbrielmod/widgets.py:938
 msgid "Add option"
 msgstr ""
 
-#: umbrielmod/widgets.py:288
+#: umbrielmod/widgets.py:294
 msgid "Copy the value into {file} and edit it there; the include stays as it is."
 msgstr ""
 
-#: umbrielmod/widgets.py:592
-#: umbrielmod/widgets.py:575
+#: umbrielmod/widgets.py:602
+#: umbrielmod/widgets.py:585
 msgid "Default: {value}"
 msgstr ""
 
-#: umbrielmod/widgets.py:597
+#: umbrielmod/widgets.py:607
 msgid "Right-click: try temporarily"
 msgstr ""
 
-#: umbrielmod/widgets.py:856
+#: umbrielmod/widgets.py:866
 msgid "Entry {n}"
 msgstr ""
 
-#: umbrielmod/widgets.py:577
+#: umbrielmod/widgets.py:587
 msgid "Not set – Umbriel decides"
 msgstr ""
 
-#: umbrielmod/widgets.py:595
+#: umbrielmod/widgets.py:605
 msgid "Description taken from {path}"
 msgstr ""
 
