@@ -8,7 +8,7 @@ removes the key again so Umbriel's default applies.
 from __future__ import annotations
 
 import locale
-from typing import Callable
+from collections.abc import Callable
 
 import gi
 
@@ -17,9 +17,9 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
 
 from . import shaders  # noqa: E402
-from .i18n import _  # noqa: E402
 from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
+from .i18n import _  # noqa: E402
 from .schema import MAX_DIGITS, Option, format_number, humanize  # noqa: E402
 
 _MISSING = object()

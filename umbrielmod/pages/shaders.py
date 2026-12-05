@@ -11,12 +11,23 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk, Pango
 
-from .. import shaders, umbriel
+from .. import shaders
 from ..config import TomlFile, toml_literal
 from ..context import AppContext
 from ..docs import DOCS_SITE, section_url
 from ..i18n import N_, _
-from ..widgets import AnimatedPicture, color_swatches, doc_button, esc, icon_button, option_doc_url, option_row, precise_digits, rgba_from_string, rgba_to_string
+from ..widgets import (
+    AnimatedPicture,
+    color_swatches,
+    doc_button,
+    esc,
+    icon_button,
+    option_doc_url,
+    option_row,
+    precise_digits,
+    rgba_from_string,
+    rgba_to_string,
+)
 from .schema_page import MapGroup, leaf_groups
 
 ANIMATION_EVENTS_LABELS = {

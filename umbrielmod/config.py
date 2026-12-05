@@ -142,7 +142,7 @@ def parse_literal(text: str):
 
 
 class TomlFile:
-    def __init__(self, path: Path, *, included_by: "TomlFile | None" = None, optional: bool = False,
+    def __init__(self, path: Path, *, included_by: TomlFile | None = None, optional: bool = False,
                  seed: Path | None = None):
         self.path = Path(path)
         self.seed = seed  # starting content while the file does not exist yet

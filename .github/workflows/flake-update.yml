@@ -1,0 +1,44 @@
+name: Update flake.lock
+
+# Dependabot does not cover Nix flakes, so nixpkgs is bumped here once a week.
+# The new lock is only proposed if `nix flake check` passes: it builds the
+# package and runs the test suite against the new GTK, libadwaita and tomlkit.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"   # Mondays, 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flake-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write        # push the update branch
+      pull-requests: write   # open the pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: nix flake update
+        run: nix flake update
+      - name: nix flake check
+        run: nix flake check -L
+      - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: deps/flake-update
+          delete-branch: true
+          add-paths: flake.lock
+          commit-message: "deps: update flake.lock"
+          title: "deps: update flake.lock"
+          body: |
+            Weekly `nix flake update` (nixpkgs). `nix flake check` passed with
+            the new lock: the package builds and its tests pass.
+          labels: dependencies

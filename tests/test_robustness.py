@@ -475,6 +475,7 @@ def test_include_that_is_not_a_table_does_not_crash_validation(tmp_path):
     assert cfg.validate()[0]
 
 
+@pytest.mark.gtk
 def test_output_values_of_any_type_fall_back():
     from umbrielmod.pages import outputs
 

@@ -1,4 +1,5 @@
 # Dependabot version updates
+# Nix (flake.lock) is not supported by Dependabot: see workflows/flake-update.yml.
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 
 version: 2
@@ -8,6 +9,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7   # let new releases settle (yanks, compromised uploads)
     commit-message:
       prefix: "deps"
     groups:
@@ -19,6 +22,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7   # let new releases settle (yanks, compromised uploads)
     commit-message:
       prefix: "ci"
     groups:

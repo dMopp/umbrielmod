@@ -14,23 +14,63 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
 from . import __version__, i18n, settings, umbriel  # noqa: E402
-from .i18n import _  # noqa: E402
 from .config import Config, default_config_path  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .docs import Docs  # noqa: E402
+from .i18n import _  # noqa: E402
 from .schema import Schema  # noqa: E402
 
 APP_ID = "io.github.umbrielmod"
 
+# Oldest supported runtime: Adw.InlineViewSwitcher needs libadwaita 1.7,
+# Gtk.CssProvider.load_from_string GTK 4.12 (Debian 13 ships both).
+MIN_GTK = (4, 12)
+MIN_ADW = (1, 7)
+
+
+def _dotted(version: tuple[int, ...]) -> str:
+    return ".".join(str(part) for part in version)
+
+
+def runtime_versions() -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """The GTK and libadwaita versions loaded at runtime."""
+    gtk = (Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version())
+    adw = (Adw.get_major_version(), Adw.get_minor_version(), Adw.get_micro_version())
+    return gtk, adw
+
+
+def version_problem(gtk: tuple[int, ...] | None = None, adw: tuple[int, ...] | None = None) -> str | None:
+    """Explain why GTK or libadwaita is too old, or return None if both are new enough."""
+    if gtk is None or adw is None:
+        found_gtk, found_adw = runtime_versions()
+        gtk = gtk or found_gtk
+        adw = adw or found_adw
+    problems = []
+    if tuple(gtk[:2]) < MIN_GTK:
+        problems.append(_("UmbrielMod needs GTK {required} or newer, but GTK {found} is installed.").format(
+            required=_dotted(MIN_GTK), found=_dotted(gtk)))
+    if tuple(adw[:2]) < MIN_ADW:
+        problems.append(_("UmbrielMod needs libadwaita {required} or newer, but libadwaita {found} is installed.").format(
+            required=_dotted(MIN_ADW), found=_dotted(adw)))
+    if not problems:
+        return None
+    problems.append(_("Please update GTK 4 and libadwaita with your system's package manager."))
+    return "\n".join(problems)
+
+
 class App(Adw.Application):
-    def __init__(self, config_path: Path):
+    def __init__(self, config_path: Path, version_problem: str | None = None):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.config_path = config_path
+        self.version_problem = version_problem
 
     def do_activate(self):
         if i18n.current_language() == i18n.SOURCE_LANG and not getattr(self, "_lang_set", False):
             i18n.load(settings.get("language") or None)
         Gtk.Window.set_default_icon_name(APP_ID)
+        if self.version_problem:  # before anything that needs the newer API
+            self._fatal(self.version_problem)
+            return
         from .theme import Theme
 
         self.theme = Theme(Gdk.Display.get_default())
@@ -68,11 +108,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.lang:
         i18n.load(args.lang)
-    app = App(args.config)
+    problem = version_problem()
+    if problem:
+        print(f"umbrielmod: {problem}", file=sys.stderr)
+    app = App(args.config, problem)
     app._lang_set = bool(args.lang)
     if not umbriel.available():
         print(_("umbrielmod: `umbriel` was not found on PATH"), file=sys.stderr)
-    return app.run([sys.argv[0]])
+    status = app.run([sys.argv[0]])
+    return 1 if problem else status
 
 
 if __name__ == "__main__":

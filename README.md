@@ -174,6 +174,7 @@ keep a writable `~/.config/umbriel/config.toml` to edit it here.
 - Any distribution Umbriel is packaged for works: Arch, Fedora, openSUSE
   Tumbleweed/Slowroll, Debian Trixie or newer, Ubuntu 26.04 or newer, NixOS
 - Python 3.12+, PyGObject with pycairo, GTK ≥ 4.12, libadwaita ≥ 1.7
+  (UmbrielMod checks this at start and explains what is missing)
 - git (for the shader catalogue)
 
 ### From source
@@ -181,14 +182,20 @@ keep a writable `~/.config/umbriel/config.toml` to edit it here.
 ```bash
 git clone https://github.com/dMopp/umbrielmod
 cd umbrielmod
-uv venv --system-site-packages
-uv sync
+uv venv --system-site-packages   # PyGObject/GTK come from the system
+uv sync                          # tomlkit plus the dev tools (pytest, ruff)
 uv run umbrielmod            # or: uv run umbrielmod -c /path/to/config.toml
 uv run pytest
+uv run ruff check
 ```
 
+Without PyGObject the backend tests still run; the tests that need GTK are
+skipped.
+
 On NixOS, `nix develop` provides Python with PyGObject, GTK 4, libadwaita,
-tomlkit and pytest; run `python -m umbrielmod` and `pytest` there.
+tomlkit, pytest and ruff; run `python -m umbrielmod`, `python -m pytest` and
+`ruff check` there (or `nix develop -c python -m pytest -q`).
+`nix flake check` builds the package and runs the tests in the Nix sandbox.
 
 Regenerate the bundled option descriptions from an Umbriel checkout:
 

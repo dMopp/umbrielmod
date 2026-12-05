@@ -58,7 +58,7 @@ class Schema:
     # ----------------------------------------------------------------- loading
 
     @classmethod
-    def load(cls) -> "Schema":
+    def load(cls) -> Schema:
         """Load the schema from the umbriel binary, cached per revision."""
         cache_dir = paths.cache_home() / "umbrielmod"
         try:

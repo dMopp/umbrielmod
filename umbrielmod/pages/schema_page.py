@@ -6,8 +6,8 @@ from gi.repository import Adw, GLib, Gtk
 
 from ..config import TomlFile
 from ..context import AppContext
-from ..schema import Option, humanize
 from ..i18n import N_, _
+from ..schema import Option, humanize
 from ..widgets import add_option_button, doc_button, esc, icon_button, option_doc_url, option_row, zero_value
 
 SECTION_TITLES = {

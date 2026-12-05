@@ -10,6 +10,20 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Changed
+
+- UmbrielMod checks at start that GTK is 4.12 or newer and libadwaita 1.7 or
+  newer, and explains what to update instead of failing later with an error
+  about a missing function.
+- Dependencies: tomlkit is limited to `<0.15.3` (0.15.3 removed an internal
+  function UmbrielMod uses to place new keys, so they ended up after the next
+  section's comment), pytest `>=9.0.3` (CVE-2025-71176), hatchling
+  `>=1.27,<2`; `uv.lock` and `flake.lock` updated.
+- Development: ruff checks the code; tests that need GTK are skipped when
+  PyGObject is not installed; CI tests on Debian 13 (libadwaita 1.7), installs
+  with `uv sync --locked`, audits dependencies (pip-audit) and workflows
+  (zizmor), and `flake.lock` is updated weekly.
+
 ## [0.6.0] - 2026-11-09
 
 ### Added

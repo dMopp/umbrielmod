@@ -668,7 +668,7 @@ class ShaderConst:
 _NUM = r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?"
 _DEFINE_RE = re.compile(rf"^#define\s+(\w+)\s+(?P<v>{_NUM})\s*(?://\s*(?P<c>.*))?$")
 _CONST_RE = re.compile(
-    rf"^const\s+(?P<t>float|int|bool|vec2|vec3|vec4)\s+(?P<n>\w+)\s*=\s*(?P<v>[^;]+?)\s*;\s*(?://\s*(?P<c>.*))?$"
+    r"^const\s+(?P<t>float|int|bool|vec2|vec3|vec4)\s+(?P<n>\w+)\s*=\s*(?P<v>[^;]+?)\s*;\s*(?://\s*(?P<c>.*))?$"
 )
 _VEC_RE = re.compile(rf"^vec([234])\(\s*({_NUM}(?:\s*,\s*{_NUM})*)\s*\)$")
 
