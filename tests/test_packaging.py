@@ -1,0 +1,173 @@
+"""AppStream metadata, desktop entry and AUR package agree with the code and
+the changelog, and tools/release.sh keeps them in step."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from umbrielmod import __version__
+
+ROOT = Path(__file__).resolve().parent.parent
+APP_ID = "io.github.umbrielmod"
+METAINFO = ROOT / "data" / f"{APP_ID}.metainfo.xml"
+DESKTOP = ROOT / "data" / f"{APP_ID}.desktop"
+AUR = ROOT / "packaging" / "aur"
+
+
+def changelog_releases(text: str) -> list[tuple[str, str]]:
+    return re.findall(r"^## \[([0-9.]+)\] - (\d{4}-\d{2}-\d{2})$", text, flags=re.M)
+
+
+def metainfo_releases(text: str) -> list[tuple[str, str]]:
+    root = ET.fromstring(text)
+    return [(r.get("version"), r.get("date")) for r in root.iterfind("releases/release")]
+
+
+def pkgbuild_value(text: str, key: str) -> str:
+    return re.search(rf"^{key}=(.*)$", text, flags=re.M).group(1)
+
+
+def srcinfo_values(text: str, key: str) -> list[str]:
+    return re.findall(rf"^\s*{key} = (.*)$", text, flags=re.M)
+
+
+# ------------------------------------------------------------------ metainfo and desktop entry
+
+
+def test_metainfo_id_matches_the_app_and_the_desktop_entry():
+    root = ET.fromstring(METAINFO.read_text())
+    assert root.get("type") == "desktop-application"
+    assert root.findtext("id") == APP_ID
+    main = (ROOT / "umbrielmod" / "__main__.py").read_text()
+    assert f'APP_ID = "{APP_ID}"' in main
+    launchable = root.find("launchable")
+    assert launchable.get("type") == "desktop-id" and launchable.text == DESKTOP.name
+    desktop = dict(line.split("=", 1) for line in DESKTOP.read_text().splitlines() if "=" in line)
+    assert desktop["Icon"] == APP_ID and desktop["StartupWMClass"] == APP_ID
+    assert root.findtext("project_license") == "MIT"
+    assert 'license = "MIT"' in (ROOT / "pyproject.toml").read_text()
+
+
+def test_metainfo_releases_follow_the_changelog():
+    releases = metainfo_releases(METAINFO.read_text())
+    assert releases == changelog_releases((ROOT / "CHANGELOG.md").read_text())
+    assert releases[0][0] == __version__
+
+
+@pytest.mark.parametrize("tool, args, path", [
+    ("appstreamcli", ["validate", "--no-net", "--pedantic"], METAINFO),
+    ("desktop-file-validate", [], DESKTOP),
+])
+def test_metadata_validates(tool, args, path):
+    if shutil.which(tool) is None:
+        pytest.skip(f"needs {tool}")
+    proc = subprocess.run([tool, *args, str(path)], capture_output=True, text=True,
+                          env=dict(os.environ, LC_ALL="C"))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+# ------------------------------------------------------------------ AUR package
+
+
+def test_pkgbuild_builds_the_current_version():
+    pkgbuild = (AUR / "PKGBUILD").read_text()
+    srcinfo = (AUR / ".SRCINFO").read_text()
+    assert pkgbuild_value(pkgbuild, "pkgver") == __version__
+    assert srcinfo_values(srcinfo, "pkgver") == [__version__]
+    assert pkgbuild_value(pkgbuild, "pkgrel") == srcinfo_values(srcinfo, "pkgrel")[0]
+    assert f"umbrielmod::git+https://github.com/dMopp/umbrielmod.git#tag=v{__version__}" in srcinfo_values(
+        srcinfo, "source")
+
+
+def test_pkgbuild_pins_the_release_signing_key():
+    """prepare() checks the tag against packaging/aur/allowed_signers; it must
+    be the project's key and match the checksum in PKGBUILD and .SRCINFO."""
+    signers = AUR / "allowed_signers"
+    assert signers.read_bytes() == (ROOT / "data" / "allowed_signers").read_bytes()
+    digest = hashlib.sha256(signers.read_bytes()).hexdigest()
+    assert f"'{digest}'" in (AUR / "PKGBUILD").read_text()
+    assert srcinfo_values((AUR / ".SRCINFO").read_text(), "sha256sums") == ["SKIP", digest]
+    assert "verify-tag" in (AUR / "PKGBUILD").read_text()
+
+
+# ------------------------------------------------------------------ install.sh
+
+
+def test_uninstall_removes_the_metainfo(tmp_path):
+    data = tmp_path / "data"
+    meta = data / "metainfo" / METAINFO.name
+    meta.parent.mkdir(parents=True)
+    meta.write_text("x")
+    other = data / "metainfo" / "org.example.other.metainfo.xml"
+    other.write_text("x")
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path / "home"), "XDG_DATA_HOME": str(data)}
+    subprocess.run(["bash", str(ROOT / "install.sh"), "--uninstall"], env=env, check=True, capture_output=True)
+    assert not meta.exists() and other.exists()
+
+
+def test_installer_copies_the_metainfo():
+    text = (ROOT / "install.sh").read_text()
+    assert f'"$PREFIX/metainfo/{METAINFO.name}"' in text
+    assert f"install -m 644 \"$APP_DIR/data/{METAINFO.name}\"" in text
+
+
+# ------------------------------------------------------------------ tools/release.sh
+
+
+def release_python() -> str:
+    script = (ROOT / "tools" / "release.sh").read_text()
+    return re.search(r"<<'PY'\n(.*?)\nPY\n", script, flags=re.S).group(1)
+
+
+@pytest.fixture
+def checkout(tmp_path):
+    """The files the release step edits, with an entry under Unreleased."""
+    for name in ["CHANGELOG.md", "README.md", "umbrielmod/__init__.py", f"data/{METAINFO.name}",
+                 "packaging/aur/PKGBUILD", "packaging/aur/.SRCINFO"]:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / name, tmp_path / name)
+    cl = tmp_path / "CHANGELOG.md"
+    cl.write_text(cl.read_text().replace("## [Unreleased]\n", "## [Unreleased]\n\n### Added\n\n- Something.\n", 1))
+    return tmp_path
+
+
+def run_release(checkout: Path, version: str, date: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["python3", "-", version, date], input=release_python(), cwd=checkout,
+                          capture_output=True, text=True)
+
+
+def test_release_adds_the_metainfo_release_and_the_package_version(checkout):
+    proc = run_release(checkout, "9.8.7", "2027-01-02")
+    assert proc.returncode == 0, proc.stderr
+    meta = (checkout / "data" / METAINFO.name).read_text()
+    releases = metainfo_releases(meta)
+    assert releases[0] == ("9.8.7", "2027-01-02")
+    assert releases[1:] == metainfo_releases(METAINFO.read_text())
+    assert releases == changelog_releases((checkout / "CHANGELOG.md").read_text())
+    assert "https://github.com/dMopp/umbrielmod/releases/tag/v9.8.7" in meta
+    # the new entry is indented like the others
+    assert '\n  <releases>\n    <release version="9.8.7" date="2027-01-02">\n      <url' in meta
+    assert '</release>\n    <release version="' + __version__ + '"' in meta
+
+    pkgbuild = (checkout / "packaging" / "aur" / "PKGBUILD").read_text()
+    srcinfo = (checkout / "packaging" / "aur" / ".SRCINFO").read_text()
+    assert pkgbuild_value(pkgbuild, "pkgver") == "9.8.7" and pkgbuild_value(pkgbuild, "pkgrel") == "1"
+    assert srcinfo_values(srcinfo, "pkgver") == ["9.8.7"] and srcinfo_values(srcinfo, "pkgrel") == ["1"]
+    assert "umbrielmod::git+https://github.com/dMopp/umbrielmod.git#tag=v9.8.7" in srcinfo_values(srcinfo, "source")
+    assert f"v{__version__}" not in srcinfo
+    assert '__version__ = "9.8.7"' in (checkout / "umbrielmod" / "__init__.py").read_text()
+
+
+def test_release_refuses_a_version_the_metainfo_already_lists(checkout):
+    before = {p: p.read_text() for p in checkout.rglob("*") if p.is_file()}
+    proc = run_release(checkout, __version__, "2027-01-02")
+    assert proc.returncode != 0 and "already lists release" in proc.stderr
+    assert {p: p.read_text() for p in checkout.rglob("*") if p.is_file()} == before
