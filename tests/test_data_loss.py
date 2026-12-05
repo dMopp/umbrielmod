@@ -92,8 +92,15 @@ def test_release_survives_editing_a_bind_in_the_file(cfg):
 # ------------------------------------------------------------------ B1 stale pages
 
 
+class FakeToasts(list):
+    """The toast overlay: keeps the titles of toasts added directly (those with a button)."""
+
+    def add_toast(self, toast) -> None:
+        self.append(toast.get_title())
+
+
 def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
-    w = SimpleNamespace(_pages=pages, _stale=set(), errors=[], toasts=[], closed_previews=0,
+    w = SimpleNamespace(_pages=pages, _stale=set(), errors=[], toasts=FakeToasts(), closed_previews=0,
                         ctx=SimpleNamespace(cfg=cfg), _ignore_monitor_until=0)
     w.current_page_id = lambda: current
     w._mark_others_stale = lambda: MainWindow._mark_others_stale(w)
@@ -160,6 +167,8 @@ def test_save_applies_the_typed_raw_text_first(cfg):
     assert MainWindow.save(w)
     assert not raw.pending
     assert '"foot"' in cfg.main.path.read_text()
+    # autostart is only read when Umbriel starts (5b)
+    assert w.toasts == ["Saved – some changes take effect only after restarting Umbriel"]
 
 
 @pytest.mark.gtk

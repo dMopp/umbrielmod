@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import locale
 from collections.abc import Callable
+from typing import NamedTuple
 
 import gi
 
@@ -16,7 +17,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
 
-from . import shaders  # noqa: E402
+from . import restart, shaders  # noqa: E402
 from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .i18n import _  # noqa: E402
@@ -211,11 +212,40 @@ class OptionBinding:
         self.ctx.delete(self.tf, self.path)
 
 
-def _subtitle(ctx: AppContext, b: OptionBinding) -> str:
+class RowHint(NamedTuple):
+    """A note on an option row: a line in the subtitle and an icon next to the controls."""
+
+    icon: str
+    text: str
+    css: str = "dim-label"
+
+
+def row_hints(ctx: AppContext, b: OptionBinding) -> list[RowHint]:
+    """Notes shown on an option row. Further kinds (e.g. diagnostics) are added here."""
+    hints = []
+    if restart.needs_restart(b.opt.path):
+        hints.append(RowHint("system-reboot-symbolic", _("Takes effect after restarting Umbriel")))
+    return hints
+
+
+def _hint_lines(hints: list[RowHint]) -> list[str]:
+    return ["<small>" + esc(h.text) + "</small>" for h in hints]
+
+
+def _add_hint_icons(row: Adw.ActionRow | Adw.ExpanderRow, hints: list[RowHint]) -> None:
+    for h in hints:
+        icon = Gtk.Image(icon_name=h.icon, valign=Gtk.Align.CENTER, tooltip_text=h.text,
+                         css_classes=[h.css, "row-hint"])
+        icon.update_property([Gtk.AccessibleProperty.LABEL], [h.text])
+        row.add_suffix(icon)
+
+
+def _subtitle(ctx: AppContext, b: OptionBinding, hints: list[RowHint]) -> str:
     desc = ctx.docs.describe(b.opt.path)
     parts = []
     if desc:
         parts.append(esc(desc))
+    parts += _hint_lines(hints)
     if b.foreign is not None:
         parts.append("<i>" + esc(_("Set in {file}").format(file=b.foreign.path.name)) + "</i>")
     elif not b.is_set:
@@ -247,15 +277,17 @@ def _tooltip(ctx: AppContext, b: OptionBinding) -> str:
 def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refresh: Callable[[], None]):
     """Add reset + docs buttons and common texts to a row."""
     row.set_tooltip_markup(_tooltip(ctx, b))
+    hints = row_hints(ctx, b)
     if isinstance(row, Adw.ActionRow):
-        sub = _subtitle(ctx, b)
+        sub = _subtitle(ctx, b, hints)
         row.set_subtitle(sub)
-        row.set_subtitle_lines(3)
+        row.set_subtitle_lines(3 + len(hints))
         row.set_use_markup(True)
     reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()))
     reset.set_visible(b.is_set)
     docs = doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key)
     if isinstance(row, (Adw.ActionRow, Adw.ExpanderRow)):
+        _add_hint_icons(row, hints)
         row.add_suffix(reset)
         row.add_suffix(docs)
     if b.foreign is not None:
@@ -433,11 +465,17 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
 def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> Adw.PreferencesRow:
     row = Adw.ExpanderRow(title=esc(title))
     values = list(b.value([]) or [])
-    row.set_subtitle(esc(", ".join(values)) if values else (esc(ctx.docs.describe(b.opt.path)) or _("empty")))
-    row.set_subtitle_lines(2)
+    hints = row_hints(ctx, b)
+
+    def subtitle(first: str) -> None:
+        row.set_subtitle("\n".join([first, *_hint_lines(hints)]))
+
+    subtitle(esc(", ".join(values)) if values else (esc(ctx.docs.describe(b.opt.path)) or _("empty")))
+    row.set_subtitle_lines(2 + len(hints))
     row.set_tooltip_markup(_tooltip(ctx, b))
     reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()))
     reset.set_visible(b.is_set)
+    _add_hint_icons(row, hints)
     row.add_suffix(reset)
     row.add_suffix(doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key))
     if b.foreign is not None:
@@ -446,7 +484,7 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
 
     def commit():
         b.set([v for v in values])
-        row.set_subtitle(esc(", ".join(values)) or _("empty"))
+        subtitle(esc(", ".join(values)) or _("empty"))
         reset.set_visible(True)
 
     def add_item_row(i: int):

@@ -10,6 +10,20 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- Options that Umbriel only reads when it starts – `autostart`, the Xwayland
+  options, `show_cheatsheet`, `[drm]`, `[environment]` and an output's
+  `focus_at_startup` – say "Takes effect after restarting Umbriel" in their
+  row. A test compares the list with Umbriel's documentation, so options a new
+  Umbriel version documents as restart-only are noticed.
+
+### Fixed
+
+- Saving no longer claims "Umbriel applies the changes automatically" when one
+  of those options changed: the message then says that some changes take
+  effect only after restarting Umbriel, and *Details* lists them.
+
 ## [0.6.1] - 2026-12-05
 
 ### Changed
