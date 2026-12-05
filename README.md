@@ -153,7 +153,7 @@ comes from the tag itself, so only the fingerprint tells you who signed it.
 On start (and every six hours) UmbrielMod checks GitHub in the background – one
 `git ls-remote`, no start-up delay. When a newer
 [release](https://github.com/dMopp/umbrielmod/releases) exists it shows
-*Update X.Y.Z available*; nothing is installed until you click **Install**.
+*Update vX.Y.Z available*; nothing is installed until you click **Install**.
 UmbrielMod then verifies the release tag's signature against the keys of the
 version you have installed and refuses unsigned or foreign-signed releases;
 only then does it run the new version's installer and offer a restart. Turn the

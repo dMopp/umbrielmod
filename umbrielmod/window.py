@@ -427,8 +427,8 @@ class MainWindow(Adw.ApplicationWindow):
 
     @staticmethod
     def _update_label(info: updater.UpdateInfo) -> str:
-        if info.channel == "release":
-            return info.remote
+        if info.channel == "release":  # the tag, as updater.summary() shows the installed version
+            return info.ref
         return f"{info.ref} ({info.remote[:7]})"
 
     def _offer_update(self, info: updater.UpdateInfo):

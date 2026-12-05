@@ -4,7 +4,7 @@
 
 UmbrielMod is maintained by one person in their spare time. Security fixes are
 made for the **latest release** only. Installations made by `install.sh` look
-for new releases and offer them in the app (*Update X.Y.Z available* →
+for new releases and offer them in the app (*Update vX.Y.Z available* →
 *Install*), so a fix reaches users with the next release.
 
 | Version                      | Supported |

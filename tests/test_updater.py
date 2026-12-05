@@ -307,3 +307,15 @@ def test_installer_verifies_the_tag_before_switching(release, signed):
     else:
         assert proc.returncode != 0 and "not signed by a trusted key" in out, out
         assert sgit("rev-parse", "HEAD", cwd=app) == before
+
+
+@pytest.mark.gtk
+def test_banner_names_the_version_like_the_installed_summary(tmp_path):
+    """"Update v0.6.2 available" and "updated (v0.6.2)" use the same spelling."""
+    from umbrielmod.window import MainWindow
+
+    git("init", "-q", "-b", "main", cwd=tmp_path)
+    git("commit", "-q", "--allow-empty", "-m", "release", cwd=tmp_path)
+    git("tag", "-a", "-m", "UmbrielMod 0.6.2", "v0.6.2", cwd=tmp_path)
+    offered = MainWindow._update_label(updater.UpdateInfo("release", "v0.6.2", "0.6.1", "0.6.2"))
+    assert offered == updater.summary(tmp_path) == "v0.6.2"

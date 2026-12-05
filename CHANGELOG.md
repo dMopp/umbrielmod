@@ -13,7 +13,7 @@ that section into the next version.
 ### Changed
 
 - **Updates are no longer installed automatically.** UmbrielMod still looks for
-  a new release on start and every six hours, but only shows "Update X.Y.Z
+  a new release on start and every six hours, but only shows "Update vX.Y.Z
   available" with an *Install* button; nothing is installed before you click
   it. The menu entry is now *Check for updates automatically* (the old setting
   is kept). Development builds (`install.sh --branch …`) are unsigned and are
