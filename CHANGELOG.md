@@ -12,6 +12,12 @@ that section into the next version.
 
 ### Added
 
+- AppStream metadata (`io.github.umbrielmod.metainfo.xml`), so software
+  centres show UmbrielMod with its description, screenshots and releases. The
+  installer and the Nix package install it next to the desktop entry.
+- An Arch Linux PKGBUILD in `packaging/aur`. It builds the release tag and
+  verifies the tag's SSH signature against the release key before building.
+  `tools/release.sh` adds each release to the metadata and the PKGBUILD.
 - Options that Umbriel only reads when it starts – `autostart`, the Xwayland
   options, `show_cheatsheet`, `[drm]`, `[environment]` and an output's
   `focus_at_startup` – say "Takes effect after restarting Umbriel" in their
