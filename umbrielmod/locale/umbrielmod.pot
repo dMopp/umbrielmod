@@ -143,10 +143,10 @@ msgstr ""
 #: umbrielmod/pages/shaders.py:167
 #: umbrielmod/pages/shaders.py:219
 #: umbrielmod/pages/shaders.py:495
-#: umbrielmod/window.py:648
-#: umbrielmod/window.py:833
+#: umbrielmod/window.py:657
+#: umbrielmod/window.py:842
 #: umbrielmod/window.py:477
-#: umbrielmod/window.py:695
+#: umbrielmod/window.py:704
 #: umbrielmod/window.py:410
 #: umbrielmod/window.py:415
 #: umbrielmod/window.py:438
@@ -526,10 +526,10 @@ msgid "{events} · {ms} ms"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:269
-#: umbrielmod/window.py:834
+#: umbrielmod/window.py:843
 #: umbrielmod/window.py:183
 #: umbrielmod/window.py:478
-#: umbrielmod/window.py:696
+#: umbrielmod/window.py:705
 msgid "Discard"
 msgstr ""
 
@@ -925,8 +925,8 @@ msgid "Install only"
 msgstr ""
 
 #: umbrielmod/pages/shaders.py:164
-#: umbrielmod/window.py:831
-#: umbrielmod/window.py:693
+#: umbrielmod/window.py:840
+#: umbrielmod/window.py:702
 msgid "Unsaved changes"
 msgstr ""
 
@@ -1429,25 +1429,25 @@ msgstr ""
 msgid "Fetching the Umbriel documentation for the installed version…"
 msgstr ""
 
-#: umbrielmod/window.py:649
+#: umbrielmod/window.py:658
 msgid "Install anyway"
 msgstr ""
 
-#: umbrielmod/window.py:661
+#: umbrielmod/window.py:670
 msgid "Installing an UmbrielMod update…"
 msgstr ""
 
-#: umbrielmod/window.py:688
+#: umbrielmod/window.py:697
 msgid "Restart now"
 msgstr ""
 
-#: umbrielmod/window.py:766
+#: umbrielmod/window.py:775
 msgid "Fix it here in the raw editor, apply and save. Until then the other pages do not show its settings."
 msgstr ""
 
-#: umbrielmod/window.py:835
+#: umbrielmod/window.py:844
 #: umbrielmod/window.py:181
-#: umbrielmod/window.py:697
+#: umbrielmod/window.py:706
 msgid "Save"
 msgstr ""
 
@@ -1504,22 +1504,23 @@ msgid "Release notes"
 msgstr ""
 
 #: umbrielmod/window.py:622
+#: umbrielmod/window.py:633
 msgid "Copy"
 msgstr ""
 
-#: umbrielmod/window.py:627
+#: umbrielmod/window.py:629
 msgid "Copied"
 msgstr ""
 
-#: umbrielmod/window.py:644
+#: umbrielmod/window.py:653
 msgid "Install an unsigned development build?"
 msgstr ""
 
-#: umbrielmod/window.py:739
+#: umbrielmod/window.py:748
 msgid "Graphical configuration for the Umbriel Wayland compositor"
 msgstr ""
 
-#: umbrielmod/window.py:832
+#: umbrielmod/window.py:841
 msgid "Save the changes before closing?"
 msgstr ""
 
@@ -1553,24 +1554,24 @@ msgstr ""
 msgid "The configuration will be reloaded from disk."
 msgstr ""
 
-#: umbrielmod/window.py:680
+#: umbrielmod/window.py:689
 msgid "Update failed"
 msgstr ""
 
-#: umbrielmod/window.py:694
+#: umbrielmod/window.py:703
 msgid "Save the changes before restarting?"
 msgstr ""
 
-#: umbrielmod/window.py:740
-#: umbrielmod/window.py:740
+#: umbrielmod/window.py:749
+#: umbrielmod/window.py:749
 msgid "translator-credits"
 msgstr ""
 
-#: umbrielmod/window.py:765
+#: umbrielmod/window.py:774
 msgid "{file} is not valid TOML"
 msgstr ""
 
-#: umbrielmod/window.py:820
+#: umbrielmod/window.py:829
 msgid "The configuration changed on disk and was reloaded"
 msgstr ""
 
@@ -1603,15 +1604,15 @@ msgstr ""
 msgid "Update {version} available"
 msgstr ""
 
-#: umbrielmod/window.py:645
+#: umbrielmod/window.py:654
 msgid "You follow the branch {branch}. Its builds are not signed: UmbrielMod cannot check who made them, and installing runs their install script. Only continue if you trust every commit on this branch."
 msgstr ""
 
-#: umbrielmod/window.py:666
+#: umbrielmod/window.py:675
 msgid "Another UmbrielMod window is already installing an update."
 msgstr ""
 
-#: umbrielmod/window.py:686
+#: umbrielmod/window.py:695
 msgid "UmbrielMod was updated ({version}). Restart to use it."
 msgstr ""
 
@@ -1643,7 +1644,7 @@ msgstr ""
 msgid "You have {installed}, installed with {manager}. UmbrielMod does not update this installation itself – update it with {manager}:"
 msgstr ""
 
-#: umbrielmod/window.py:819
+#: umbrielmod/window.py:828
 msgid "{file} is not valid TOML – fix it before saving"
 msgstr ""
 

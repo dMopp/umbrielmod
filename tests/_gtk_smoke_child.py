@@ -722,7 +722,7 @@ def check_update_hint(work: Path) -> None:
     clipboard.read_text_async(None, lambda cb, res: pasted.append(cb.read_text_finish(res)))
     spin(300)
     assert pasted == [commands[0].get_label()], pasted
-    assert toasts and toasts[-1].get_title() == "Copied"
+    assert copy.get_icon_name() == "object-select-symbolic" and copy.get_tooltip_text() == "Copied"
     notes = next(b for b in buttons if b.get_label() == "Release notes")
     notes.emit("clicked")
     assert opened == ["https://github.com/dMopp/umbrielmod/releases/tag/v9.9.9"], opened

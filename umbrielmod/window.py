@@ -622,9 +622,18 @@ class MainWindow(Adw.ApplicationWindow):
         copy = Gtk.Button(icon_name="edit-copy-symbolic", tooltip_text=_("Copy"), valign=Gtk.Align.CENTER,
                           margin_end=6, css_classes=["flat"])
 
-        def copied(_btn):
+        def copied(btn):
+            # said on the button: a toast would appear behind the dialog
             self.get_clipboard().set(command)
-            self.toast(_("Copied"))
+            btn.set_icon_name("object-select-symbolic")
+            btn.set_tooltip_text(_("Copied"))
+
+            def back():
+                btn.set_icon_name("edit-copy-symbolic")
+                btn.set_tooltip_text(_("Copy"))
+                return False
+
+            GLib.timeout_add_seconds(2, back)
 
         copy.connect("clicked", copied)
         row = Gtk.Box(spacing=6, css_classes=["card"])
