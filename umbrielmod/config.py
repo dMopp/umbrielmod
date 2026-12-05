@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as _dt
 import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -65,20 +66,40 @@ def _body(container) -> Container:
     return container.value
 
 
-def _last_real_key(container) -> str | None:
-    """Key of the last key/value pair, ignoring trailing comments/whitespace and
-    sub-tables (so new keys are not appended after a comment that introduces
-    the next section)."""
-    for key, item in reversed(_body(container).body):
-        if key is not None and not isinstance(item, (Table, AoT)):
-            return key.key
-    return None
+# tomlkit has no public API to insert a key at a position or to rename a key in
+# place. Container._insert_at(index, key, item) and Container._replace(old, new,
+# item) are private but exist unchanged from 0.13 to 0.15.3 (checked for every
+# release in that range); tests/test_config.py::test_private_tomlkit_api fails
+# as soon as a release drops one of them. At runtime a missing method is
+# reported on stderr and the edit still happens, only at a worse position.
+_INSERT_AT = "_insert_at"
+_REPLACE = "_replace"
+_reported_missing: set[str] = set()
 
 
-def _last_any_key(container) -> str | None:
-    for key, _item in reversed(_body(container).body):
-        if key is not None:
-            return key.key
+def _private_api(container, name: str):
+    """The private tomlkit Container method ``name``, or None after reporting
+    once on stderr that this tomlkit version lacks it."""
+    method = getattr(_body(container), name, None)
+    if method is None and name not in _reported_missing:
+        _reported_missing.add(name)
+        print(
+            f"umbrielmod: tomlkit {getattr(tomlkit, '__version__', '?')} has no "
+            f"Container.{name}; new or renamed keys are placed at the end of their table",
+            file=sys.stderr,
+        )
+    return method
+
+
+def _insert_index(container, is_table: bool) -> int | None:
+    """Body index right after the last key/value pair (for a sub-table: after
+    the last key of any kind), so new keys are not appended after a comment
+    that introduces the next section. None if there is no such key."""
+    body = _body(container).body
+    for idx in range(len(body) - 1, -1, -1):
+        key, item = body[idx]
+        if key is not None and (is_table or not isinstance(item, (Table, AoT))):
+            return idx + 1
     return None
 
 
@@ -88,14 +109,19 @@ def _insert(container, key: str, value) -> None:
         container[key] = value
         return
     is_table = isinstance(value, (Table, AoT))
-    anchor = _last_any_key(container) if is_table else _last_real_key(container)
-    if anchor is None or isinstance(container, tomlkit.TOMLDocument) and is_table:
+    if isinstance(container, tomlkit.TOMLDocument) and is_table:
         container.add(key, value)
         return
-    try:
-        _body(container)._insert_after(anchor, key, value)
-    except Exception:  # private tomlkit API: fall back to a plain append
+    idx = _insert_index(container, is_table)
+    # _insert_at cannot append: an index past the last entry means "at the end".
+    if idx is None or idx >= len(_body(container).body):
         container.add(key, value)
+        return
+    insert_at = _private_api(container, _INSERT_AT)
+    if insert_at is None:
+        container.add(key, value)
+        return
+    insert_at(idx, key, value)
 
 
 def _copy_trivia(old: Item, new: Item) -> Item:
@@ -142,7 +168,7 @@ def parse_literal(text: str):
 
 
 class TomlFile:
-    def __init__(self, path: Path, *, included_by: "TomlFile | None" = None, optional: bool = False,
+    def __init__(self, path: Path, *, included_by: TomlFile | None = None, optional: bool = False,
                  seed: Path | None = None):
         self.path = Path(path)
         self.seed = seed  # starting content while the file does not exist yet
@@ -246,7 +272,7 @@ class TomlFile:
                     nxt = tomlkit.table()
                     nxt.trivia.indent = ""
                     # trailing blank line keeps the next [header] visually separated;
-                    # later keys are inserted before it (see _last_real_key)
+                    # later keys are inserted before it (see _insert_index)
                     nxt.value.body.append((None, Whitespace("\n")))
                 _insert(cur, seg, nxt)
                 nxt = cur[seg]
@@ -305,7 +331,12 @@ class TomlFile:
             return
         if new_key in parent:
             raise KeyError(f"{new_key} already exists")
-        _body(parent)._replace(old_key, new_key, new)
+        replace = _private_api(parent, _REPLACE)
+        if replace is None:
+            del parent[old_key]
+            _insert(parent, new_key, new)
+            return
+        replace(old_key, new_key, new)
 
     def append_table(self, path: Path_, value: dict | None = None) -> int:
         """Append an entry to an array of tables; returns its index."""

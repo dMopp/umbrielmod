@@ -65,6 +65,12 @@
         default = self.packages.${pkgs.stdenv.hostPlatform.system}.umbrielmod;
       });
 
+      # `nix flake check` builds the package, which runs the test suite
+      # (pytestCheckHook) against this nixpkgs' GTK 4 and libadwaita.
+      checks = forAllSystems (pkgs: {
+        umbrielmod = self.packages.${pkgs.stdenv.hostPlatform.system}.umbrielmod;
+      });
+
       overlays.default = final: _prev: {
         umbrielmod = self.packages.${final.stdenv.hostPlatform.system}.umbrielmod;
       };
@@ -82,6 +88,7 @@
             libadwaita
             gdk-pixbuf
             git
+            ruff
             shellcheck
           ];
           shellHook = ''

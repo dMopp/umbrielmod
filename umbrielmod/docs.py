@@ -153,7 +153,7 @@ def extract(repo: Path, schema_paths: list[str]) -> dict:
         code_lang = ""
         table_header: list[str] | None = None
         intro, intro_done = "", False
-        for i, line in enumerate(lines):
+        for line in lines:
             if line.startswith("```"):
                 if not in_code:
                     in_code, code_lang = True, line[3:].strip()
@@ -316,7 +316,7 @@ def _deep_links(schema_paths: list[str], options: dict, sections: dict) -> None:
             options[path] = {"desc": "", "default_text": "", "doc": doc}
 
 
-def _from_example(path: Path, matcher: "_Matcher", options: dict) -> None:
+def _from_example(path: Path, matcher: _Matcher, options: dict) -> None:
     """Use the comment block above a (commented-out) key in the example config."""
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -357,7 +357,7 @@ def _inherit(schema_paths: list[str], options: dict) -> None:
             if osegs[-1] != segs[-1] or len(osegs) != len(segs) or osegs[0] != segs[0]:
                 continue
             common = 0
-            for a, b in zip(segs, osegs):
+            for a, b in zip(segs, osegs, strict=True):
                 if a != b:
                     break
                 common += 1
@@ -425,7 +425,7 @@ class Docs:
         return f"{DOCS_SITE}/"
 
     @classmethod
-    def load(cls, revision: str = "") -> "Docs":
+    def load(cls, revision: str = "") -> Docs:
         candidates = [cache_dir() / f"docs-{_revision_sha(revision) or 'latest'}.json", BUNDLED]
         for path in candidates:
             try:

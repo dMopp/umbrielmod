@@ -9,18 +9,66 @@ permissions:
   contents: read
 
 jobs:
+  # Tests on the oldest supported desktop stack: Debian 13 "trixie" ships
+  # libadwaita 1.7 and GTK 4.18 (UmbrielMod needs libadwaita >= 1.7 and
+  # GTK >= 4.12). The runner's Ubuntu 24.04 only has libadwaita 1.5.
   test:
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 # trixie
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: System packages
-        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 shellcheck
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Environment
         run: |
           uv venv --system-site-packages --python /usr/bin/python3
-          uv sync
+          uv sync --locked
+      - name: GTK and libadwaita are supported
+        run: |
+          uv run --locked python -c '
+          from umbrielmod.__main__ import runtime_versions, version_problem
+          print("GTK %d.%d.%d, libadwaita %d.%d.%d" % (*runtime_versions()[0], *runtime_versions()[1]))
+          assert version_problem() is None, version_problem()
+          '
       - name: Tests
-        run: uv run pytest -q
+        run: uv run --locked pytest -q
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: Environment
+        run: uv sync --locked
+      - name: ruff
+        run: uv run --locked ruff check --output-format=github
       - name: Installer lint
-        run: shellcheck install.sh tools/release.sh
+        # Ubuntu 24.04's shellcheck 0.9 is the oldest version the scripts must pass.
+        run: |
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          shellcheck install.sh tools/release.sh
+
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: Known vulnerabilities in uv.lock (pip-audit)
+        run: |
+          uv export --locked --all-groups --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.10.1 --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+      - name: Workflow audit (zizmor)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uvx zizmor@1.33.1 --format=github .github/

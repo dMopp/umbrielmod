@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27,<2"]  # 1.27: SPDX string in `license`
 build-backend = "hatchling.build"
 
 [project]
@@ -12,7 +12,10 @@ requires-python = ">=3.12"
 dependencies = [
     # PyGObject (gi.repository.Gtk, Adw) comes from the system package manager
     # (see install.sh), e.g. Debian: sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1
-    "tomlkit>=0.13",
+    # config.py uses two private tomlkit methods (Container._insert_at/_replace,
+    # no public equivalent), so the upper bound is raised only after testing;
+    # tests/test_config.py::test_private_tomlkit_api fails if one disappears.
+    "tomlkit>=0.13,<0.16",
 ]
 
 [project.scripts]
@@ -28,4 +31,32 @@ packages = ["umbrielmod"]
 python-preference = "system"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=9.0.3",  # CVE-2025-71176 / GHSA-6w46-j5rx-g56g
+    "ruff>=0.17",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers"]
+markers = [
+    "gtk: needs PyGObject with GTK 4 and libadwaita (skipped without them)",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",  # long lines are left to review; the code base has a few deliberate ones
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Temporary: these files are reworked in a parallel change (WP1) and are left
+# untouched here. Only the findings they have today are ignored; remove the
+# entries once that change has landed and `ruff check --fix` was run on them.
+"umbrielmod/window.py" = ["I001", "UP035", "UP037"]
+"umbrielmod/context.py" = ["UP035"]
+"umbrielmod/pages/preview_window.py" = ["UP037"]
