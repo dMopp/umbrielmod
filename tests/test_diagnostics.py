@@ -236,6 +236,67 @@ def test_config_check_paths_are_real_and_locatable(tmp_path):
     assert any(it.path == ("window_rule", 0, "opacity") and it.file.endswith("extra.toml") for it in located)
 
 
+
+def test_config_check_with_overrides_reads_no_toml_document(tmp_path, monkeypatch):
+    """LiveCheck runs Config.check in a thread while the main loop edits: with
+    the overrides taken on the main thread it must not touch a TOML document
+    (``doc``, ``as_string()``), also not for includes outside the config dir."""
+    from umbrielmod.config import TomlFile
+
+    root, other = tmp_path / "umbriel", tmp_path / "noctalia"
+    root.mkdir()
+    other.mkdir()
+    (root / "config.toml").write_text(
+        'include.files = ["extra.toml", "../noctalia/colors.toml"]\n[layout]\ngap = 2\n', encoding="utf-8")
+    (root / "extra.toml").write_text("[general]\nmod_key = \"Super\"\n", encoding="utf-8")
+    (other / "colors.toml").write_text("[colors]\nfocused = \"#ffffff\"\n", encoding="utf-8")
+    cfg = Config(root / "config.toml")
+    cfg.main.set(("layout", "gap"), 4)
+    cfg.files[2].set(("colors", "focused"), "#000000")
+    overrides = {f.real_path: f.as_string() for f in cfg.dirty_files()}  # what LiveCheck takes on the main loop
+
+    def touched(*_a, **_k):
+        raise AssertionError("Config.check read a TOML document")
+
+    monkeypatch.setattr(TomlFile, "doc", property(touched), raising=False)  # wins over the instance attribute
+    monkeypatch.setattr(TomlFile, "as_string", touched)
+    seen = {}
+
+    def check(path):
+        main = Path(path)
+        seen["main"] = main.read_text(encoding="utf-8")
+        outside = next(p for p in main.parent.parent.rglob("colors.toml"))
+        seen["outside"] = outside.read_text(encoding="utf-8")
+        seen["include"] = main.read_text(encoding="utf-8").split("\n")[0]
+        return umbriel.Validation()
+
+    monkeypatch.setattr(umbriel, "check", check)
+    assert cfg.check(overrides).ok
+    assert "gap = 4" in seen["main"]
+    assert "#000000" in seen["outside"]  # the edited outside file, pinned to its scratch copy
+    assert str(other) not in seen["include"]
+
+
+def test_includes_are_assigned_in_one_step(tmp_path, monkeypatch):
+    """A validation in a thread never sees a half-built list of files."""
+    root = tmp_path / "umbriel"
+    root.mkdir()
+    (root / "config.toml").write_text('include.files = ["a.toml", "b.toml"]\n', encoding="utf-8")
+    (root / "a.toml").write_text("", encoding="utf-8")
+    (root / "b.toml").write_text("", encoding="utf-8")
+    cfg = Config(root / "config.toml")
+    before = cfg.files
+    walk, during = Config._walk, []
+
+    def watched(self, *a, **k):
+        during.append(self.files)
+        return walk(self, *a, **k)
+
+    monkeypatch.setattr(Config, "_walk", watched)
+    cfg.resolve_includes()
+    assert all(files is before and len(files) == 3 for files in during)
+    assert cfg.files is not before and [f.path.name for f in cfg.files] == ["config.toml", "a.toml", "b.toml"]
+
 @pytest.mark.gtk
 def test_sections_map_to_their_page():
     from umbrielmod.window import page_for_section

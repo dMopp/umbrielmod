@@ -842,6 +842,93 @@ def check_diagnostics(work: Path) -> None:
     assert not clean.diag_marker.get_visible() and not hint_icons(clean)
     win.close()
     spin()
+    check_rule_markers(work)
+
+
+RULES_MAIN = ('[[window_rule]]\nopacity = 7\n[window_rule.match]\napp_id = "^foot$"\n\n'
+              '[[layer_rule]]\nblur = "yes"\n[layer_rule.match]\nnamespace = "^bar$"\n\n'
+              '[[layer_rule]]\nblur = true\n[layer_rule.match]\nnamespace = "^dock$"\n')
+
+
+def check_rule_markers(work: Path) -> None:
+    """Collapsed layer rules carry the same marker as window rules; their count is on their own page."""
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.umbriel import Diagnostic, Validation
+    from umbrielmod.widgets import find_option_row
+    from umbrielmod.window import MainWindow
+
+    def check(path: str) -> Validation:  # what Umbriel 0.1.0 says about these two rules
+        if Path(path).parent.name != "umbriel":
+            return Validation([])
+        lines = Path(path).read_text().splitlines()
+        diags = []
+        for i, line in enumerate(lines, 1):
+            if line == "opacity = 7":
+                diags.append(Diagnostic("warning", "window_rule[0].opacity = 7 out of range, clamped to 1", path, i, 11))
+            if line == 'blur = "yes"':
+                diags.append(Diagnostic("warning", "ignoring layer_rule[0].blur (expected boolean)", path, i, 8))
+        return Validation(diags)
+
+    umbriel.check = check
+    umbriel.available = lambda: True
+    umbriel.layers = list  # the picker lists no open layers
+    cfg_path = work / "rules" / "umbriel" / "config.toml"
+    cfg_path.parent.mkdir(parents=True)
+    cfg_path.write_text(RULES_MAIN)
+    ctx = AppContext(Config(cfg_path), Schema(RULES_SCHEMA), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest.rules", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    win.present()
+    wait_for(lambda: len(ctx.diagnostics) == 2)
+
+    # each rule's finding counts on its own page
+    for pid in ("window_rule", "layer_rule"):
+        badge = win._row_of(pid).badge
+        assert badge.get_visible() and badge.get_label() == "1" and badge.has_css_class("warning"), pid
+    assert "layer_rule[0].blur" in win._row_of("layer_rule").get_tooltip_text()
+    assert "layer_rule" not in win._row_of("window_rule").get_tooltip_text()
+
+    def entries(pid: str) -> list[Adw.ExpanderRow]:
+        win.sidebar.select_row(win._row_of(pid))
+        spin()
+        return [r for r in win._pages[pid].group._rows if isinstance(r, Adw.ExpanderRow)]
+
+    def marker(row) -> list[Gtk.Image]:
+        return [i for i in descendants(row.diag_marker) if isinstance(i, Gtk.Image)] \
+            if row.diag_marker.get_visible() else []
+
+    (window_rule,) = entries("window_rule")
+    assert not window_rule.get_expanded() and "opacity" in marker(window_rule)[0].get_tooltip_text()
+    bad, good = entries("layer_rule")
+    assert not bad.get_expanded() and not good.get_expanded()
+    (icon,) = marker(bad)
+    assert icon.has_css_class("warning") and "layer_rule[0].blur" in icon.get_tooltip_text()
+    assert icon.get_icon_name() == marker(window_rule)[0].get_icon_name()  # the same marker on both pages
+    assert not marker(good)
+
+    # "Show" opens the collapsed rule and goes to the option
+    (item,) = [it for it in ctx.diagnostics if it.section == "layer_rule"]
+    win.sidebar.select_row(win._row_of("general"))
+    spin()
+    win.show_diagnostic(item)
+    spin(300)
+    assert win.current_page_id() == "layer_rule"
+    bad = entries("layer_rule")[0]
+    target = find_option_row(win._pages["layer_rule"], ("layer_rule", 0, "blur"))
+    assert bad.get_expanded() and target.has_css_class("diag-target")
+
+    # fixed: the marker and the count go away
+    ctx.set(ctx.cfg.main, ("layer_rule", 0, "blur"), True)
+    wait_for(lambda: len(ctx.diagnostics) == 1)
+    assert not marker(entries("layer_rule")[0]) and not win._row_of("layer_rule").badge.get_visible()
+    assert win._row_of("window_rule").badge.get_visible()
+    win.close()
+    spin()
 
 
 def main() -> None:
