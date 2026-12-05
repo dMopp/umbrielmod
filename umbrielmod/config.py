@@ -221,6 +221,23 @@ class TomlFile:
             self.doc = tomlkit.document()
             self.error = str(exc)
 
+    def saved(self, path: Path_, default=None):
+        """The value of ``path`` as the file holds it on disk (as loaded or last saved),
+        whatever was edited since; ``default`` when it is not set there."""
+        if getattr(self, "_saved_text", None) != self.text:
+            try:
+                self._saved_doc = plain(tomlkit.parse(self.text))
+            except Exception:
+                self._saved_doc = {}
+            self._saved_text = self.text
+        node = self._saved_doc
+        for seg in path:
+            try:
+                node = node[seg]
+            except (KeyError, IndexError, TypeError):
+                return default
+        return node
+
     @property
     def dirty(self) -> bool:
         # A file that could not be parsed has an empty document: it must never

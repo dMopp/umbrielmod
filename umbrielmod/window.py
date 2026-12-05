@@ -1185,7 +1185,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.toast(_("No temporary changes"))
 
     def _refresh_overrides_after_save(self, _result) -> None:
-        self.ctx.refresh_overrides()
+        if not self.ctx.refresh_overrides():  # no new overrides: the hints still change ("Try" goes)
+            self._update_row_hints()
 
     def _on_overrides(self) -> None:
         """New overrides: the banner, and hints with "Unset" on the rows of every built page."""

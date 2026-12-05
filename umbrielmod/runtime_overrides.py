@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable
 
-from .config import toml_literal
+from .config import plain, toml_literal
 from .umbriel import config_key
 
 Key = tuple[str, ...]
@@ -29,6 +29,18 @@ def override_for(overrides: dict[Key, object], path: Iterable) -> tuple[Key, obj
         if segs[:len(key)] == key:
             return key, value
     return None
+
+
+def untried(overrides: dict[Key, object], path: Iterable, value, saved) -> bool:
+    """Whether a row's ``value`` is an edit worth trying: it differs from what the
+    file holds on disk (``saved``), and no override with this very value is active."""
+    value, saved = plain(value), plain(saved)
+    if value == saved:
+        return False
+    return overrides.get(_segments(path), _NONE) != value
+
+
+_NONE = object()
 
 
 def touched(overrides: dict[Key, object], edited: Iterable[tuple]) -> list[Key]:

@@ -74,8 +74,9 @@ that section into the next version.
 - **Runtime overrides.** Values set with `umbriel config set` win over the
   file until Umbriel exits. Their option row shows "Temporary: 12" with
   *Unset*, a banner counts them with *Unset all*, and saving such a key offers
-  to unset it. *Try temporarily* (right click or Shift+F10 on an option)
-  applies a value without saving it. They are read over Umbriel's socket in a
+  to unset it. An option changed but not saved yet shows *Try*, which
+  applies the value to the running Umbriel at once without saving it (also
+  *Try temporarily* on right click or Shift+F10). They are read over Umbriel's socket in a
   few milliseconds on start, after saving, when the window becomes active and
   from the menu – never by polling.
 - **Review changes before saving.** Saving shows what will be written, as a
