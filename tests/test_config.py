@@ -129,3 +129,34 @@ def test_rename_keeps_position(cfg: Config):
     text = cfg.main.as_string()
     assert '"Mod+Shift+Return" = {action = "spawn:foot"}' in text
     assert text.index("Mod+Shift+Return") < text.index("Mod+H")
+
+
+def test_private_tomlkit_api():
+    # config.py places and renames keys with these private Container methods
+    # (tomlkit has no public equivalent). If a tomlkit release drops one, this
+    # fails instead of keys silently landing at the end of their table.
+    from tomlkit.container import Container
+
+    from umbrielmod import config
+
+    assert callable(getattr(Container, config._INSERT_AT, None))
+    assert callable(getattr(Container, config._REPLACE, None))
+
+
+def test_missing_private_api_is_reported(cfg: Config, monkeypatch, capsys):
+    from tomlkit.container import Container
+
+    from umbrielmod import config
+
+    monkeypatch.delattr(Container, config._INSERT_AT)
+    monkeypatch.delattr(Container, config._REPLACE)
+    monkeypatch.setattr(config, "_reported_missing", set())
+    cfg.main.set(("output", "HDMI-A-1", "vrr"), "fullscreen")
+    cfg.main.rename(("keybinds", "Mod+Return"), "Mod+Shift+Return", {"action": "spawn:foot"})
+    err = capsys.readouterr().err
+    assert f"Container.{config._INSERT_AT}" in err
+    assert f"Container.{config._REPLACE}" in err
+    # the edits still happen, only at the end of their table
+    assert cfg.main.get(("output", "HDMI-A-1", "vrr")) == "fullscreen"
+    assert cfg.main.get(("keybinds", "Mod+Shift+Return")) == {"action": "spawn:foot"}
+    assert cfg.main.get(("keybinds", "Mod+Return")) is None

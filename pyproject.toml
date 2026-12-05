@@ -12,10 +12,10 @@ requires-python = ">=3.12"
 dependencies = [
     # PyGObject (gi.repository.Gtk, Adw) comes from the system package manager
     # (see install.sh), e.g. Debian: sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1
-    # config.py uses the private tomlkit API (Container._insert_after/_replace),
-    # so the upper bound is raised only after testing. 0.15.3 removed
-    # _insert_after: new keys then land after the next section's comment.
-    "tomlkit>=0.13,<0.15.3",
+    # config.py uses two private tomlkit methods (Container._insert_at/_replace,
+    # no public equivalent), so the upper bound is raised only after testing;
+    # tests/test_config.py::test_private_tomlkit_api fails if one disappears.
+    "tomlkit>=0.13,<0.16",
 ]
 
 [project.scripts]
