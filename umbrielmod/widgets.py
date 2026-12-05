@@ -194,6 +194,7 @@ class OptionBinding:
         # again is ``shadowed`` by it.
         self.foreign: TomlFile | None = None
         self.shadowed: TomlFile | None = None
+        self.on_change: Callable[[], None] | None = None  # the row's hints follow each edit
         winner = ctx.cfg.winner(path)
         if self.tf is ctx.cfg.main and not self.tf.has(path):
             self.foreign = winner
@@ -215,9 +216,15 @@ class OptionBinding:
 
     def set(self, value) -> None:
         self.ctx.set(self.tf, self.path, value)
+        self._changed()
 
     def reset(self) -> None:
         self.ctx.delete(self.tf, self.path)
+        self._changed()
+
+    def _changed(self) -> None:
+        if self.on_change is not None:
+            self.on_change()
 
 
 class RowHint(NamedTuple):
@@ -270,6 +277,23 @@ def override_hint(ctx: AppContext, path: tuple, key: tuple, value) -> RowHint:
                     lambda: ctx.unset_overrides([key])))
 
 
+TRY_ICON = "media-playback-start-symbolic"
+
+
+def try_hint(ctx: AppContext, b: OptionBinding) -> RowHint | None:
+    """An edited value that is not saved yet, with "Try": it goes to the running
+    compositor at once (`umbriel config set`), the file stays as it is."""
+    if b.foreign is not None or not b.is_set or not runtime_overrides.can_try(b.path):
+        return None
+    value = b.value()
+    if not runtime_overrides.untried(ctx.overrides, b.path, value, b.tf.saved(b.path, _MISSING)):
+        return None
+    return RowHint(TRY_ICON, _("Not saved yet"), "accent",
+                   (_("Try"), _("Apply this value to the running Umbriel now, without saving it. "
+                                "It stays until you unset it or Umbriel exits."),
+                    lambda: ctx.try_value(b.path, b.value())))
+
+
 LOCKED_ICON = "changes-prevent-symbolic"
 EDIT_ICON = "document-edit-symbolic"
 SET_HERE_ICON = "edit-copy-symbolic"  # it copies the value into the main file
@@ -308,12 +332,15 @@ def override_in_main(ctx: AppContext, b: OptionBinding) -> None:
 
 def row_hints(ctx: AppContext, b: OptionBinding, on_override: Callable[[], None] | None = None) -> list[RowHint]:
     """Notes shown on an option row: where a locked value comes from, Umbriel's
-    findings for its key, a runtime override, then the restart note."""
+    findings for its key, a runtime override, an unsaved value to try, then the
+    restart note."""
     row_file = str(b.tf.real_path)
     hints = [h for h in (origin_hint(ctx, b, on_override),) if h is not None]
     hints += [diagnostic_hint(it, row_file) for it in ctx.diagnostics.for_option(b.path, row_file)]
     if (found := ctx.override_for(b.path)) is not None:
         hints.append(override_hint(ctx, b.path, *found))
+    if (trying := try_hint(ctx, b)) is not None:
+        hints.append(trying)
     if restart.needs_restart(b.opt.path):
         hints.append(RowHint("view-refresh-symbolic", _("Takes effect after restarting Umbriel")))
     return hints
@@ -416,6 +443,7 @@ def _bind_row(row: Gtk.Widget, b: OptionBinding, update: Callable[[], None]) -> 
     """Remember what a row edits, so diagnostics can find and update it."""
     row.option_path = tuple(b.path)
     row.option_file = str(b.tf.real_path)
+    row.option_binding = b
     row.update_hints = update
 
 
@@ -651,6 +679,7 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
             _set_hint_icons(icons, new)
 
         _bind_row(row, b, update)
+        b.on_change = lambda: GLib.idle_add(lambda: update() or False)  # after the edit settles
         row.add_suffix(reset)
         row.add_suffix(docs)
         if b.foreign is not None:  # every control is in place by now

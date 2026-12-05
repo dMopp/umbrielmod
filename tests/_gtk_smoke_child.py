@@ -1291,6 +1291,29 @@ def check_runtime_overrides(work: Path) -> None:
     assert "Temporary: 7" in gap_row().get_subtitle()
     assert win.overrides_banner.get_revealed()
 
+    # an edit on the row itself offers "Try" right there, until that value is applied
+    def try_button(row) -> Gtk.Button | None:
+        return next((w for w in descendants(row) if isinstance(w, Gtk.Button)
+                     and isinstance(w.get_child(), Adw.ButtonContent) and w.get_child().get_label() == "Try"), None)
+
+    row = gap_row()
+    assert try_button(row) is None  # 7 is what Umbriel has already
+    row.option_binding.set(8)
+    spin()
+    assert try_button(row) is not None and "Not saved yet" in row.get_subtitle(), row.get_subtitle()
+    try_button(row).emit("clicked")
+    spin()
+    assert live == {("layout", "gap"): 8}, live
+    assert try_button(gap_row()) is None and "Temporary: 8" in gap_row().get_subtitle()
+    row.option_binding.set(4)  # back to what the file holds: nothing to try
+    spin()
+    assert try_button(gap_row()) is None
+    row.option_binding.set(7)  # and 7 once more, for the checks below
+    spin()
+    try_button(gap_row()).emit("clicked")
+    spin()
+    assert live == {("layout", "gap"): 7}, live
+
     # saving an overridden key: the override keeps winning, so UmbrielMod offers to drop it
     ctx.set(ctx.cfg.main, ("layout", "gap"), 9)
     assert win.save()

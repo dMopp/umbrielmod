@@ -44,11 +44,11 @@ msgstr "UmbrielMod braucht libadwaita {required} oder neuer, installiert ist lib
 msgid "Could not read the Umbriel schema:\n{error}\n\nIs `umbriel` installed and on PATH?"
 msgstr "Das Umbriel-Schema konnte nicht gelesen werden:\n{error}\n\nIst `umbriel` installiert und im PATH?"
 
-#: umbrielmod/config.py:870
+#: umbrielmod/config.py:887
 msgid "These files cannot be written (read-only or managed by another tool?):\n{files}"
 msgstr "Diese Dateien können nicht geschrieben werden (schreibgeschützt oder von einem anderen Werkzeug verwaltet?):\n{files}"
 
-#: umbrielmod/config.py:859
+#: umbrielmod/config.py:876
 msgid "Changed outside UmbrielMod since it was loaded:\n{files}"
 msgstr "Seit dem Laden außerhalb von UmbrielMod geändert:\n{files}"
 
@@ -94,7 +94,7 @@ msgstr "Sicherung wiederherstellen?"
 
 #: umbrielmod/diff_dialog.py:123
 #: umbrielmod/pages/shaders.py:164
-#: umbrielmod/window.py:1331
+#: umbrielmod/window.py:1332
 #: umbrielmod/window.py:1068
 msgid "Unsaved changes"
 msgstr "Ungespeicherte Änderungen"
@@ -262,10 +262,10 @@ msgstr "trotz Inhibit"
 #: umbrielmod/pages/shaders.py:219
 #: umbrielmod/pages/shaders.py:495
 #: umbrielmod/window.py:1023
-#: umbrielmod/window.py:1333
+#: umbrielmod/window.py:1334
 #: umbrielmod/window.py:842
 #: umbrielmod/window.py:1070
-#: umbrielmod/window.py:1208
+#: umbrielmod/window.py:1209
 #: umbrielmod/window.py:739
 #: umbrielmod/window.py:744
 #: umbrielmod/window.py:767
@@ -414,7 +414,7 @@ msgid "(optional)"
 msgstr "(optional)"
 
 #: umbrielmod/pages/keybinds.py:221
-#: umbrielmod/widgets.py:287
+#: umbrielmod/widgets.py:311
 msgid "Overridden by {file}"
 msgstr "Überschrieben von {file}"
 
@@ -655,7 +655,7 @@ msgid "{events} · {ms} ms"
 msgstr "{events} · {ms} ms"
 
 #: umbrielmod/pages/raw.py:297
-#: umbrielmod/window.py:1334
+#: umbrielmod/window.py:1335
 #: umbrielmod/window.py:463
 #: umbrielmod/window.py:843
 #: umbrielmod/window.py:1071
@@ -733,12 +733,12 @@ msgid "Invalid"
 msgstr "Ungültig"
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:514
+#: umbrielmod/widgets.py:542
 msgid "Error"
 msgstr "Fehler"
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:514
+#: umbrielmod/widgets.py:542
 msgid "Warning"
 msgstr "Warnung"
 
@@ -983,12 +983,12 @@ msgid "Show all options"
 msgstr "Alle Optionen zeigen"
 
 #: umbrielmod/pages/schema_page.py:117
-#: umbrielmod/widgets.py:298
+#: umbrielmod/widgets.py:322
 msgid "Edit"
 msgstr "Bearbeiten"
 
 #: umbrielmod/pages/schema_page.py:118
-#: umbrielmod/widgets.py:291
+#: umbrielmod/widgets.py:315
 msgid "Edit {file} in the raw editor"
 msgstr "{file} im Roh-Editor bearbeiten"
 
@@ -1481,40 +1481,52 @@ msgstr "Dieser Installation fehlt die Liste der Release-Signaturschlüssel ({fil
 msgid "The release {tag} is not signed by a trusted key. The update was not installed."
 msgstr "Das Release {tag} ist nicht mit einem vertrauenswürdigen Schlüssel signiert. Das Update wurde nicht installiert."
 
-#: umbrielmod/widgets.py:284
+#: umbrielmod/widgets.py:291
+msgid "Not saved yet"
+msgstr "Noch nicht gespeichert"
+
+#: umbrielmod/widgets.py:308
 msgid "Included files are applied first and the main file last: a value set in the main file overrides this one."
 msgstr "Eingebundene Dateien werden zuerst angewendet, die Hauptdatei zuletzt: Ein Wert in der Hauptdatei überschreibt diesen."
 
-#: umbrielmod/widgets.py:383
+#: umbrielmod/widgets.py:410
 msgid "Try temporarily"
 msgstr "Vorübergehend ausprobieren"
 
-#: umbrielmod/widgets.py:642
-#: umbrielmod/widgets.py:845
+#: umbrielmod/widgets.py:670
+#: umbrielmod/widgets.py:874
 msgid "Reset to default (removes the key)"
 msgstr "Auf Standard zurücksetzen (entfernt den Schlüssel)"
 
-#: umbrielmod/widgets.py:269
+#: umbrielmod/widgets.py:276
 msgid "Unset"
 msgstr "Aufheben"
 
-#: umbrielmod/widgets.py:269
+#: umbrielmod/widgets.py:276
 msgid "Set with “umbriel config set”, applies until Umbriel exits. Click to unset."
 msgstr "Mit „umbriel config set“ gesetzt, gilt bis Umbriel endet. Klicken zum Aufheben."
 
-#: umbrielmod/widgets.py:288
+#: umbrielmod/widgets.py:292
+msgid "Try"
+msgstr "Ausprobieren"
+
+#: umbrielmod/widgets.py:292
+msgid "Apply this value to the running Umbriel now, without saving it. It stays until you unset it or Umbriel exits."
+msgstr "Diesen Wert sofort im laufenden Umbriel anwenden, ohne ihn zu speichern. Er gilt, bis du ihn aufhebst oder Umbriel beendet wird."
+
+#: umbrielmod/widgets.py:312
 msgid "Umbriel uses the value from that file, which is applied later."
 msgstr "Umbriel nimmt den Wert aus dieser Datei, weil sie später angewendet wird."
 
-#: umbrielmod/widgets.py:740
+#: umbrielmod/widgets.py:769
 msgid "Not set"
 msgstr "Nicht gesetzt"
 
-#: umbrielmod/widgets.py:792
+#: umbrielmod/widgets.py:821
 msgid "TOML value, e.g. \"text\", 1.5, [1, 2] or { a = 1 }"
 msgstr "TOML-Wert, z. B. \"text\", 1.5, [1, 2] oder { a = 1 }"
 
-#: umbrielmod/widgets.py:887
+#: umbrielmod/widgets.py:916
 msgid "Add entry"
 msgstr "Eintrag hinzufügen"
 
@@ -1538,40 +1550,40 @@ msgstr "Feder: Dämpfung, Steifigkeit"
 msgid "Bézier curve"
 msgstr "Bézier-Kurve"
 
-#: umbrielmod/widgets.py:250
+#: umbrielmod/widgets.py:257
 msgid "{message} (in {file})"
 msgstr "{message} (in {file})"
 
-#: umbrielmod/widgets.py:265
+#: umbrielmod/widgets.py:272
 msgid "Temporary: {value}"
 msgstr "Vorübergehend: {value}"
 
-#: umbrielmod/widgets.py:267
+#: umbrielmod/widgets.py:274
 msgid "Temporary ({key})"
 msgstr "Vorübergehend ({key})"
 
-#: umbrielmod/widgets.py:294
+#: umbrielmod/widgets.py:318
 msgid "Set here"
 msgstr "Hier festlegen"
 
-#: umbrielmod/widgets.py:318
+#: umbrielmod/widgets.py:345
 msgid "Takes effect after restarting Umbriel"
 msgstr "Wirkt nach Neustart von Umbriel"
 
-#: umbrielmod/widgets.py:516
+#: umbrielmod/widgets.py:544
 msgid "Show"
 msgstr "Zeigen"
 
-#: umbrielmod/widgets.py:517
+#: umbrielmod/widgets.py:545
 msgid "Go to the option or the line in the raw editor"
 msgstr "Zur Option oder zur Zeile im Roh-Editor springen"
 
-#: umbrielmod/widgets.py:836
-#: umbrielmod/widgets.py:863
+#: umbrielmod/widgets.py:865
+#: umbrielmod/widgets.py:892
 msgid "empty"
 msgstr "leer"
 
-#: umbrielmod/widgets.py:881
+#: umbrielmod/widgets.py:910
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -1591,48 +1603,48 @@ msgstr "Bézier"
 msgid "Spring"
 msgstr "Feder"
 
-#: umbrielmod/widgets.py:249
+#: umbrielmod/widgets.py:256
 msgid "{message} (in {file}, line {line})"
 msgstr "{message} (in {file}, Zeile {line})"
 
-#: umbrielmod/widgets.py:283
+#: umbrielmod/widgets.py:307
 msgid "Set in {file}"
 msgstr "Festgelegt in {file}"
 
-#: umbrielmod/widgets.py:601
+#: umbrielmod/widgets.py:629
 msgid "Range: {min} – {max}"
 msgstr "Bereich: {min} – {max}"
 
-#: umbrielmod/widgets.py:740
+#: umbrielmod/widgets.py:769
 msgid "Default ({value})"
 msgstr "Standard ({value})"
 
-#: umbrielmod/widgets.py:939
+#: umbrielmod/widgets.py:968
 msgid "Add option"
 msgstr "Option hinzufügen"
 
-#: umbrielmod/widgets.py:295
+#: umbrielmod/widgets.py:319
 msgid "Copy the value into {file} and edit it there; the include stays as it is."
 msgstr "Den Wert in {file} übernehmen und dort bearbeiten; die eingebundene Datei bleibt, wie sie ist."
 
-#: umbrielmod/widgets.py:603
-#: umbrielmod/widgets.py:586
+#: umbrielmod/widgets.py:631
+#: umbrielmod/widgets.py:614
 msgid "Default: {value}"
 msgstr "Standard: {value}"
 
-#: umbrielmod/widgets.py:608
+#: umbrielmod/widgets.py:636
 msgid "Right-click: try temporarily"
 msgstr "Rechtsklick: vorübergehend ausprobieren"
 
-#: umbrielmod/widgets.py:867
+#: umbrielmod/widgets.py:896
 msgid "Entry {n}"
 msgstr "Eintrag {n}"
 
-#: umbrielmod/widgets.py:588
+#: umbrielmod/widgets.py:616
 msgid "Not set – Umbriel decides"
 msgstr "Nicht gesetzt – Umbriel entscheidet"
 
-#: umbrielmod/widgets.py:606
+#: umbrielmod/widgets.py:634
 msgid "Description taken from {path}"
 msgstr "Beschreibung übernommen von {path}"
 
@@ -1701,11 +1713,11 @@ msgstr "Jetzt neu starten"
 msgid "Fix it here in the raw editor, apply and save. Until then the other pages do not show its settings."
 msgstr "Korrigiere sie hier im Raw-Editor, übernimm und speichere. Bis dahin zeigen die anderen Seiten ihre Einstellungen nicht an."
 
-#: umbrielmod/window.py:1206
+#: umbrielmod/window.py:1207
 msgid "Unset all temporary changes?"
 msgstr "Alle vorübergehenden Änderungen aufheben?"
 
-#: umbrielmod/window.py:1335
+#: umbrielmod/window.py:1336
 #: umbrielmod/window.py:461
 #: umbrielmod/window.py:1072
 msgid "Save"
@@ -1760,7 +1772,7 @@ msgid "Reload (discards changes)"
 msgstr "Neu laden (verwirft Änderungen)"
 
 #: umbrielmod/window.py:476
-#: umbrielmod/window.py:1208
+#: umbrielmod/window.py:1209
 msgid "Unset all"
 msgstr "Alle aufheben"
 
@@ -1805,19 +1817,19 @@ msgstr "Grafische Konfiguration für den Umbriel-Wayland-Compositor"
 msgid "No temporary changes"
 msgstr "Keine vorübergehenden Änderungen"
 
-#: umbrielmod/window.py:1207
+#: umbrielmod/window.py:1208
 msgid "The file and the defaults apply again."
 msgstr "Danach gelten wieder Datei und Standardwerte."
 
-#: umbrielmod/window.py:1218
+#: umbrielmod/window.py:1219
 msgid "Temporary value still applies"
 msgstr "Vorübergehender Wert gilt weiter"
 
-#: umbrielmod/window.py:1218
+#: umbrielmod/window.py:1219
 msgid "Temporary values still apply"
 msgstr "Vorübergehende Werte gelten weiter"
 
-#: umbrielmod/window.py:1332
+#: umbrielmod/window.py:1333
 msgid "Save the changes before closing?"
 msgstr "Sollen die Änderungen vor dem Beenden gespeichert werden?"
 
@@ -1884,27 +1896,27 @@ msgstr "Daniel Quolke"
 msgid "{file} is not valid TOML"
 msgstr "{file} ist kein gültiges TOML"
 
-#: umbrielmod/window.py:1194
+#: umbrielmod/window.py:1195
 msgid "1 temporary change"
 msgstr "1 vorübergehende Änderung"
 
-#: umbrielmod/window.py:1219
+#: umbrielmod/window.py:1220
 msgid "Set with “umbriel config set”, it wins over the file until Umbriel exits."
 msgstr "Mit „umbriel config set“ gesetzt, hat er bis zum Ende von Umbriel Vorrang vor der Datei."
 
-#: umbrielmod/window.py:1221
+#: umbrielmod/window.py:1222
 msgid "Set with “umbriel config set”, they win over the file until Umbriel exits."
 msgstr "Mit „umbriel config set“ gesetzt, haben sie bis zum Ende von Umbriel Vorrang vor der Datei."
 
-#: umbrielmod/window.py:1223
+#: umbrielmod/window.py:1224
 msgid "Keep"
 msgstr "Behalten"
 
-#: umbrielmod/window.py:1242
+#: umbrielmod/window.py:1243
 msgid "Problems reported by Umbriel: {n}"
 msgstr "Von Umbriel gemeldete Probleme: {n}"
 
-#: umbrielmod/window.py:1320
+#: umbrielmod/window.py:1321
 msgid "The configuration changed on disk and was reloaded"
 msgstr "Die Konfiguration wurde extern geändert und neu geladen"
 
@@ -1941,11 +1953,11 @@ msgstr "Ein anderes UmbrielMod-Fenster installiert bereits ein Update."
 msgid "UmbrielMod was updated ({version}). Restart to use it."
 msgstr "UmbrielMod wurde aktualisiert ({version}). Zum Verwenden neu starten."
 
-#: umbrielmod/window.py:1223
+#: umbrielmod/window.py:1224
 msgid "Unset override"
 msgstr "Vorübergehenden Wert aufheben"
 
-#: umbrielmod/window.py:1223
+#: umbrielmod/window.py:1224
 msgid "Unset overrides"
 msgstr "Vorübergehende Werte aufheben"
 
@@ -1989,11 +2001,11 @@ msgstr "UmbrielMod ist aktuell"
 msgid "You have {installed}, installed with {manager}. UmbrielMod does not update this installation itself – update it with {manager}:"
 msgstr "Installiert ist {installed}, über {manager}. UmbrielMod aktualisiert diese Installation nicht selbst – aktualisiere sie mit {manager}:"
 
-#: umbrielmod/window.py:1195
+#: umbrielmod/window.py:1196
 msgid "{n} temporary changes"
 msgstr "{n} vorübergehende Änderungen"
 
-#: umbrielmod/window.py:1319
+#: umbrielmod/window.py:1320
 msgid "{file} is not valid TOML – fix it before saving"
 msgstr "{file} ist kein gültiges TOML – vor dem Speichern korrigieren"
 

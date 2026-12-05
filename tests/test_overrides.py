@@ -412,3 +412,26 @@ def test_against_an_isolated_umbriel(isolated_umbriel):
     assert ("layout", "gap") not in umbriel.overrides(sections)
     assert umbriel.unset_all_overrides() == (True, "")
     assert umbriel.overrides(sections) == {}
+
+
+def test_saved_value_is_what_the_file_holds(tmp_path):
+    from umbrielmod.config import TomlFile
+
+    p = tmp_path / "config.toml"
+    p.write_text("[layout]\ngap = 4\n")
+    tf = TomlFile(p)
+    tf.set(("layout", "gap"), 9)
+    assert tf.saved(("layout", "gap")) == 4 and tf.get(("layout", "gap")) == 9
+    assert tf.saved(("layout", "mode"), "none") == "none"
+    tf.text = tf.as_string()  # what saving does
+    assert tf.saved(("layout", "gap")) == 9
+
+
+def test_untried_edits():
+    from umbrielmod.runtime_overrides import untried
+
+    assert untried({}, ("layout", "gap"), 9, 4)  # edited, not applied
+    assert not untried({}, ("layout", "gap"), 4, 4)  # what the file holds
+    assert not untried({("layout", "gap"): 9}, ("layout", "gap"), 9, 4)  # applied already
+    assert untried({("layout", "gap"): 7}, ("layout", "gap"), 9, 4)  # another value is applied
+    assert untried({}, ("general", "autostart"), ["a", "b"], ["a"])
