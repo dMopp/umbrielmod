@@ -1373,8 +1373,10 @@ def check_diff_dialog(work: Path) -> None:
         buf = view.get_buffer()
         return buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
 
-    def views(dlg: DiffDialog) -> list[Gtk.TextView]:
-        return [w for w in descendants(dlg) if isinstance(w, Gtk.TextView)]
+    def lines_of(dlg: DiffDialog) -> list[str]:
+        (view,) = [w for w in descendants(dlg) if isinstance(w, Gtk.TextView)]  # one view for every file
+        assert view is dlg.view
+        return text_of(view).splitlines()
 
     ctx.set(ctx.cfg.main, ("general", "mod_key"), "Alt")
     ctx.set(ctx.cfg.files[1], ("layout", "gap"), 8)
@@ -1389,17 +1391,20 @@ def check_diff_dialog(work: Path) -> None:
     assert dlg.get_title() == "Review changes" and dlg.summary.get_label() == "2 files: 2 lines added, 2 removed"
     assert set(dlg.buttons) == {"cancel", "accept"} and dlg.dont_ask.get_visible()
     assert dlg.get_default_widget() is dlg.buttons["accept"]
-    main_view, extra_view = views(dlg)
-    assert text_of(main_view).splitlines()[1:4] == [" [general]", '-mod_key = "Super"', '+mod_key = "Alt"']
-    assert not main_view.get_editable() and main_view.get_focusable()  # read with the keyboard
-    buf = main_view.get_buffer()
+    lines = lines_of(dlg)
+    # a heading per file (path, kind, "+n −m"), then its diff
+    assert lines[:5] == ["config.toml  +1 −1", "@@ -1,5 +1,5 @@", " [general]", '-mod_key = "Super"',
+                         '+mod_key = "Alt"'], lines
+    assert "extra.toml  (Included by config.toml)  +1 −1" in lines and dlg.view.headings == [0, 8], lines
+    view = dlg.view
+    assert not view.get_editable() and view.get_focusable() and not view.get_cursor_visible()
+    buf = view.get_buffer()
     if sourceview.available():
         assert buf.get_language() is not None and buf.get_language().get_id() == "diff"
-    ok, line = buf.get_iter_at_line(3)  # "+mod_key = …": tinted, and it keeps its "+"
+    ok, line = buf.get_iter_at_line(4)  # "+mod_key = …": tinted, and it keeps its "+"
     assert ok and line.has_tag(buf.get_tag_table().lookup("diff-added")) and line.get_char() == "+"
-    labels = [w.get_label() for w in descendants(dlg) if isinstance(w, Gtk.Label)]
-    assert "config.toml" in labels and "extra.toml" in labels and "Included by config.toml" in labels
-    assert "+1" in labels and "−1" in labels
+    ok, line = buf.get_iter_at_line(0)
+    assert ok and line.has_tag(buf.get_tag_table().lookup("diff-file"))
     assert cfg_path.read_text() == main_text
 
     # Ctrl+S while it is shown: no second dialog
@@ -1441,6 +1446,28 @@ def check_diff_dialog(work: Path) -> None:
     dlg.buttons["cancel"].emit("clicked")
     assert shown() is None and ctx.cfg.dirty and 'mod_key = "Alt"' in cfg_path.read_text()
 
+    # many changes: the diff scrolls, nothing is cut off, the buttons stay in view
+    ctx.set(ctx.cfg.main, ("general", "autostart"), [f"program-{i}" for i in range(40)])
+    for i in range(60):
+        ctx.set(ctx.cfg.files[1], ("layout", f"key{i}"), i)
+    win.activate_action("win.show-changes", None)
+    dlg = shown()
+    wait_for(lambda: dlg.buttons["cancel"].get_mapped() and dlg.get_height() > 0)
+    spin(400)
+    adj = dlg.scroller.get_vadjustment()
+    assert adj.get_upper() > adj.get_page_size() * 2, (adj.get_upper(), adj.get_page_size())
+    assert dlg.get_height() <= win.get_height() and dlg.buttons["cancel"].get_mapped(), (
+        dlg.get_height(), win.get_height(), dlg.buttons["cancel"].get_mapped())
+    end_line = len(lines_of(dlg)) - 1
+    buf = dlg.view.get_buffer()
+    ok, end = buf.get_iter_at_line(end_line)
+    dlg.view.scroll_to_mark(buf.create_mark(None, end, True), 0, True, 0, 1)  # as the End key does
+    wait_for(lambda: adj.get_value() > 0)
+    dlg.buttons["cancel"].emit("clicked")
+    shown()
+    win.reload(force=True)  # back to what was saved above
+    ctx.set(ctx.cfg.main, ("general", "mod_key"), "Super")
+
     # "Don't show this before saving again": saved, and the next save asks nothing
     warn[0] = False
     assert not win.save(outcome.append)
@@ -1450,7 +1477,7 @@ def check_diff_dialog(work: Path) -> None:
     dlg.buttons["accept"].emit("clicked")
     assert shown() is None and outcome[-1] is True and 'mod_key = "Super"' in cfg_path.read_text()
     assert settings.get(diff_dialog.SETTING) is False and not win.act_review.get_state().get_boolean()
-    assert "no longer shown before saving" in toasts[-2], toasts  # then "Saved"
+    assert any("no longer shown before saving" in t for t in toasts), toasts
     ctx.set(ctx.cfg.main, ("general", "mod_key"), "Alt")
     assert win.save() and shown() is None and 'mod_key = "Alt"' in cfg_path.read_text()
     # the menu turns it back on
@@ -1468,8 +1495,7 @@ def check_diff_dialog(work: Path) -> None:
     dlg = shown()
     assert isinstance(dlg, DiffDialog) and dlg.mode == "restore" and dlg.get_title() == "Restore backup?"
     assert set(dlg.buttons) == {"cancel", "accept"} and dlg.buttons["accept"].get_label() == "_Restore"
-    (view,) = views(dlg)
-    assert text_of(view).splitlines()[2:4] == ['-mod_key = "Alt"', '+mod_key = "Super"']
+    assert lines_of(dlg)[3:5] == ['-mod_key = "Alt"', '+mod_key = "Super"']
     dlg.buttons["cancel"].emit("clicked")
     assert shown() is None and not ctx.cfg.dirty and 'mod_key = "Alt"' in ctx.cfg.main.as_string()
     page.restore(first, cfg_path, when)

@@ -1,17 +1,21 @@
 """The dialog that shows a :class:`diffview.Changes`: before saving, from the
 menu ("Show changes") and before a backup is loaded.
 
-Each file gets a section with its path, what kind of change it is and
-"+n −m", then its diff. With GtkSourceView the diff is highlighted as the
-"diff" language; either way added and removed lines get a tinted background.
-The tint only repeats what the "+" and "−" at the start of each line say.
+All files are in one scrollable, read-only text view: for each file a heading
+line with its path, what kind of change it is and "+n −m", then its diff. One
+view and not one per file: a text view lays its text out bit by bit and only
+then knows its full height, so views stacked in a box get cut off, while a
+view that scrolls itself handles any length. With GtkSourceView the diff is
+highlighted as the "diff" language; either way added and removed lines get a
+tinted background. The tint only repeats what the "+" and "−" at the start of
+each line say.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from gi.repository import Adw, Gdk, Gtk, Pango
+from gi.repository import Adw, Gdk, GObject, Gtk, Pango
 
 from . import settings, sourceview
 from .diffview import Changes, FileDiff
@@ -19,13 +23,20 @@ from .i18n import _
 
 SETTING = "review_changes"  # show the changes before saving (default: yes)
 
-# (tag name, first characters of the line, properties)
+# (tag name, first characters of a diff line, properties)
 TAGS = (
     ("diff-added", "+", {"paragraph_background_rgba": "rgba(46, 194, 126, 0.16)"}),
     ("diff-removed", "-", {"paragraph_background_rgba": "rgba(224, 27, 36, 0.16)"}),
     ("diff-hunk", "@@", {"weight": Pango.Weight.BOLD, "foreground_rgba": "rgba(53, 132, 228, 1)"}),
     ("diff-note", "\\", {"style": Pango.Style.ITALIC}),
 )
+HEADING_TAGS = {
+    "diff-file": {"weight": Pango.Weight.BOLD, "scale": 1.15, "pixels_below_lines": 6},
+    "diff-file-gap": {"pixels_above_lines": 22},  # space above every file but the first
+    "diff-status": {"weight": Pango.Weight.NORMAL, "style": Pango.Style.ITALIC, "scale": 0.87},
+    "diff-count-added": {"foreground_rgba": "rgba(38, 162, 105, 1)"},
+    "diff-count-removed": {"foreground_rgba": "rgba(224, 27, 36, 1)"},
+}
 
 
 def review_enabled() -> bool:
@@ -38,33 +49,6 @@ def _rgba(text: str) -> Gdk.RGBA:
     return rgba
 
 
-def diff_view(diff: FileDiff) -> Gtk.TextView:
-    """The read-only diff of one file, keyboard-focusable so it can be read and scrolled without a mouse."""
-    buffer = sourceview.new_buffer("diff")
-    tags = {}
-    for name, _prefix, props in TAGS:
-        props = {k: _rgba(v) if k.endswith("_rgba") else v for k, v in props.items()}
-        tags[name] = buffer.create_tag(name, **props)
-    buffer.set_text(diff.text)
-    for i, line in enumerate(diff.lines):
-        name = next((n for n, prefix, _p in TAGS if line.startswith(prefix)), None)
-        if name is None:
-            continue
-        ok, start = buffer.get_iter_at_line(i)
-        if ok:
-            end = start.copy()
-            end.forward_to_line_end()
-            buffer.apply_tag(tags[name], start, end)
-    if hasattr(buffer, "set_enable_undo"):
-        buffer.set_enable_undo(False)
-    view = sourceview.new_view(buffer, editor=False, editable=False, cursor_visible=False, monospace=True,
-                               wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=8, bottom_margin=8,
-                               left_margin=10, right_margin=10, css_classes=["diff-view"])
-    view.update_property([Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
-                         [_("Changes in {file}").format(file=diff.label), diff.stat_spoken()])
-    return view
-
-
 def _status(diff: FileDiff) -> str:
     if diff.status == "new":
         return _("New file")
@@ -73,24 +57,59 @@ def _status(diff: FileDiff) -> str:
     return _("Included by {file}").format(file=diff.included_by) if diff.included_by else ""
 
 
-def file_section(diff: FileDiff) -> Gtk.Widget:
-    """Path, kind of change and "+n −m" above the diff."""
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-    head = Gtk.Box(spacing=8)
-    path = Gtk.Label(label=diff.label, xalign=0, hexpand=True, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
-                     selectable=True, css_classes=["heading", "monospace"])
-    head.append(path)
-    status = _status(diff)
-    if status:
-        head.append(Gtk.Label(label=status, valign=Gtk.Align.CENTER, css_classes=["kind-badge"]))
-    stat = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER, tooltip_text=diff.stat_spoken())
-    stat.append(Gtk.Label(label=f"+{diff.added}", css_classes=["success", "numeric"]))
-    stat.append(Gtk.Label(label=f"−{diff.removed}", css_classes=["error", "numeric"]))
-    stat.update_property([Gtk.AccessibleProperty.LABEL], [diff.stat_spoken()])
-    head.append(stat)
-    box.append(head)
-    box.append(Gtk.Frame(child=diff_view(diff), css_classes=["view"]))
-    return box
+def diff_buffer(changes: Changes) -> tuple[Gtk.TextBuffer, list[int]]:
+    """The text of every file's heading and diff, tagged; and the line number of each heading."""
+    buffer = sourceview.new_buffer("diff")
+    tags = {}
+    for name, _prefix, props in TAGS:
+        tags[name] = buffer.create_tag(name, **{k: _rgba(v) if k.endswith("_rgba") else v for k, v in props.items()})
+    for name, props in HEADING_TAGS.items():
+        tags[name] = buffer.create_tag(name, **{k: _rgba(v) if k.endswith("_rgba") else v for k, v in props.items()})
+    # the "diff" language greys out lines that are no diff lines, the headings among them:
+    # they get the text colour of light or dark mode (a binding: it ends with the tag)
+    Adw.StyleManager.get_default().bind_property(
+        "dark", tags["diff-file"], "foreground-rgba", GObject.BindingFlags.SYNC_CREATE,
+        lambda _binding, dark: _rgba("rgba(255, 255, 255, 0.92)" if dark else "rgba(0, 0, 0, 0.82)"))
+    headings: list[int] = []
+
+    def add(text: str, *names: str) -> None:
+        buffer.insert_with_tags(buffer.get_end_iter(), text, *(tags[n] for n in names))
+
+    for i, diff in enumerate(changes.files):
+        headings.append(buffer.get_line_count() - 1)
+        gap = ("diff-file-gap",) if i else ()
+        add(diff.label + "  ", "diff-file", *gap)
+        status = _status(diff)
+        if status:
+            add(f"({status})  ", "diff-file", "diff-status", *gap)
+        add(f"+{diff.added}", "diff-file", "diff-count-added", *gap)
+        add(" ", "diff-file", *gap)
+        add(f"−{diff.removed}", "diff-file", "diff-count-removed", *gap)
+        add("\n", "diff-file", *gap)
+        for j, line in enumerate(diff.lines):
+            name = next((n for n, prefix, _p in TAGS if line.startswith(prefix)), None)
+            end = "\n" if j < len(diff.lines) - 1 or i < len(changes.files) - 1 else ""
+            if name is None:
+                add(line + end)
+            else:
+                add(line, name)
+                add(end)
+    if hasattr(buffer, "set_enable_undo"):
+        buffer.set_enable_undo(False)
+    return buffer, headings
+
+
+def diff_view(changes: Changes) -> Gtk.TextView:
+    """The read-only diff of every file. It takes keyboard focus: with the cursor hidden,
+    the arrow and page keys scroll it."""
+    buffer, view_headings = diff_buffer(changes)
+    view = sourceview.new_view(buffer, editor=False, editable=False, cursor_visible=False, monospace=True,
+                               wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=10, bottom_margin=10,
+                               left_margin=12, right_margin=12, css_classes=["diff-view"])
+    view.headings = view_headings
+    view.update_property([Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
+                         [_("Changes"), changes.summary()])
+    return view
 
 
 class DiffDialog(Adw.Dialog):
@@ -102,18 +121,17 @@ class DiffDialog(Adw.Dialog):
     def __init__(self, changes: Changes, mode: str, on_response: Callable[[bool], None] | None = None, *,
                  heading: str = "", body: str = ""):
         titles = {"save": _("Review changes"), "restore": _("Restore backup?"), "view": _("Unsaved changes")}
-        # a text view reports its full height only after laying its text out, later than the
-        # dialog measures itself: ask for a height from the number of lines (smaller windows shrink it)
+        # the diff scrolls; this only asks for a height that fits short diffs without empty space
         lines = sum(len(d.lines) for d in changes.files)
-        height = 170 + 70 * len(changes.files) + 20 * len(changes.broken) + 18 * lines + (40 if body else 0)
+        height = 200 + 40 * len(changes.files) + 24 * len(changes.broken) + 18 * lines + (40 if body else 0)
         super().__init__(title=titles[mode], content_width=860, content_height=max(320, min(height, 760)))
         self.mode = mode
         self.changes = changes
         self._on_response = on_response or (lambda accepted: None)
         self._answered = False
 
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_start=18, margin_end=18,
-                          margin_top=6, margin_bottom=18)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_start=18, margin_end=18,
+                          margin_top=6)
         if heading:
             content.append(Gtk.Label(label=heading, xalign=0, wrap=True, css_classes=["title-3"]))
         if body:
@@ -125,10 +143,9 @@ class DiffDialog(Adw.Dialog):
                 file=label, error=error.splitlines()[0] if error else ""),
                 xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, css_classes=["warning"])
             content.append(note)
-        self.sections = [file_section(d) for d in changes.files]
-        for section in self.sections:
-            content.append(section)
-        scroller = Gtk.ScrolledWindow(child=content, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self.view = diff_view(changes)
+        self.scroller = Gtk.ScrolledWindow(child=self.view, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        content.append(Gtk.Frame(child=self.scroller, css_classes=["view"], vexpand=True))
 
         bar = Gtk.Box(spacing=12, margin_start=18, margin_end=18, margin_top=12, margin_bottom=12)
         self.dont_ask = Gtk.CheckButton(label=_("_Don't show this before saving again"), use_underline=True,
@@ -152,7 +169,7 @@ class DiffDialog(Adw.Dialog):
 
         tv = Adw.ToolbarView()
         tv.add_top_bar(Adw.HeaderBar())
-        tv.set_content(scroller)
+        tv.set_content(content)
         tv.add_bottom_bar(bar)
         self.set_child(tv)
         self.connect("closed", lambda _d: self._answer(False))  # Escape, the close button

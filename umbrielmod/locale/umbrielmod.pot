@@ -74,59 +74,59 @@ msgstr ""
 msgid "Umbriel refused the value: {message}"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:70
+#: umbrielmod/diff_dialog.py:54
 msgid "New file"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:72
+#: umbrielmod/diff_dialog.py:56
 msgid "Deleted"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:104
+#: umbrielmod/diff_dialog.py:111
+msgid "Changes"
+msgstr ""
+
+#: umbrielmod/diff_dialog.py:123
 msgid "Review changes"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:104
+#: umbrielmod/diff_dialog.py:123
 msgid "Restore backup?"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:104
+#: umbrielmod/diff_dialog.py:123
 #: umbrielmod/pages/shaders.py:164
 #: umbrielmod/window.py:1091
 #: umbrielmod/window.py:838
 msgid "Unsaved changes"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:73
+#: umbrielmod/diff_dialog.py:57
 msgid "Included by {file}"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:134
+#: umbrielmod/diff_dialog.py:151
 msgid "_Don't show this before saving again"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:64
-msgid "Changes in {file}"
-msgstr ""
-
-#: umbrielmod/diff_dialog.py:139
-#: umbrielmod/diff_dialog.py:140
+#: umbrielmod/diff_dialog.py:156
+#: umbrielmod/diff_dialog.py:157
 msgid "_Cancel"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:139
+#: umbrielmod/diff_dialog.py:156
 msgid "_Save"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:140
+#: umbrielmod/diff_dialog.py:157
 msgid "_Restore"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:141
+#: umbrielmod/diff_dialog.py:158
 msgid "_Close"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:124
+#: umbrielmod/diff_dialog.py:142
 msgid "{file} is not valid TOML and is not saved: {error}"
 msgstr ""
 
