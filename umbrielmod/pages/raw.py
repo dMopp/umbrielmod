@@ -10,6 +10,7 @@ import tomlkit
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from .. import config as cfgmod
+from .. import sourceview
 from ..context import AppContext
 from ..diagnostics import Located, short_location
 from ..i18n import _
@@ -47,11 +48,13 @@ class RawPage(Gtk.Box):
         bar.append(apply)
         self.append(bar)
 
-        self.buffer = Gtk.TextBuffer(enable_undo=True)
+        # GtkSourceView (highlighting, line numbers) when installed, else a plain Gtk.TextView
+        self.buffer = sourceview.new_buffer()
         self.buffer.connect("changed", self._changed)
         self.match_tag = self.buffer.create_tag("search-match", background="rgba(246, 211, 45, 0.45)")
-        # plain Gtk.TextBuffer tags: they work the same in a GtkSource.Buffer. The line
-        # tag tints the whole line, the other one underlines from the reported column.
+        # plain Gtk.TextBuffer tags: they work the same in a GtkSource.Buffer, whose highlighting
+        # tags sit below them. The line tag tints the whole line, the other one underlines
+        # from the reported column.
         self.diag_tags = {
             "error": self.buffer.create_tag("diagnostic-error", underline=Pango.Underline.ERROR,
                                             underline_rgba=_rgba("#e01b24")),
@@ -64,8 +67,8 @@ class RawPage(Gtk.Box):
             "warning": self.buffer.create_tag("diagnostic-warning-line",
                                               paragraph_background_rgba=_rgba("rgba(229, 165, 10, 0.14)")),
         }
-        self.view = Gtk.TextView(buffer=self.buffer, monospace=True, wrap_mode=Gtk.WrapMode.NONE,
-                                 top_margin=8, bottom_margin=8, left_margin=12, right_margin=12)
+        self.view = sourceview.new_view(self.buffer, monospace=True, wrap_mode=Gtk.WrapMode.NONE,
+                                        top_margin=8, bottom_margin=8, left_margin=12, right_margin=12)
         self.append(self._build_search())
         scroller = Gtk.ScrolledWindow(vexpand=True, child=self.view)
         self.append(scroller)

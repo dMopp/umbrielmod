@@ -85,6 +85,121 @@ def check_raw_discard(work: Path) -> None:
     assert not page.pending and page._text() == MAIN
 
 
+def exercise_raw(page) -> None:
+    """Search, Umbriel's findings, undo and “Apply”: the same with GtkSourceView and without."""
+    from umbrielmod.diagnostics import Diagnostics, Located
+    from umbrielmod.umbriel import Diagnostic
+
+    buf = page.buffer
+    text = '[general]\na = "x"\nb = "x"\nc = "X"\n'
+    buf.set_text(text)
+    assert page.pending
+    buf.place_cursor(buf.get_start_iter())
+
+    def tagged(offset: int, tag) -> bool:
+        return buf.get_iter_at_offset(offset).has_tag(tag)
+
+    # search: counter, next and previous (wrapping), highlights, match case, Escape
+    page.open_search()
+    page.search.set_text("x")
+    spin(400)  # search-changed comes after a short delay
+    assert page.match_label.get_label() == "1 of 3", page.match_label.get_label()
+    first = text.index('"x"') + 1
+    assert tagged(first, page.match_tag) and tagged(text.index('"X"') + 1, page.match_tag)
+    sel = buf.get_selection_bounds()
+    assert sel and sel[0].get_offset() == first
+    page._step(1)
+    assert page.match_label.get_label() == "2 of 3"
+    page._step(-1)
+    page._step(-1)
+    assert page.match_label.get_label() == "3 of 3"
+    page.case.set_active(True)
+    assert page.match_label.get_label().endswith("of 2") and not tagged(text.index('"X"') + 1, page.match_tag)
+    page.case.set_active(False)
+    page.search.emit("stop-search")  # Escape
+    assert not page.search_bar.get_search_mode() and page.match_label.get_label() == ""
+    assert not tagged(first, page.match_tag)
+
+    # Umbriel's findings: the line tinted, underlined from the column, listed, a click goes there
+    path = str(page._shown.real_path)
+    page.ctx.diagnostics = Diagnostics([Located(Diagnostic("warning", "unknown key general.a", path, 2, 5)),
+                                        Located(Diagnostic("error", "bad value", path, 4, 1))])
+    page.update_diagnostics()
+    line2 = buf.get_iter_at_line(1)[1]
+    assert line2.has_tag(page.diag_line_tags["warning"]) and not line2.has_tag(page.diag_tags["warning"])
+    assert buf.get_iter_at_line_offset(1, 4)[1].has_tag(page.diag_tags["warning"])
+    assert buf.get_iter_at_line(3)[1].has_tag(page.diag_tags["error"])
+    assert page.diag_box.get_visible() and page.diag_list.get_row_at_index(1) is not None
+    page.goto_item(page.diag_list.get_row_at_index(0).item)
+    cursor = buf.get_iter_at_mark(buf.get_insert())
+    assert (cursor.get_line(), cursor.get_line_offset()) == (1, 4)
+    # syntax highlighting (if any) lies below the search and finding tags, so they stay visible
+    if hasattr(buf, "ensure_highlight"):
+        buf.ensure_highlight(buf.get_start_iter(), buf.get_end_iter())
+    ours = {page.match_tag, *page.diag_tags.values(), *page.diag_line_tags.values()}
+    styled: list = []
+    buf.get_tag_table().foreach(lambda t: styled.append(t) if t not in ours and (
+        t.props.foreground_set or t.props.background_set or t.props.underline_set) else None)
+    lowest = min(t.get_priority() for t in ours)
+    assert all(t.get_priority() < lowest for t in styled), [(t.props.name, t.get_priority()) for t in styled]
+    page.ctx.diagnostics = Diagnostics()
+    page.update_diagnostics()
+    assert not page.diag_box.get_visible() and not line2.has_tag(page.diag_line_tags["warning"])
+
+    # undo and redo of the buffer
+    buf.insert(buf.get_end_iter(), "d = 1\n")
+    assert page._text().endswith("d = 1\n") and buf.get_can_undo()
+    buf.undo()
+    assert page._text() == text and buf.get_can_redo()
+    buf.redo()
+    assert page._text() == text + "d = 1\n"
+
+    # “Apply” loads the text, exactly as typed
+    assert page.apply() == (True, "")
+    assert not page.pending and page.ctx.cfg.main.as_string() == text + "d = 1\n"
+
+
+def check_raw_sourceview(work: Path) -> None:
+    """GtkSourceView: TOML highlighting, line numbers, indentation, the scheme follows light and dark."""
+    import os
+
+    from umbrielmod import sourceview
+
+    if not sourceview.available():
+        assert os.environ.get("UMBRIELMOD_REQUIRE_GTK_SMOKE") != "1", "GtkSourceView 5 is not installed"
+        print("SKIP: needs GtkSourceView 5", file=sys.stderr)
+        sys.exit(SKIP)
+    from gi.repository import GtkSource
+
+    page, _notified = raw_page(work)
+    buf, view = page.buffer, page.view
+    assert isinstance(buf, GtkSource.Buffer) and isinstance(view, GtkSource.View)
+    assert buf.get_language().get_id() == "toml" and buf.get_highlight_syntax()
+    assert buf.get_highlight_matching_brackets() and buf.get_enable_undo()
+    assert view.get_show_line_numbers() and view.get_highlight_current_line() and view.get_monospace()
+    assert view.get_auto_indent() and view.get_indent_on_tab() and view.get_insert_spaces_instead_of_tabs()
+    assert view.get_tab_width() == 4 and view.get_indent_width() == 4
+    assert page._text() == MAIN  # the file byte for byte, with its final newline
+    styles = Adw.StyleManager.get_default()
+    for scheme, name in ((Adw.ColorScheme.FORCE_DARK, "Adwaita-dark"), (Adw.ColorScheme.FORCE_LIGHT, "Adwaita"),
+                         (Adw.ColorScheme.FORCE_DARK, "Adwaita-dark")):
+        styles.set_color_scheme(scheme)
+        spin()
+        assert buf.get_style_scheme().get_id() == name, (name, buf.get_style_scheme().get_id())
+    exercise_raw(page)
+
+
+def check_raw_fallback(work: Path) -> None:
+    """Without GtkSourceView the plain Gtk.TextView, with the same search, findings and undo."""
+    from umbrielmod import sourceview
+
+    sourceview.GtkSource = None  # as if GtkSourceView 5 were not installed
+    page, _notified = raw_page(work)
+    assert type(page.buffer) is Gtk.TextBuffer and type(page.view) is Gtk.TextView
+    assert page.buffer.get_enable_undo() and page.view.get_monospace() and page._text() == MAIN
+    exercise_raw(page)
+
+
 def check_main_window(work: Path) -> None:
     """The real main window: stale pages, typed raw text, keybind options, preview lifecycle."""
     if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary

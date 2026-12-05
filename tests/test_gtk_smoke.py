@@ -50,10 +50,8 @@ def broadway(tmp_path_factory):
     runtime = tmp_path_factory.mktemp("runtime")
     runtime.chmod(0o700)
     env = {k: v for k, v in os.environ.items()
-           if k not in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "GDK_BACKEND", "BROADWAY_DISPLAY",
-                        "UMBRIEL_SOCKET")}
+           if k not in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "GDK_BACKEND", "BROADWAY_DISPLAY")}
     env["XDG_RUNTIME_DIR"] = str(runtime)  # not the session's: its compositor socket lives there
-    # (and UMBRIEL_SOCKET, which also names it, is dropped above)
     log = tmp_path_factory.mktemp("broadway") / "broadwayd.log"  # a file: an unread pipe could fill up
     with log.open("wb") as out:
         proc = subprocess.Popen([daemon, "--address", "127.0.0.1", "--port", str(_free_port()), ":5"],
@@ -74,7 +72,7 @@ def broadway(tmp_path_factory):
 
 @pytest.mark.parametrize("check", ["raw_pending", "raw_file_switch", "raw_discard", "main_window", "broken_start",
                                    "restart_hint", "outputs_confirm", "rules_from_open", "update_hint",
-                                   "diagnostics", "runtime_overrides"])
+                                   "diagnostics", "raw_sourceview", "raw_fallback", "runtime_overrides"])
 def test_gtk(broadway, tmp_path, check):
     env = dict(broadway)
     for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x")):
@@ -84,5 +82,6 @@ def test_gtk(broadway, tmp_path, check):
     proc = subprocess.run([sys.executable, str(CHILD), check, str(work)], env=env, cwd=ROOT,
                           capture_output=True, text=True, timeout=120)
     if proc.returncode == SKIP:
-        pytest.skip(f"{check}: needs the umbriel binary")
+        reasons = [line[6:] for line in proc.stderr.splitlines() if line.startswith("SKIP: ")]
+        pytest.skip(f"{check}: {reasons[-1] if reasons else 'needs the umbriel binary'}")
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-4000:]

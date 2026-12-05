@@ -153,6 +153,28 @@ install_packages() {
   esac
 }
 
+# Optional: GtkSourceView 5 gives the raw editor syntax highlighting and line numbers.
+install_sourceview() {
+  local pm; pm="$(detect_pm)"
+  case "$pm" in
+    apt-get) as_root apt-get install -y gir1.2-gtksource-5 ;;
+    pacman) as_root pacman -S --needed --noconfirm gtksourceview5 ;;
+    dnf) as_root dnf install -y gtksourceview5 ;;
+    zypper) as_root zypper --non-interactive install typelib-1_0-GtkSource-5 ;;
+    emerge) as_root emerge --noreplace gui-libs/gtksourceview:5 ;;
+    xbps-install) as_root xbps-install -y gtksourceview5 ;;
+    *) return 1 ;;
+  esac
+}
+
+check_sourceview() {
+  python3 - <<'PY' >/dev/null 2>&1
+import gi
+gi.require_version("GtkSource", "5")
+from gi.repository import GtkSource
+PY
+}
+
 check_python_gi() {
   python3 - <<'PY' >/dev/null 2>&1
 import sys
@@ -189,6 +211,21 @@ if [[ "$SKIP_DEPS" -eq 0 ]]; then
     fi
   fi
   success "Python $(python3 -c 'import sys; print(".".join(map(str, sys.version_info[:3])))') with GTK 4 and libadwaita"
+
+  if check_sourceview; then
+    success "GtkSourceView 5 (syntax highlighting in the raw editor)"
+  else
+    warn "GtkSourceView 5 not found (optional): the raw editor works without it, but plain,"
+    warn "without syntax highlighting and line numbers."
+    if ask "Install GtkSourceView 5 with $(detect_pm) (needs sudo)?"; then
+      # in a subshell: as_root exits when there is no sudo, and this package is not required
+      if (install_sourceview) && check_sourceview; then
+        success "GtkSourceView 5 installed"
+      else
+        warn "GtkSourceView 5 could not be installed; UmbrielMod works without it."
+      fi
+    fi
+  fi
 
   if have umbriel; then
     success "$(umbriel --version)"

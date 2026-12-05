@@ -23,6 +23,7 @@ pkgbase = umbrielmod
 	depends = python-gobject
 	depends = python-tomlkit
 	depends = umbriel
+	optdepends = gtksourceview5: syntax highlighting and line numbers in the raw editor
 	source = umbrielmod::git+https://github.com/dMopp/umbrielmod.git#tag=v0.6.1
 	source = allowed_signers
 	sha256sums = SKIP

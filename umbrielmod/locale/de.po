@@ -156,7 +156,7 @@ msgid "despite inhibit"
 msgstr "trotz Inhibit"
 
 #: umbrielmod/pages/keybinds.py:268
-#: umbrielmod/pages/raw.py:293
+#: umbrielmod/pages/raw.py:296
 #: umbrielmod/pages/rules.py:63
 #: umbrielmod/pages/shaders.py:167
 #: umbrielmod/pages/shaders.py:219
@@ -173,8 +173,8 @@ msgid "Cancel"
 msgstr "Abbrechen"
 
 #: umbrielmod/pages/keybinds.py:270
-#: umbrielmod/pages/raw.py:295
-#: umbrielmod/pages/raw.py:44
+#: umbrielmod/pages/raw.py:298
+#: umbrielmod/pages/raw.py:45
 #: umbrielmod/pages/shaders.py:497
 msgid "Apply"
 msgstr "Übernehmen"
@@ -544,7 +544,7 @@ msgstr "Live von Umbriel gerendert · {kind}"
 msgid "{events} · {ms} ms"
 msgstr "{events} · {ms} ms"
 
-#: umbrielmod/pages/raw.py:294
+#: umbrielmod/pages/raw.py:297
 #: umbrielmod/window.py:1027
 #: umbrielmod/window.py:236
 #: umbrielmod/window.py:546
@@ -552,99 +552,99 @@ msgstr "{events} · {ms} ms"
 msgid "Discard"
 msgstr "Verwerfen"
 
-#: umbrielmod/pages/raw.py:375
+#: umbrielmod/pages/raw.py:378
 msgid "Text applied – not saved yet"
 msgstr "Text übernommen – noch nicht gespeichert"
 
-#: umbrielmod/pages/raw.py:525
+#: umbrielmod/pages/raw.py:528
 msgid "Backup loaded – press “Save” to keep it"
 msgstr "Sicherung geladen – mit „Speichern“ übernehmen"
 
-#: umbrielmod/pages/raw.py:42
+#: umbrielmod/pages/raw.py:43
 msgid "Validate"
 msgstr "Prüfen"
 
-#: umbrielmod/pages/raw.py:91
+#: umbrielmod/pages/raw.py:94
 msgid "Search in the file"
 msgstr "In der Datei suchen"
 
-#: umbrielmod/pages/raw.py:100
+#: umbrielmod/pages/raw.py:103
 msgid "Match case"
 msgstr "Groß-/Kleinschreibung beachten"
 
-#: umbrielmod/pages/raw.py:102
+#: umbrielmod/pages/raw.py:105
 msgid "Previous match (Shift+Enter)"
 msgstr "Vorheriger Treffer (Umschalt+Enter)"
 
-#: umbrielmod/pages/raw.py:104
+#: umbrielmod/pages/raw.py:107
 msgid "Next match (Enter)"
 msgstr "Nächster Treffer (Enter)"
 
-#: umbrielmod/pages/raw.py:177
+#: umbrielmod/pages/raw.py:180
 msgid "No match"
 msgstr "Kein Treffer"
 
-#: umbrielmod/pages/raw.py:291
+#: umbrielmod/pages/raw.py:294
 msgid "Apply the edited text?"
 msgstr "Bearbeiteten Text übernehmen?"
 
-#: umbrielmod/pages/raw.py:292
+#: umbrielmod/pages/raw.py:295
 msgid "The raw editor contains changes that have not been applied yet."
 msgstr "Im Raw-Editor gibt es Änderungen, die noch nicht übernommen wurden."
 
-#: umbrielmod/pages/raw.py:323
+#: umbrielmod/pages/raw.py:326
 msgid "Edited – “Apply” loads the text into the editor"
 msgstr "Bearbeitet – „Übernehmen“ überträgt den Text in die Oberfläche"
 
-#: umbrielmod/pages/raw.py:436
+#: umbrielmod/pages/raw.py:439
 msgid "Go to this line"
 msgstr "Zu dieser Zeile springen"
 
-#: umbrielmod/pages/raw.py:482
+#: umbrielmod/pages/raw.py:485
 #: umbrielmod/window.py:46
 msgid "Backups"
 msgstr "Sicherungen"
 
-#: umbrielmod/pages/raw.py:511
+#: umbrielmod/pages/raw.py:514
 msgid "This file is no longer part of the configuration"
 msgstr "Diese Datei gehört nicht mehr zur Konfiguration"
 
-#: umbrielmod/pages/raw.py:209
+#: umbrielmod/pages/raw.py:212
 msgid "{current} of {total}"
 msgstr "{current} von {total}"
 
-#: umbrielmod/pages/raw.py:351
+#: umbrielmod/pages/raw.py:354
 msgid "Invalid"
 msgstr "Ungültig"
 
-#: umbrielmod/pages/raw.py:429
+#: umbrielmod/pages/raw.py:432
 #: umbrielmod/widgets.py:451
 msgid "Error"
 msgstr "Fehler"
 
-#: umbrielmod/pages/raw.py:429
+#: umbrielmod/pages/raw.py:432
 #: umbrielmod/widgets.py:451
 msgid "Warning"
 msgstr "Warnung"
 
-#: umbrielmod/pages/raw.py:498
+#: umbrielmod/pages/raw.py:501
 msgid "Restore"
 msgstr "Wiederherstellen"
 
-#: umbrielmod/pages/raw.py:504
+#: umbrielmod/pages/raw.py:507
 msgid "No backups yet"
 msgstr "Noch keine Sicherungen"
 
-#: umbrielmod/pages/raw.py:361
-#: umbrielmod/pages/raw.py:344
+#: umbrielmod/pages/raw.py:364
+#: umbrielmod/pages/raw.py:347
 msgid "TOML error: {error}"
 msgstr "TOML-Fehler: {error}"
 
-#: umbrielmod/pages/raw.py:483
+#: umbrielmod/pages/raw.py:486
 msgid "Before every save a copy is stored in {dir} (the last 50 per file)."
 msgstr "Vor jedem Speichern wird eine Kopie in {dir} abgelegt (je Datei die letzten 50)."
 
-#: umbrielmod/pages/raw.py:517
+#: umbrielmod/pages/raw.py:520
 #: umbrielmod/pages/shaders.py:362
 #: umbrielmod/pages/shaders.py:236
 #: umbrielmod/window.py:573

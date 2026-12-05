@@ -63,6 +63,14 @@ that section into the next version.
   one on click; TOML parse errors put the cursor on their line and column.
   When saving reports warnings or errors, the dialog lists them as
   "file:line" with a *Show* button that goes to the option or line.
+- **Syntax highlighting in the raw editor.** When GtkSourceView 5 is
+  installed, the raw editor highlights TOML and shows line numbers, marks the
+  current line and matching brackets, keeps the indentation of the previous
+  line and inserts spaces for Tab. Its colours follow light and dark mode
+  (Adwaita schemes), also when the Noctalia palette switches. Search, undo and
+  the marked findings work as before. GtkSourceView is optional: without it
+  the editor stays a plain text field. The installer offers it, the Nix package
+  and the PKGBUILD (as optional dependency) include it.
 - **Runtime overrides.** Values set with `umbriel config set` win over the
   file until Umbriel exits. Their option row shows "Temporary: 12" with
   *Unset*, a banner counts them with *Unset all*, and saving such a key offers
