@@ -318,7 +318,8 @@ class OutputsPage(Adw.PreferencesPage):
 
     def _on_saved(self, _result) -> None:
         changes = self._tracker.saved(self.ctx.cfg.files)
-        if changes and not self._reverting:
+        # editing for a test build: the running Umbriel never reads that copy
+        if changes and not self._reverting and self.ctx.live:
             # after the window's own handling of the save (toast, file monitors)
             GLib.idle_add(lambda: self.ask_keep(changes) and False)
 

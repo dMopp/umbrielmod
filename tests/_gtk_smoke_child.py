@@ -467,6 +467,19 @@ def check_outputs_confirm(work: Path) -> None:
     save()
     assert win.get_visible_dialog() is None and len(saves) == count + 2
 
+    # editing for a test build: the running Umbriel never reads the copy, nothing to confirm or revert
+    using_build = umbriel.using_build
+    umbriel.using_build = lambda: True
+    try:
+        ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 1.75)
+        save()
+        assert "scale = 1.75" in cfg_path.read_text() and len(saves) == count + 3
+        spin(400)
+        assert win.get_visible_dialog() is None and page._timer == 0 and page._changes is None
+        assert "scale = 1.75" in cfg_path.read_text()
+    finally:
+        umbriel.using_build = using_build
+
     # closing the window during the countdown removes the timer and the listeners
     ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 1.0)
     save()

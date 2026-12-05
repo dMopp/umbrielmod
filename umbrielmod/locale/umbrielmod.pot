@@ -446,11 +446,11 @@ msgstr ""
 msgid "Positions updated – not saved yet"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:333
+#: umbrielmod/pages/outputs.py:334
 msgid "Revert"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:334
+#: umbrielmod/pages/outputs.py:335
 msgid "Keep changes"
 msgstr ""
 
@@ -466,11 +466,11 @@ msgstr ""
 msgid "Mode"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:332
+#: umbrielmod/pages/outputs.py:333
 msgid "Keep these display settings?"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:378
+#: umbrielmod/pages/outputs.py:379
 msgid "Display settings kept"
 msgstr ""
 
@@ -490,11 +490,11 @@ msgstr ""
 msgid "Resolution and refresh rate"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:396
+#: umbrielmod/pages/outputs.py:397
 msgid "Previous display settings restored"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:397
+#: umbrielmod/pages/outputs.py:398
 msgid "Previous display settings restored, but not saved"
 msgstr ""
 
@@ -502,7 +502,7 @@ msgstr ""
 msgid "{mode} (from config)"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:347
+#: umbrielmod/pages/outputs.py:348
 msgid "Umbriel applied the new display settings. If the screen does not look right, just wait: the previous settings return in {seconds} s."
 msgstr ""
 
@@ -1715,92 +1715,92 @@ msgstr ""
 msgid "Animation"
 msgstr ""
 
-#: umbrielmod/testdrive.py:96
+#: umbrielmod/testdrive.py:98
 msgid "Enter a pull request number, a branch or a commit."
 msgstr ""
 
-#: umbrielmod/testdrive.py:79
+#: umbrielmod/testdrive.py:81
 msgid "Commit {sha}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:113
+#: umbrielmod/testdrive.py:115
 msgid "“{text}” is neither a pull request, a commit nor a branch name."
 msgstr ""
 
-#: umbrielmod/testdrive.py:173
+#: umbrielmod/testdrive.py:175
 msgid "Commit {sha} could not be found. Enter the full commit SHA."
 msgstr ""
 
-#: umbrielmod/testdrive.py:671
+#: umbrielmod/testdrive.py:686
 msgid "The pull request was merged."
 msgstr ""
 
-#: umbrielmod/testdrive.py:76
+#: umbrielmod/testdrive.py:78
 msgid "Pull request #{number}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:78
+#: umbrielmod/testdrive.py:80
 msgid "Branch {name}"
 msgstr ""
 
+#: umbrielmod/testdrive.py:126
 #: umbrielmod/testdrive.py:124
-#: umbrielmod/testdrive.py:122
 msgid "Could not reach {url}: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:300
+#: umbrielmod/testdrive.py:302
 msgid "PR #{number} ({sha})"
 msgstr ""
 
-#: umbrielmod/testdrive.py:514
+#: umbrielmod/testdrive.py:526
 msgid "{build} is being built – cancel the build first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:516
+#: umbrielmod/testdrive.py:528
 msgid "UmbrielMod is editing for {build} – switch back to the system Umbriel first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:673
+#: umbrielmod/testdrive.py:688
 msgid "The pull request was closed without merging."
 msgstr ""
 
-#: umbrielmod/testdrive.py:105
+#: umbrielmod/testdrive.py:107
 msgid "“{text}” is not a valid branch name."
 msgstr ""
 
-#: umbrielmod/testdrive.py:155
+#: umbrielmod/testdrive.py:157
 msgid "Pull request #{number} does not exist upstream."
 msgstr ""
 
-#: umbrielmod/testdrive.py:161
+#: umbrielmod/testdrive.py:163
 msgid "Branch “{name}” does not exist upstream."
 msgstr ""
 
-#: umbrielmod/testdrive.py:478
+#: umbrielmod/testdrive.py:490
 msgid "{build} is already built – remove it first to build it again."
 msgstr ""
 
-#: umbrielmod/testdrive.py:480
+#: umbrielmod/testdrive.py:492
 msgid "{build} is being built already."
 msgstr ""
 
-#: umbrielmod/testdrive.py:504
+#: umbrielmod/testdrive.py:516
 msgid "{build} is not built."
 msgstr ""
 
-#: umbrielmod/testdrive.py:667
+#: umbrielmod/testdrive.py:682
 msgid "The pull request has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:669
+#: umbrielmod/testdrive.py:684
 msgid "The branch has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:571
+#: umbrielmod/testdrive.py:586
 msgid "Could not start nix: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:603
+#: umbrielmod/testdrive.py:618
 msgid "Cancelled."
 msgstr ""
 

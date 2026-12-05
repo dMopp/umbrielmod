@@ -55,6 +55,8 @@ _FULL_SHA = re.compile(r"[0-9a-f]{40}")
 _PR = re.compile(r"#?(\d{1,6})")
 _URL = re.compile(r"(?:https?://)?github\.com/" + re.escape(OWNER_REPO) + r"/(pull|commit|tree)/([^?#]+?)/?(?:[?#].*)?")
 _ID_UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
+# flake input and session names: a "." would make `inputs.<name>` a nested attribute
+_NIX_NAME_UNSAFE = re.compile(r"[^A-Za-z0-9_-]+")
 
 
 class TestDriveError(RuntimeError):
@@ -369,10 +371,20 @@ class Build:
 
     def nixos_snippet(self) -> str:
         """A NixOS module for a permanent session entry of this pinned build."""
-        name = f"umbriel-test-{self.id}"
+        name = _NIX_NAME_UNSAFE.sub("-", f"umbriel-test-{self.id}")
         return NIXOS_SNIPPET.format(
-            sha=self.sha, name=name, label=self.label(), input=_ID_UNSAFE.sub("-", f"umbriel-{self.id}"),
-            state=self.path / "state", cache=self.path / "cache", config=self.config)
+            sha=self.sha, name=name, input=_NIX_NAME_UNSAFE.sub("-", f"umbriel-{self.id}"),
+            label=_nix_indented(self.label()), state=_nix_indented(str(self.path / "state")),
+            cache=_nix_indented(str(self.path / "cache")), config=_nix_indented(str(self.config)))
+
+
+def _nix_indented(text: str) -> str:
+    r"""``text`` as literal content of a Nix indented string (``''…''``).
+
+    Every ``'`` becomes ``''\'`` and ``${`` becomes ``''${``, so a branch name can
+    neither end the string nor interpolate. Escaping only ``''`` is not enough:
+    ``'${`` would turn into ``'''${``, which still interpolates."""
+    return text.replace("'", "''\\'").replace("${", "''${")
 
 
 NIXOS_SNIPPET = """\
@@ -537,7 +549,10 @@ def _remove_tree(path: Path) -> None:
 
 
 def build_command(build: Build, nix: str = "nix") -> list[str]:
-    return [nix, "--extra-experimental-features", "nix-command flakes", "build", f"{FLAKE}/{build.sha}",
+    # the nixConfig of an untrusted upstream commit must not add substituters or
+    # keys, also where the user set accept-flake-config = true
+    return [nix, "--extra-experimental-features", "nix-command flakes", "build",
+            "--option", "accept-flake-config", "false", f"{FLAKE}/{build.sha}",
             "--out-link", str(build.result), "--print-build-logs"]
 
 

@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
+import subprocess
 import sys
 import textwrap
 import time
@@ -192,6 +194,48 @@ def test_start_command_and_snippet():
     snippet = build.nixos_snippet()
     assert f"github:noctalia-dev/umbriel/{SHA}" in snippet and "providedSessions" in snippet
     assert str(build.config) in snippet
+
+
+def _nix_eval(expr: str):
+    """Evaluate ``expr`` with nix-instantiate, or skip where Nix is missing (the Nix build sandbox)."""
+    nix = shutil.which("nix-instantiate")
+    if nix is None:
+        pytest.skip("nix-instantiate not found")
+    out = subprocess.run([nix, "--eval", "--json", "--expr", expr], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_snippet_names_are_plain_attribute_names():
+    ref = Ref("branch", "release-0.4")
+    build = Build(id=testdrive.build_id(ref, SHA), kind="branch", ref=ref.name, sha=SHA)
+    assert "." in build.id  # the build directory may keep it
+    snippet = build.nixos_snippet()
+    assert "inputs.umbriel-branch-release-0-4-0123456.packages" in snippet
+    assert "#   umbriel-branch-release-0-4-0123456.url" in snippet
+    assert 'wayland-sessions/umbriel-test-branch-release-0-4-0123456.desktop"' in snippet
+    assert 'providedSessions = [ "umbriel-test-branch-release-0-4-0123456" ]' in snippet
+    nix = shutil.which("nix-instantiate")
+    if nix is not None:  # the whole module parses
+        out = subprocess.run([nix, "--parse", "--expr", snippet], capture_output=True, text=True, timeout=60)
+        assert out.returncode == 0, out.stderr
+
+
+@pytest.mark.parametrize("name", ["a${b}", "x''y", "'${x}", "'''${x}'", "it's", "end'"])
+def test_snippet_escapes_the_indented_string(name):
+    build = Build(id=testdrive.build_id(Ref("branch", "x"), SHA), kind="branch", ref=name, sha=SHA)
+    snippet = build.nixos_snippet()
+    line = next(x for x in snippet.splitlines() if x.lstrip().startswith("Name="))
+    assert "${" not in line.replace("''${", "")
+    assert _nix_eval(f"''\n{line}\n''") == f"Name=Umbriel Test Drive: {name} (0123456)\n"
+
+
+def test_build_command_never_accepts_the_flake_config():
+    build = Build(id="pr-753-0123456", kind="pr", ref="753", sha=SHA)
+    cmd = testdrive.build_command(build)
+    i = cmd.index("--option")
+    assert cmd[i:i + 3] == ["--option", "accept-flake-config", "false"]
+    assert i < cmd.index(f"github:noctalia-dev/umbriel/{SHA}")
 
 
 # --------------------------------------------------------------------------- config copy
