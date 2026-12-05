@@ -49,20 +49,25 @@ UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks (they 
 CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule", "layer_rule"}
 
 
-def _details(text: str) -> Gtk.Widget:
-    """Monospace, selectable text that breaks long paths and keys, scrollable when long."""
-    label = Gtk.Label(label=text, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, xalign=0,
-                      valign=Gtk.Align.START, css_classes=["monospace"])
+def _unselect_on_first_focus(label: Gtk.Label) -> Gtk.Label:
+    """A dialog focuses its first selectable label, and GTK then selects all of
+    it (gtk-label-select-on-focus): drop that once. Selecting with the mouse and
+    copying keep working."""
 
     def unselect(lbl, _pspec):
-        # The dialog focuses the label first, and GTK then selects all of it
-        # (gtk-label-select-on-focus): drop that once. Selecting with the mouse
-        # and copying keep working.
         if lbl.has_focus():
             lbl.disconnect(handler)
             GLib.idle_add(lambda: lbl.select_region(0, 0) or False)
 
     handler = label.connect("notify::has-focus", unselect)
+    return label
+
+
+def _details(text: str) -> Gtk.Widget:
+    """Monospace, selectable text that breaks long paths and keys, scrollable when long."""
+    label = _unselect_on_first_focus(Gtk.Label(label=text, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                                               selectable=True, xalign=0, valign=Gtk.Align.START,
+                                               css_classes=["monospace"]))
     return Gtk.ScrolledWindow(child=label, min_content_height=120, max_content_height=400,
                               propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
 
@@ -584,32 +589,38 @@ class MainWindow(Adw.ApplicationWindow):
 
     def show_update_help(self, info: updater.UpdateInfo):
         """A package-manager installation: say how to update it there. Nothing
-        is installed from here."""
-        dlg = Adw.AlertDialog(
-            heading=_("Update {version} available").format(version=info.ref),
-            body=_("You have {installed}, installed with {manager}. UmbrielMod does not update this installation "
-                   "itself – update it with {manager}:").format(
+        is installed from here. A dialog of its own: an AlertDialog is too
+        narrow for the commands."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=24, margin_end=24,
+                      margin_top=6, margin_bottom=24)
+        box.append(Gtk.Label(
+            label=_("You have {installed}, installed with {manager}. UmbrielMod does not update this installation "
+                    "itself – update it with {manager}:").format(
                 installed=info.local, manager=updater.source_name(info.source)),
-            prefer_wide_layout=True)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            wrap=True, xalign=0, margin_bottom=6))
         for text, command in updater.upgrade_steps(info.source, info.ref):
-            box.append(Gtk.Label(label=text, wrap=True, xalign=0, css_classes=["dim-label"]))
+            box.append(Gtk.Label(label=text, wrap=True, xalign=0, margin_top=6, css_classes=["dim-label"]))
             box.append(self._command_row(command))
-        dlg.set_extra_child(box)
-        dlg.add_response("notes", _("Release notes"))
-        dlg.add_response("close", _("Close"))
-        dlg.set_default_response("close")
-        dlg.set_close_response("close")
         url = f"{updater.REPO_URL.removesuffix('.git')}/releases/tag/{info.ref}"
-        dlg.connect("response", lambda _d, r: r == "notes" and self.open_uri(url))
+        notes = Gtk.Button(label=_("Release notes"), halign=Gtk.Align.CENTER, margin_top=12, css_classes=["pill"])
+        notes.connect("clicked", lambda _b: self.open_uri(url))
+        box.append(notes)
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        tv.set_content(Gtk.ScrolledWindow(child=box, propagate_natural_height=True,
+                                          hscrollbar_policy=Gtk.PolicyType.NEVER))
+        dlg = Adw.Dialog(title=_("Update {version} available").format(version=info.ref), content_width=620,
+                         child=tv)
         dlg.present(self)
 
     def _command_row(self, command: str) -> Gtk.Widget:
         """A command in monospace with a button that copies it."""
-        label = Gtk.Label(label=command, selectable=True, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
-                          hexpand=True, css_classes=["monospace"])
+        label = _unselect_on_first_focus(Gtk.Label(label=command, selectable=True, wrap=True,
+                                                   wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, hexpand=True,
+                                                   margin_start=12, margin_top=8, margin_bottom=8,
+                                                   css_classes=["monospace"]))
         copy = Gtk.Button(icon_name="edit-copy-symbolic", tooltip_text=_("Copy"), valign=Gtk.Align.CENTER,
-                          css_classes=["flat"])
+                          margin_end=6, css_classes=["flat"])
 
         def copied(_btn):
             self.get_clipboard().set(command)
@@ -617,11 +628,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         copy.connect("clicked", copied)
         row = Gtk.Box(spacing=6, css_classes=["card"])
-        row.set_margin_bottom(6)
-        inner = Gtk.Box(spacing=6, margin_start=12, margin_end=6, margin_top=6, margin_bottom=6, hexpand=True)
-        inner.append(label)
-        inner.append(copy)
-        row.append(inner)
+        row.append(label)
+        row.append(copy)
         return row
 
     def install_update(self, info: updater.UpdateInfo):

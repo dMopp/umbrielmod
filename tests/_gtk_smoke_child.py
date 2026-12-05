@@ -700,31 +700,37 @@ def check_update_hint(work: Path) -> None:
     win.update_banner.emit("button-clicked")
     spin()
     dlg = win.get_visible_dialog()
-    assert isinstance(dlg, Adw.AlertDialog), dlg
-    assert dlg.get_heading() == "Update v9.9.9 available"
-    assert "0.6.1" in dlg.get_body() and "Nix" in dlg.get_body(), dlg.get_body()
-    assert not dlg.has_response("install") and dlg.has_response("notes")
-    commands = [w.get_label() for w in descendants(dlg.get_extra_child())
-                if isinstance(w, Gtk.Label) and w.get_selectable()]
-    assert commands == ["nix flake update umbrielmod\nsudo nixos-rebuild switch --flake .",
-                        "nix flake update umbrielmod\nhome-manager switch --flake .",
-                        "nix profile upgrade umbrielmod"], commands
-    copy = next(w for w in descendants(dlg.get_extra_child()) if isinstance(w, Gtk.Button))
+    assert isinstance(dlg, Adw.Dialog) and not isinstance(dlg, Adw.AlertDialog), dlg
+    assert dlg.get_title() == "Update v9.9.9 available", dlg.get_title()
+    widgets = list(descendants(dlg))
+    body = next(w for w in widgets if isinstance(w, Gtk.Label) and "0.6.1" in w.get_label())
+    assert "Nix" in body.get_label(), body.get_label()
+    buttons = [w for w in widgets if isinstance(w, Gtk.Button)]
+    assert not [b for b in buttons if (b.get_label() or "") in ("Install", "Installieren")], "never an install button"
+    commands = [w for w in widgets if isinstance(w, Gtk.Label) and w.get_selectable()]
+    assert [c.get_label() for c in commands] == ["nix flake update umbrielmod\nsudo nixos-rebuild switch --flake .",
+                                                 "nix flake update umbrielmod\nhome-manager switch --flake .",
+                                                 "nix profile upgrade umbrielmod"], [c.get_label() for c in commands]
+    commands[0].grab_focus()  # what the dialog does when the window is active; GTK then selects all
+    spin()
+    assert not any(c.get_selection_bounds()[0] for c in commands), "no command opens selected"
+    copy = next(b for b in buttons if b.get_icon_name() == "edit-copy-symbolic")
     copy.emit("clicked")
     spin()
     pasted: list[str] = []
     clipboard = win.get_clipboard()
     clipboard.read_text_async(None, lambda cb, res: pasted.append(cb.read_text_finish(res)))
     spin(300)
-    assert pasted == [commands[0]], pasted
+    assert pasted == [commands[0].get_label()], pasted
     assert toasts and toasts[-1].get_title() == "Copied"
-    dlg.emit("response", "notes")
+    notes = next(b for b in buttons if b.get_label() == "Release notes")
+    notes.emit("clicked")
     assert opened == ["https://github.com/dMopp/umbrielmod/releases/tag/v9.9.9"], opened
     dlg.force_close()
     spin()
     win.install_update(info)  # even a direct call only shows the how-to
     spin()
-    assert isinstance(win.get_visible_dialog(), Adw.AlertDialog)
+    assert isinstance(win.get_visible_dialog(), Adw.Dialog)
     win.get_visible_dialog().force_close()
     win.close()
     spin()
