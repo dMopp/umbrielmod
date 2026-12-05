@@ -1328,6 +1328,187 @@ def check_runtime_overrides(work: Path) -> None:
     spin()
 
 
+def check_diff_dialog(work: Path) -> None:
+    """5d: the changes shown before saving (after the warnings), "Show changes", the setting, a backup restore."""
+    from umbrielmod import config as cfgmod
+    from umbrielmod import diff_dialog, settings, sourceview, umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.diff_dialog import DiffDialog
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    warn = [True]
+    umbriel.check = lambda path: umbriel.Validation(
+        [umbriel.Diagnostic("warning", "unknown key general.bogus", path, 2, 1)] if warn[0] else [], "")
+    main_text = '[general]\nmod_key = "Super"\n\n[include]\nfiles = ["extra.toml"]\n'
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(main_text)
+    (cfg_path.parent / "extra.toml").write_text("[layout]\ngap = 4\n")
+    ctx = AppContext(Config(cfg_path), Schema(RESTART_SCHEMA), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    toasts: list[str] = []
+    win.toast = toasts.append
+    ctx.toast = toasts.append
+    win.present()
+    spin(300)
+    assert diff_dialog.review_enabled() and win.act_review.get_state().get_boolean()
+    assert not win.act_show_changes.get_enabled()  # nothing changed yet
+
+    def shown() -> Adw.Dialog | None:
+        spin()
+        return win.get_visible_dialog()
+
+    def answer_warnings() -> None:
+        dlg = shown()
+        assert isinstance(dlg, Adw.AlertDialog) and dlg.get_heading() == "Umbriel reports warnings", dlg
+        dlg.emit("response", "save")
+        dlg.force_close()
+
+    def text_of(view: Gtk.TextView) -> str:
+        buf = view.get_buffer()
+        return buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+
+    def lines_of(dlg: DiffDialog) -> list[str]:
+        (view,) = [w for w in descendants(dlg) if isinstance(w, Gtk.TextView)]  # one view for every file
+        assert view is dlg.view
+        return text_of(view).splitlines()
+
+    ctx.set(ctx.cfg.main, ("general", "mod_key"), "Alt")
+    ctx.set(ctx.cfg.files[1], ("layout", "gap"), 8)
+    assert win.act_show_changes.get_enabled()
+    outcome: list[bool] = []
+
+    # warnings first, then the changes; nothing written before "Save"
+    assert not win.save(outcome.append)
+    answer_warnings()
+    dlg = shown()
+    assert isinstance(dlg, DiffDialog) and dlg.mode == "save", dlg
+    assert dlg.get_title() == "Review changes" and dlg.summary.get_label() == "2 files: 2 lines added, 2 removed"
+    assert set(dlg.buttons) == {"cancel", "accept"} and dlg.dont_ask.get_visible()
+    assert dlg.get_default_widget() is dlg.buttons["accept"]
+    lines = lines_of(dlg)
+    # a heading per file (path, kind, "+n −m"), then its diff
+    assert lines[:5] == ["config.toml  +1 −1", "@@ -1,5 +1,5 @@", " [general]", '-mod_key = "Super"',
+                         '+mod_key = "Alt"'], lines
+    assert "extra.toml  (Included by config.toml)  +1 −1" in lines and dlg.view.headings == [0, 8], lines
+    view = dlg.view
+    assert not view.get_editable() and view.get_focusable() and not view.get_cursor_visible()
+    buf = view.get_buffer()
+    if sourceview.available():
+        assert buf.get_language() is not None and buf.get_language().get_id() == "diff"
+    ok, line = buf.get_iter_at_line(4)  # "+mod_key = …": tinted, and it keeps its "+"
+    assert ok and line.has_tag(buf.get_tag_table().lookup("diff-added")) and line.get_char() == "+"
+    ok, line = buf.get_iter_at_line(0)
+    assert ok and line.has_tag(buf.get_tag_table().lookup("diff-file"))
+    assert cfg_path.read_text() == main_text
+
+    # Ctrl+S while it is shown: no second dialog
+    win.activate_action("win.save", None)
+    assert shown() is dlg and outcome == []
+
+    # Cancel: nothing written, still unsaved
+    dlg.buttons["cancel"].emit("clicked")
+    assert shown() is None and outcome == [False]
+    assert cfg_path.read_text() == main_text and ctx.cfg.dirty and toasts == []
+
+    # Escape (closing) counts as Cancel
+    assert not win.save(outcome.append)
+    answer_warnings()
+    dlg = shown()
+    assert isinstance(dlg, DiffDialog)
+    dlg.close()
+    assert shown() is None and outcome == [False, False] and cfg_path.read_text() == main_text
+
+    # Save: written after both answers, each asked once
+    assert not win.save(outcome.append)
+    answer_warnings()
+    dlg = shown()
+    dlg.buttons["accept"].emit("clicked")
+    assert shown() is None and outcome == [False, False, True], outcome
+    assert 'mod_key = "Alt"' in cfg_path.read_text() and "gap = 8" in (cfg_path.parent / "extra.toml").read_text()
+    assert toasts[-1] == "Saved – Umbriel applies the changes automatically", toasts
+
+    # "Show changes" from the menu: the same view, only "Close", nothing saved
+    assert not win.act_show_changes.get_enabled()  # saved: the menu item is off
+    win.show_changes()
+    assert shown() is None and toasts[-1] == "No unsaved changes"
+    ctx.set(ctx.cfg.main, ("general", "mod_key"), "Super")
+    win.activate_action("win.show-changes", None)
+    dlg = shown()
+    assert isinstance(dlg, DiffDialog) and dlg.mode == "view" and dlg.get_title() == "Unsaved changes"
+    assert list(dlg.buttons) == ["cancel"] and dlg.buttons["cancel"].get_label() == "_Close"
+    assert not dlg.dont_ask.get_visible()
+    dlg.buttons["cancel"].emit("clicked")
+    assert shown() is None and ctx.cfg.dirty and 'mod_key = "Alt"' in cfg_path.read_text()
+
+    # many changes: the diff scrolls, nothing is cut off, the buttons stay in view
+    ctx.set(ctx.cfg.main, ("general", "autostart"), [f"program-{i}" for i in range(40)])
+    for i in range(60):
+        ctx.set(ctx.cfg.files[1], ("layout", f"key{i}"), i)
+    win.activate_action("win.show-changes", None)
+    dlg = shown()
+    wait_for(lambda: dlg.buttons["cancel"].get_mapped() and dlg.get_height() > 0)
+    spin(400)
+    adj = dlg.scroller.get_vadjustment()
+    assert adj.get_upper() > adj.get_page_size() * 2, (adj.get_upper(), adj.get_page_size())
+    assert dlg.get_height() <= win.get_height() and dlg.buttons["cancel"].get_mapped(), (
+        dlg.get_height(), win.get_height(), dlg.buttons["cancel"].get_mapped())
+    end_line = len(lines_of(dlg)) - 1
+    buf = dlg.view.get_buffer()
+    ok, end = buf.get_iter_at_line(end_line)
+    dlg.view.scroll_to_mark(buf.create_mark(None, end, True), 0, True, 0, 1)  # as the End key does
+    wait_for(lambda: adj.get_value() > 0)
+    dlg.buttons["cancel"].emit("clicked")
+    shown()
+    win.reload(force=True)  # back to what was saved above
+    ctx.set(ctx.cfg.main, ("general", "mod_key"), "Super")
+
+    # "Don't show this before saving again": saved, and the next save asks nothing
+    warn[0] = False
+    assert not win.save(outcome.append)
+    dlg = shown()
+    assert isinstance(dlg, DiffDialog), dlg  # no warnings now: the changes right away
+    dlg.dont_ask.set_active(True)
+    dlg.buttons["accept"].emit("clicked")
+    assert shown() is None and outcome[-1] is True and 'mod_key = "Super"' in cfg_path.read_text()
+    assert settings.get(diff_dialog.SETTING) is False and not win.act_review.get_state().get_boolean()
+    assert any("no longer shown before saving" in t for t in toasts), toasts
+    ctx.set(ctx.cfg.main, ("general", "mod_key"), "Alt")
+    assert win.save() and shown() is None and 'mod_key = "Alt"' in cfg_path.read_text()
+    # the menu turns it back on
+    win.activate_action("win.review-changes", None)
+    assert diff_dialog.review_enabled() and settings.get(diff_dialog.SETTING) is None
+
+    # restoring a backup: the editor's state against the backup, Cancel or Restore
+    backups = [(when, f) for when, f, orig in cfgmod.list_backups() if orig.name == "config.toml"]
+    when, first = backups[-1]  # the oldest: the file as it was at the start
+    assert first.read_text() == main_text
+    win.sidebar.select_row(win._row_of("backups"))
+    spin()
+    page = win._pages["backups"]
+    page.restore(first, cfg_path, when)
+    dlg = shown()
+    assert isinstance(dlg, DiffDialog) and dlg.mode == "restore" and dlg.get_title() == "Restore backup?"
+    assert set(dlg.buttons) == {"cancel", "accept"} and dlg.buttons["accept"].get_label() == "_Restore"
+    assert lines_of(dlg)[3:5] == ['-mod_key = "Alt"', '+mod_key = "Super"']
+    dlg.buttons["cancel"].emit("clicked")
+    assert shown() is None and not ctx.cfg.dirty and 'mod_key = "Alt"' in ctx.cfg.main.as_string()
+    page.restore(first, cfg_path, when)
+    shown().buttons["accept"].emit("clicked")
+    spin()
+    assert ctx.cfg.main.as_string() == main_text and ctx.cfg.dirty
+    assert toasts[-1] == "Backup loaded – press “Save” to keep it"
+    assert 'mod_key = "Alt"' in cfg_path.read_text()  # loaded, not saved
+    win.reload(force=True)
+    win.close()
+    spin()
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():
@@ -1337,6 +1518,9 @@ def main() -> None:
         print(f"not on a Broadway display: {display}", file=sys.stderr)
         sys.exit(3)
     Adw.init()
+    if check != "diff_dialog":  # the other checks save in one step; diff_dialog checks the review before it
+        from umbrielmod import diff_dialog, settings
+        settings.set(diff_dialog.SETTING, False)
     globals()[f"check_{check}"](work)
 
 

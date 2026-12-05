@@ -120,6 +120,12 @@ def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
     w.asked = []  # (heading, response ids, callback, details) of each question
     w._ask = lambda heading, body, responses, cb, **kw: (w.asked.append(
         (heading, [r for r, _label in responses], cb, kw.get("details", ""))), w.listed.append(kw.get("diagnostics")))
+    # the review of the changes before writing (5d): off unless a test turns it on; then
+    # it is a question like the others, with the changes as its details
+    w.review = False
+    w._review_dialog = None
+    w._review_enabled = lambda: w.review
+    w._review_changes = lambda changes, cb: w.asked.append(("Review changes", ["cancel", "save"], cb, changes))
     return w
 
 

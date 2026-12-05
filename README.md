@@ -99,6 +99,9 @@ Without Noctalia the regular libadwaita look is used.
     closes.
 - **Raw editor** for any loaded file with search (Ctrl+F), **undo/redo**, and a backup browser.
   With GtkSourceView 5 installed it highlights TOML and shows line numbers.
+- **Review changes** – before saving, a diff per file shows what will be
+  written (can be turned off); *Show changes* in the menu shows it any time,
+  and restoring a backup shows what it changes first.
 - **Runtime overrides** – values set with `umbriel config set` show at their
   option with *Unset*; *Try temporarily* (right click) applies a value without
   saving it.
@@ -109,6 +112,8 @@ Without Noctalia the regular libadwaita look is used.
   `include`d files, with your pending changes applied — is copied to a scratch
   directory and checked with `umbriel config validate`. Invalid configurations
   are not saved; Umbriel's diagnostics are shown instead.
+- Before writing, UmbrielMod shows the changes as a diff per file (unless
+  turned off in the menu), so nothing is written unseen.
 - Files are replaced atomically; the previous version goes to
   `~/.local/state/umbrielmod/backups/` (50 per file).
 - Without a `~/.config/umbriel/config.toml`, UmbrielMod starts from the file

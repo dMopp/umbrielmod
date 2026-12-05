@@ -36,24 +36,28 @@ def _init() -> None:
         _initialized = True
 
 
-def new_buffer() -> Gtk.TextBuffer:
-    """A buffer with undo; with GtkSourceView one that highlights TOML."""
+def new_buffer(language_id: str = LANGUAGE) -> Gtk.TextBuffer:
+    """A buffer with undo; with GtkSourceView one that highlights TOML (or ``language_id``, e.g. "diff")."""
     if GtkSource is None:
         return Gtk.TextBuffer(enable_undo=True)
     _init()
     buffer = GtkSource.Buffer(enable_undo=True, highlight_syntax=True, highlight_matching_brackets=True,
                               implicit_trailing_newline=False)  # the text is the file's, byte for byte
-    language = GtkSource.LanguageManager.get_default().get_language(LANGUAGE)
+    language = GtkSource.LanguageManager.get_default().get_language(language_id)
     if language is not None:
         buffer.set_language(language)
     _follow_style(buffer)
     return buffer
 
 
-def new_view(buffer: Gtk.TextBuffer, **props) -> Gtk.TextView:
-    """The view for *buffer* (from :func:`new_buffer`), with the given ``Gtk.TextView`` properties."""
+def new_view(buffer: Gtk.TextBuffer, *, editor: bool = True, **props) -> Gtk.TextView:
+    """The view for *buffer* (from :func:`new_buffer`), with the given ``Gtk.TextView`` properties.
+
+    ``editor=False``: text to read only (a diff), without line numbers and editing aids."""
     if GtkSource is None or not isinstance(buffer, GtkSource.Buffer):
         return Gtk.TextView(buffer=buffer, **props)
+    if not editor:
+        return GtkSource.View(buffer=buffer, **props)
     return GtkSource.View(buffer=buffer, show_line_numbers=True, highlight_current_line=True,
                           auto_indent=True, indent_on_tab=True, insert_spaces_instead_of_tabs=True,
                           tab_width=INDENT, indent_width=INDENT, smart_backspace=True, **props)

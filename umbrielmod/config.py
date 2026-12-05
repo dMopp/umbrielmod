@@ -758,13 +758,16 @@ class Config:
             stack[:] = [(new_real if r == target else r, text) for r, text in stack]
         return target
 
-    def save(self, *, accept_warnings: bool = False, overwrite_external: bool = False) -> SaveResult:
+    def save(self, *, accept_warnings: bool = False, overwrite_external: bool = False,
+             review: bool = False) -> SaveResult:
         """Validate and write every changed file.
 
         Refuses (``reason``) when files changed on disk since they were loaded
         ("conflict", unless ``overwrite_external``), when Umbriel reports errors
         ("invalid") or only warnings ("warnings", unless ``accept_warnings``),
-        and when files cannot be written ("blocked")."""
+        and when files cannot be written ("blocked"). With ``review`` it
+        stops when everything else would let it write ("review"), so the
+        changes can be shown first; saving again without it writes them."""
         dirty = self.dirty_files()
         raw = self.dirty_raw()
         if not dirty and not raw:
@@ -785,6 +788,8 @@ class Config:
             own = [f for f in dirty if f.real_path in blocked and self.can_make_own_copy(f)]
             return SaveResult(False, _("These files cannot be written (read-only or managed by another tool?):\n{files}").format(
                 files="\n".join(map(str, blocked))), "blocked", validation, blocked=blocked, own_copy=own)
+        if review:
+            return SaveResult(False, message, "review", validation)
         stamp = backup_stamp()
         try:
             for path, text in raw.items():
@@ -810,7 +815,7 @@ class Config:
 
 class SaveResult(tuple):
     """``(ok, message)`` of Config.save, plus why it refused: ``reason`` is
-    "" (saved), "conflict", "invalid", "warnings", "blocked" or "error"."""
+    "" (saved), "conflict", "invalid", "warnings", "blocked", "review" or "error"."""
 
     def __new__(cls, ok: bool, message: str, reason: str = "", validation: umbriel.Validation | None = None, *,
                 changed: list[TomlFile] = (), blocked: list[Path] = (), own_copy: list[TomlFile] = ()):
