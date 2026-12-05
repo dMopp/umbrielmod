@@ -311,7 +311,7 @@ def test_sections_map_to_their_page():
     assert page_for_section("layer_rule") == "layer_rule"
     # every page with its own editor is known here, so its findings do not end up in the raw editor
     from umbrielmod.window import FACTORY_SECTIONS, PAGES
-    factories = {spec for _p, _t, _i, spec, _d in PAGES if isinstance(spec, str)} - {"raw", "backups"}
+    factories = {spec for _p, _t, _i, spec, _d in PAGES if isinstance(spec, str)} - {"raw", "backups", "testdrive"}
     assert factories == set(FACTORY_SECTIONS)
     assert page_for_section(None) == "raw" and page_for_section("no_such_section") == "raw"
 

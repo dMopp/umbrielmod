@@ -35,7 +35,18 @@ class AppContext:
         # runtime overrides of the running compositor (`umbriel config set`): config path -> active value
         self.overrides: dict[tuple[str, ...], object] = {}
         self.changed_only = False  # schema pages show only options that differ from the default
+        # Umbriel Test Drive: the build edited for (None: the system Umbriel) and the
+        # configuration of the system Umbriel to go back to
+        self.build = None
+        self.system_config = cfg.main.path if cfg is not None else None
         self._overrides_listeners: list[Callable[[], None]] = []
+
+    @property
+    def live(self) -> bool:
+        """Edits can be tried on the running compositor (previews, `config set`):
+        not while editing a test build's config copy, which the running system
+        Umbriel never reads."""
+        return not umbriel.using_build()
 
     # ----------------------------------------------------------------- lazy data
 
@@ -112,6 +123,8 @@ class AppContext:
     def refresh_overrides(self) -> bool:
         """Ask the running compositor for its overrides (a few ms; none without
         a compositor). Called on start, after saving and on request, never polled."""
+        if not self.live:  # those of the running system Umbriel do not apply to a build's config copy
+            return self.set_overrides({})
         sections = self.schema.sections() if self.schema is not None else []
         return self.set_overrides(umbriel.overrides(sections))
 
@@ -138,6 +151,10 @@ class AppContext:
 
     def try_value(self, path: tuple, value) -> bool:
         """Apply a value to the running compositor only (`umbriel config set`), without saving it."""
+        if not self.live:
+            self.toast(_("Live previews and temporary changes act on the running Umbriel; "
+                         "they are off while editing for a test build."))
+            return False
         ok, message = umbriel.set_override(path, toml_literal(value))
         self.refresh_overrides()
         if ok:

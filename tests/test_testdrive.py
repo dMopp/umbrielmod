@@ -1,0 +1,500 @@
+"""Umbriel Test Drive backend: refs, build records, the config copy, the binary
+switch and the build process with a fake `nix` (no test builds Umbriel)."""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+import sys
+import textwrap
+import time
+from pathlib import Path
+
+import pytest
+
+from umbrielmod import config, schema, testdrive, umbriel
+from umbrielmod.testdrive import Build, Meta, Ref, TestDriveError
+
+SHA = "0123456789abcdef0123456789abcdef01234567"
+SHA2 = "fedcba9876543210fedcba9876543210fedcba98"
+
+
+@pytest.fixture(autouse=True)
+def _system_binary():
+    """Every test starts and ends with the system Umbriel selected."""
+    umbriel.use_binary(None)
+    yield
+    umbriel.use_binary(None)
+
+
+# --------------------------------------------------------------------------- refs
+
+
+@pytest.mark.parametrize("text, kind, name", [
+    ("#753", "pr", "753"),
+    ("753", "pr", "753"),
+    (" #12 ", "pr", "12"),
+    ("https://github.com/noctalia-dev/umbriel/pull/753", "pr", "753"),
+    ("https://github.com/noctalia-dev/umbriel/pull/753/files", "pr", "753"),
+    ("github.com/noctalia-dev/umbriel/commit/" + SHA, "commit", SHA),
+    ("https://github.com/noctalia-dev/umbriel/tree/feat/blur", "branch", "feat/blur"),
+    ("1A2B3C4", "commit", "1a2b3c4"),
+    (SHA, "commit", SHA),
+    ("1234567", "commit", "1234567"),  # seven digits: a short SHA, not a pull request
+    ("main", "branch", "main"),
+    ("fix/blur-region", "branch", "fix/blur-region"),
+    ("cafe", "branch", "cafe"),  # too short for a SHA
+])
+def test_parse_ref(text, kind, name):
+    assert testdrive.parse_ref(text) == Ref(kind, name)
+
+
+@pytest.mark.parametrize("text", ["", "   ", "a b", "feat..x", "-x", "x.lock", "a:b", "~x", ".hidden",
+                                  "https://github.com/noctalia-dev/umbriel/tree/a..b"])
+def test_parse_ref_rejects(text):
+    with pytest.raises(TestDriveError):
+        testdrive.parse_ref(text)
+
+
+def fake_ls(refs: dict[str, str], calls: list | None = None):
+    def ls(*patterns):
+        if calls is not None:
+            calls.append(patterns)
+        return {k: v for k, v in refs.items() if not patterns or k in patterns}
+    return ls
+
+
+def no_fetch(url):
+    return None
+
+
+def test_resolve_pull_request_and_branch():
+    calls = []
+    ls = fake_ls({"refs/pull/753/head": SHA, "refs/heads/main": SHA2}, calls)
+    assert testdrive.resolve(Ref("pr", "753"), ls=ls, fetch=no_fetch) == SHA
+    assert testdrive.resolve(Ref("branch", "main"), ls=ls, fetch=no_fetch) == SHA2
+    assert calls == [("refs/pull/753/head",), ("refs/heads/main",)]  # exactly the one ref each
+    with pytest.raises(TestDriveError, match="#9"):
+        testdrive.resolve(Ref("pr", "9"), ls=ls, fetch=no_fetch)
+    with pytest.raises(TestDriveError, match="nope"):
+        testdrive.resolve(Ref("branch", "nope"), ls=ls, fetch=no_fetch)
+
+
+def test_resolve_commit():
+    def ls(*patterns):
+        raise AssertionError("a full SHA needs no network")
+    assert testdrive.resolve(Ref("commit", SHA), ls=ls, fetch=no_fetch) == SHA
+    # a short SHA: a ref head that starts with it
+    ls = fake_ls({"refs/heads/main": SHA, "refs/pull/1/head": SHA2})
+    assert testdrive.resolve(Ref("commit", SHA[:7]), ls=ls, fetch=no_fetch) == SHA
+    # else the GitHub API
+    fetched = []
+
+    def fetch(url):
+        fetched.append(url)
+        return {"sha": "abcdef1" + "0" * 33}
+    assert testdrive.resolve(Ref("commit", "abcdef1"), ls=ls, fetch=fetch) == "abcdef1" + "0" * 33
+    assert fetched == [f"{testdrive.API_URL}/commits/abcdef1"]
+    with pytest.raises(TestDriveError, match="full commit SHA"):
+        testdrive.resolve(Ref("commit", "abcdef1"), ls=ls, fetch=no_fetch)
+
+
+def test_ls_remote_parses_git_output(monkeypatch):
+    class Proc:
+        returncode = 0
+        stdout = f"{SHA}\trefs/pull/753/head\nnonsense\n{SHA2}\trefs/heads/main\n"
+        stderr = ""
+    seen = {}
+
+    def run(argv, **kwargs):
+        seen["argv"], seen["env"] = argv, kwargs["env"]
+        return Proc()
+    monkeypatch.setattr(testdrive.subprocess, "run", run)
+    assert testdrive.ls_remote("refs/pull/753/head") == {"refs/pull/753/head": SHA, "refs/heads/main": SHA2}
+    assert seen["argv"] == ["git", "ls-remote", testdrive.REPO_URL, "refs/pull/753/head"]
+    assert seen["env"]["GIT_TERMINAL_PROMPT"] == "0"  # never asks for credentials
+    Proc.returncode, Proc.stderr = 128, "fatal: unable to access"
+    with pytest.raises(TestDriveError, match="unable to access"):
+        testdrive.ls_remote()
+
+
+PR_JSON = {"title": "Fix blur region", "user": {"login": "alice"}, "state": "open", "draft": False,
+           "merged_at": None, "base": {"ref": "main"}, "head": {"sha": SHA}}
+
+
+def test_metadata_of_a_pull_request():
+    meta = testdrive.metadata(Ref("pr", "753"), SHA, fetch=lambda url: PR_JSON)
+    assert meta == Meta(title="Fix blur region", author="alice", state="open", base="main",
+                        url=f"{testdrive.REPO_URL}/pull/753", diff_url=f"{testdrive.REPO_URL}/pull/753/files",
+                        head=SHA)
+    assert testdrive.pr_state({**PR_JSON, "draft": True}) == "draft"
+    assert testdrive.pr_state({**PR_JSON, "state": "closed", "merged_at": "2026-12-01T00:00:00Z"}) == "merged"
+    assert testdrive.pr_state({**PR_JSON, "state": "closed"}) == "closed"
+
+
+def test_metadata_offline_keeps_the_links():
+    meta = testdrive.metadata(Ref("pr", "753"), SHA, fetch=no_fetch)
+    assert (meta.title, meta.author, meta.url) == ("", "", f"{testdrive.REPO_URL}/pull/753")
+    meta = testdrive.metadata(Ref("branch", "main"), SHA, fetch=no_fetch)
+    assert meta.url.endswith("/tree/main") and meta.diff_url.endswith(f"/compare/main...{SHA}")
+    commit = {"sha": SHA, "author": None, "commit": {"message": "Add x\n\nbody", "author": {"name": "Bob"}}}
+    meta = testdrive.metadata(Ref("commit", SHA[:7]), SHA, fetch=lambda url: commit)
+    assert (meta.title, meta.author, meta.url) == ("Add x", "Bob", f"{testdrive.REPO_URL}/commit/{SHA}")
+
+
+def test_fetch_json_without_network(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise OSError("network is unreachable")
+    monkeypatch.setattr(testdrive.urllib.request, "urlopen", refuse)
+    assert testdrive.fetch_json(f"{testdrive.API_URL}/pulls/1") is None
+
+
+# --------------------------------------------------------------------------- build records
+
+
+def test_build_ids():
+    assert testdrive.build_id(Ref("pr", "753"), SHA) == "pr-753-0123456"
+    assert testdrive.build_id(Ref("branch", "feat/blur region"), SHA) == "branch-feat-blur-region-0123456"
+    assert testdrive.build_id(Ref("branch", "../x"), SHA) == "branch-x-0123456"
+    assert testdrive.build_id(Ref("commit", SHA), SHA) == "commit-0123456"
+
+
+def test_build_json_round_trip():
+    build = testdrive.new_build(Ref("pr", "753"), SHA, testdrive.metadata(Ref("pr", "753"), SHA,
+                                                                          fetch=lambda url: PR_JSON))
+    assert build.path == testdrive.builds_dir() / "pr-753-0123456"
+    assert str(build.path).startswith(os.environ["XDG_DATA_HOME"])
+    data = json.loads((build.path / "build.json").read_text())
+    assert data["sha"] == SHA and data["title"] == "Fix blur region" and data["status"] == "building"
+    assert "extra" not in data
+    # unknown keys of a newer version survive, wrong types fall back to the default
+    data.update(future="kept", pid="nope", status="ok")
+    (build.path / "build.json").write_text(json.dumps(data))
+    again = testdrive.load_build(build.path)
+    assert again.extra == {"future": "kept"} and again.pid == 0 and again.status == "ok"
+    again.save()
+    assert json.loads((build.path / "build.json").read_text())["future"] == "kept"
+    assert testdrive.get_build("pr-753-0123456").title == "Fix blur region"
+    assert testdrive.get_build("../x") is None
+    (build.path / "build.json").write_text('{"id": "pr-753-0123456"}')  # no sha
+    assert testdrive.load_build(build.path) is None
+    assert testdrive.list_builds() == []
+
+
+def test_start_command_and_snippet():
+    build = Build(id="pr-753-0123456", kind="pr", ref="753", sha=SHA)
+    cmd = build.start_command()
+    assert cmd.startswith("env XDG_STATE_HOME=")
+    assert f"XDG_CACHE_HOME={build.path / 'cache'}" in cmd
+    assert f"dbus-run-session {build.result}/bin/umbriel -c {build.config}" in cmd
+    assert "start-umbriel" not in cmd  # it would start the installed Umbriel's systemd unit
+    snippet = build.nixos_snippet()
+    assert f"github:noctalia-dev/umbriel/{SHA}" in snippet and "providedSessions" in snippet
+    assert str(build.config) in snippet
+
+
+# --------------------------------------------------------------------------- config copy
+
+
+def test_config_copy_with_includes_and_a_read_only_link(tmp_path, monkeypatch):
+    """A Nix-managed main file (a link to a read-only file), an include next to
+    it, one outside the config dir, a missing optional one."""
+    etc = tmp_path / "etc" / "umbriel"
+    etc.mkdir(parents=True)
+    managed = etc / "config.toml"
+    home = Path(os.environ["XDG_CONFIG_HOME"])
+    cdir = home / "umbriel"
+    cdir.mkdir(parents=True)
+    managed.write_text(f'[include]\nfiles = ["colors.toml", "../shared/keys.toml", "{cdir / "abs.toml"}"]\n'
+                       '[include.optional]\nfiles = ["missing.toml"]\n\n[layout]\ngap = 8\n')
+    managed.chmod(0o444)
+    etc.chmod(0o555)
+    (cdir / "config.toml").symlink_to(managed)
+    (cdir / "colors.toml").write_text('[colors]\nbackground = "#000000FF"\n')
+    (cdir / "abs.toml").write_text('[general]\nmod_key = "alt"\n')
+    shared = home / "shared"
+    shared.mkdir()
+    (shared / "keys.toml").write_text('[include]\nfiles = ["more.toml"]\n[keybinds]\n"Mod+Q" = "close"\n')
+    (shared / "more.toml").write_text("[input]\n")
+    try:
+        cfg = config.Config(cdir / "config.toml")
+        build = Build(id="commit-0123456", kind="commit", ref=SHA, sha=SHA)
+        build.path.mkdir(parents=True)
+        main = testdrive.copy_config(build, cfg)
+        copy = config.Config(main)
+    finally:
+        etc.chmod(0o755)
+    assert main == build.config and not main.is_symlink()
+    assert main.stat().st_mode & stat.S_IWUSR
+    # every file of the copy is inside the build, includes included
+    names = {str(f.real_path.relative_to(build.config_dir)) for f in copy.files if f.exists}
+    assert names == {"config.toml", "colors.toml", "abs.toml", "outside/0/keys.toml", "outside/1/more.toml"}
+    assert all(os.access(f.real_path, os.W_OK) for f in copy.files if f.exists)
+    assert copy.merged()["keybinds"]["Mod+Q"] == "close" and copy.merged()["general"]["mod_key"] == "alt"
+    # the real files are untouched
+    assert managed.read_text().startswith("[include]") and (cdir / "config.toml").is_symlink()
+    assert (shared / "keys.toml").read_text().startswith('[include]\nfiles = ["more.toml"]')
+    # editing the copy never reaches the real files
+    monkeypatch.setattr(umbriel, "check", lambda path, **kw: umbriel.Validation([], ""))
+    copy.main.set(("layout", "gap"), 20)
+    copy.files[2].set(("keybinds", "Mod+Q"), "quit")  # the copy of the file from outside
+    assert copy.save(accept_warnings=True).ok
+    assert "gap = 20" in main.read_text() and "gap = 8" in managed.read_text()
+    assert '"quit"' in (build.config_dir / "outside/0/keys.toml").read_text()
+    assert '"close"' in (shared / "keys.toml").read_text()
+
+
+def test_config_copy_without_a_config_of_ones_own(tmp_path):
+    cfg = config.Config(Path(os.environ["XDG_CONFIG_HOME"]) / "umbriel" / "config.toml")
+    build = Build(id="commit-0123456", kind="commit", ref=SHA, sha=SHA)
+    build.path.mkdir(parents=True)
+    main = testdrive.copy_config(build, cfg)
+    assert main.read_text() == cfg.main.text  # the packaged default (or nothing)
+    # again: the old copy is replaced
+    (build.config_dir / "stale.toml").write_text("x")
+    testdrive.copy_config(build, cfg)
+    assert not (build.config_dir / "stale.toml").exists()
+
+
+# --------------------------------------------------------------------------- binary switch
+
+
+def fake_umbriel(path: Path, version: str, schema_path: str, validate: dict | None = None) -> Path:
+    """An `umbriel` that answers --version, config schema and config validate."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    reply = json.dumps(validate or {"valid": True, "diagnostics": []})
+    path.write_text(textwrap.dedent(f"""\
+        #!{sys.executable}
+        import json, sys
+        args = sys.argv[1:]
+        if args == ["--version"]:
+            print({version!r})
+        elif args[:2] == ["config", "schema"]:
+            print(json.dumps({{"version": {version!r}, "revision": "r", "options": [
+                {{"path": {schema_path!r}, "type": "int", "default": 1}}]}}))
+        elif args[:2] == ["config", "validate"]:
+            open(sys.argv[0] + ".validated", "a").write(args[-1] + "\\n")
+            print({reply!r})
+        else:
+            sys.exit(2)
+        """))
+    path.chmod(0o755)
+    return path
+
+
+def test_binary_switch_and_back(tmp_path, monkeypatch):
+    system = fake_umbriel(tmp_path / "sys" / "umbriel", "umbriel 0.1.0", "layout.gap")
+    build = fake_umbriel(tmp_path / "build" / "umbriel", "umbriel 0.1.0", "layout.new_option")
+    monkeypatch.setattr(umbriel, "BINARY", str(system))
+    assert not umbriel.using_build() and umbriel.binary() == str(system)
+    assert "layout.gap" in schema.Schema.load().options
+    umbriel._mode_keywords = ("highest_refresh",)
+    umbriel.use_binary(str(build))
+    assert umbriel.using_build() and umbriel.binary() == str(build) and umbriel._mode_keywords is None
+    # same version, other binary: its own schema, not the cached one of the system Umbriel
+    assert "layout.new_option" in schema.Schema.load().options
+    caches = sorted(p.name for p in (Path(os.environ["XDG_CACHE_HOME"]) / "umbrielmod").glob("schema-*.json"))
+    assert len(caches) == 2 and all(c.startswith("schema-umbriel_0.1.0-") for c in caches)
+    # validation uses the build, the running compositor still the system Umbriel
+    calls = []
+    monkeypatch.setattr(umbriel.subprocess, "run", lambda argv, **kw: calls.append(argv[0]) or
+                        type("P", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    umbriel.msg("reload")
+    umbriel.config_replace("/x.toml")
+    umbriel.outputs()
+    umbriel.layers()
+    umbriel.version()
+    assert calls == [str(system)] * 5 + [str(build)], calls  # outputs asks twice (json, then text)
+    monkeypatch.undo()
+    monkeypatch.setattr(umbriel, "BINARY", str(system))
+    umbriel.use_binary(None)
+    assert umbriel.binary() == str(system) and "layout.gap" in schema.Schema.load().options
+
+
+def test_check_config_uses_the_builds_binary(tmp_path):
+    build = Build(id="commit-0123456", kind="commit", ref=SHA, sha=SHA)
+    assert testdrive.check_config(build).failed  # not built
+    store = tmp_path / "store" / "abc-umbriel-0.1.0"
+    fake_umbriel(store / "bin" / "umbriel", "umbriel 0.1.0", "x",
+                 {"valid": False, "diagnostics": [{"severity": "error", "message": "unknown key 'gap'"}]})
+    build.path.mkdir(parents=True)
+    build.result.symlink_to(store)
+    build.config_dir.mkdir()
+    build.config.write_text("gap = 1\n")
+    result = testdrive.check_config(build)
+    assert [d.message for d in result.errors] == ["unknown key 'gap'"]
+    assert (store / "bin" / "umbriel.validated").read_text().split() == [str(build.config)]
+    assert not umbriel.using_build()  # checking a build does not switch to it
+
+
+# --------------------------------------------------------------------------- build process
+
+
+FAKE_NIX = """\
+#!{python}
+import os, subprocess, sys, time
+args = sys.argv[1:]
+link = args[args.index("--out-link") + 1]
+mode = os.environ.get("FAKE_NIX", "ok")
+print("building", args[args.index("build") + 1], flush=True)
+if mode == "ok":
+    store = os.path.join(os.environ["FAKE_STORE"], "abc-umbriel-0.1.0")
+    os.makedirs(os.path.join(store, "bin"), exist_ok=True)
+    open(os.path.join(store, "bin", "umbriel"), "w").write("x" * 100)
+    os.symlink(store, link)
+    sys.exit(0)
+if mode == "fail":
+    print("error: builder failed", file=sys.stderr, flush=True)
+    sys.exit(1)
+child = subprocess.Popen(["sleep", "60"])  # a builder below nix
+open(os.environ["FAKE_CHILD"], "w").write(str(child.pid))
+time.sleep(60)
+"""
+
+
+@pytest.fixture
+def fake_nix(tmp_path, monkeypatch):
+    nix = tmp_path / "bin" / "nix"
+    nix.parent.mkdir()
+    nix.write_text(FAKE_NIX.format(python=sys.executable))
+    nix.chmod(0o755)
+    monkeypatch.setenv("FAKE_STORE", str(tmp_path / "store"))
+    monkeypatch.setenv("FAKE_CHILD", str(tmp_path / "child.pid"))
+    return str(nix)
+
+
+def started(kind="pr", name="753"):
+    ref = Ref(kind, name)
+    return testdrive.new_build(ref, SHA, testdrive.metadata(ref, SHA, fetch=no_fetch))
+
+
+def test_build_succeeds(fake_nix):
+    build = started()
+    proc = testdrive.BuildProcess(build, nix=fake_nix)
+    proc.start()
+    assert build.status == "building" and build.pid > 0
+    assert proc.wait(30) == "ok"
+    again = testdrive.get_build(build.id)
+    assert again.status == "ok" and again.pid == 0 and again.finished
+    assert again.store_path.endswith("abc-umbriel-0.1.0") and again.size() == 100
+    log = build.log_path.read_text()
+    assert f"github:noctalia-dev/umbriel/{SHA}" in log and "--out-link" in log
+    assert testdrive.list_builds()[0].id == build.id
+    with pytest.raises(TestDriveError, match="already built"):
+        started()
+
+
+def test_build_fails(fake_nix, monkeypatch):
+    monkeypatch.setenv("FAKE_NIX", "fail")
+    build = started("branch", "main")
+    proc = testdrive.BuildProcess(build, nix=fake_nix)
+    proc.start()
+    assert proc.wait(30) == "failed"
+    assert "error: builder failed" in build.log_path.read_text()
+    assert not build.result.exists()
+    # a failed build may be started again
+    assert started("branch", "main").status == "building"
+
+
+def test_build_is_cancelled_with_its_whole_process_group(fake_nix, monkeypatch, tmp_path):
+    monkeypatch.setenv("FAKE_NIX", "hang")
+    build = started()
+    proc = testdrive.BuildProcess(build, nix=fake_nix)
+    proc.start()
+    child_file = tmp_path / "child.pid"
+    deadline = time.monotonic() + 10
+    while not child_file.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    child = int(child_file.read_text())
+    assert testdrive.get_build(build.id).running()
+    with pytest.raises(TestDriveError, match="being built"):
+        testdrive.remove_build(build)
+    proc.cancel(grace=2)
+    assert build.status == "cancelled" and not build.running()
+    deadline = time.monotonic() + 5
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not _alive(child), "the builder below nix keeps running"
+    assert "Cancelled." in build.log_path.read_text()
+    testdrive.remove_build(build)
+    assert not build.path.exists()
+
+
+def _alive(pid: int) -> bool:
+    try:
+        with open(f"/proc/{pid}/stat") as fh:
+            return fh.read().split(") ", 1)[1][0] != "Z"
+    except OSError:
+        return False
+
+
+def test_a_build_that_ended_while_nobody_watched(tmp_path):
+    build = started()
+    build.pid = 999_999_999  # no such process
+    build.save()
+    assert testdrive.list_builds()[0].status == "failed"
+    build = testdrive.get_build(build.id)
+    build.status = "building"
+    store = tmp_path / "store" / "abc-umbriel"
+    store.mkdir(parents=True)
+    build.result.symlink_to(store)
+    build.save()
+    assert testdrive.list_builds()[0].status == "ok"
+
+
+def test_remove_follows_no_links(tmp_path):
+    build = started()
+    store = tmp_path / "store" / "abc-umbriel"
+    (store / "bin").mkdir(parents=True)
+    (store / "bin" / "umbriel").write_text("x")
+    build.result.symlink_to(store)
+    build.config_dir.mkdir()
+    (build.config_dir / "ro").mkdir()
+    (build.config_dir / "ro").chmod(0o555)
+    umbriel.use_binary(str(build.binary))
+    with pytest.raises(TestDriveError, match="switch back"):
+        testdrive.remove_build(build)
+    umbriel.use_binary(None)
+    testdrive.remove_build(build)
+    assert not build.path.exists() and (store / "bin" / "umbriel").exists()
+
+
+def test_news_of_a_pull_request():
+    build = Build(id="pr-753-0123456", kind="pr", ref="753", sha=SHA, state="open")
+    same = testdrive.news(build, ls=fake_ls({"refs/pull/753/head": SHA}), fetch=lambda url: PR_JSON)
+    assert not same
+    moved = testdrive.news(build, ls=fake_ls({"refs/pull/753/head": SHA2}),
+                           fetch=lambda url: {**PR_JSON, "state": "closed", "merged_at": "2026-12-05T00:00:00Z"})
+    assert moved.new_head == SHA2 and moved.state == "merged"
+    assert "new commits (now fedcba9)" in moved.message(build) and "merged" in moved.message(build)
+    offline = testdrive.news(build, ls=lambda *p: (_ for _ in ()).throw(TestDriveError("offline")), fetch=no_fetch)
+    assert not offline
+    commit = Build(id="commit-0123456", kind="commit", ref=SHA, sha=SHA)
+    assert not testdrive.news(commit, ls=lambda *p: pytest.fail("no lookup for a commit"), fetch=no_fetch)
+
+
+def test_check_sees_edits_of_a_file_included_from_outside(tmp_path, monkeypatch):
+    """main -> ../other/a.toml -> b.toml: an unsaved edit of b.toml is what gets validated."""
+    cdir = Path(os.environ["XDG_CONFIG_HOME"]) / "umbriel"
+    other = cdir.parent / "other"
+    cdir.mkdir(parents=True)
+    other.mkdir()
+    (cdir / "config.toml").write_text('[include]\nfiles = ["../other/a.toml"]\n')
+    (other / "a.toml").write_text('[include]\nfiles = ["b.toml"]\n')
+    (other / "b.toml").write_text("[layout]\ngap = 1\n")
+    cfg = config.Config(cdir / "config.toml")
+    b = next(f for f in cfg.files if f.path.name == "b.toml")
+    b.set(("layout", "gap"), 7)
+    seen = {}
+
+    def check(path, **kw):
+        main = config.Config(Path(path))
+        seen["files"] = {f.path.name: f.real_path for f in main.files}
+        seen["gap"] = main.merged()["layout"]["gap"]
+        return umbriel.Validation([], "")
+    monkeypatch.setattr(umbriel, "check", check)
+    assert cfg.check().ok
+    assert seen["gap"] == 7, seen
+    assert not str(seen["files"]["b.toml"]).startswith(str(other)), seen
+    assert "gap = 1" in (other / "b.toml").read_text()

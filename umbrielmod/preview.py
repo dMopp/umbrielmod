@@ -122,6 +122,9 @@ class PreviewSession:
             self.windows = list(windows)
         if self.closed:
             return False, _("The preview was closed.")
+        if umbriel.using_build():  # the compositor runs the system Umbriel, not the build being edited for
+            return False, _("Live previews and temporary changes act on the running Umbriel; "
+                             "they are off while editing for a test build.")
         if not self.cfg.main.exists:  # nothing to switch back to afterwards
             return False, _("Save the configuration once before using the live preview.")
         if not self.replaced and not is_active(self.cfg):

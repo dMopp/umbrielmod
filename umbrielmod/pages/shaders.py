@@ -146,6 +146,10 @@ class ShadersPage(Gtk.Box):
     def preview(self, effect: shaders.Effect):
         from .preview_window import PreviewWindow
 
+        if not self.ctx.live:
+            self.ctx.toast(_("Live previews and temporary changes act on the running Umbriel; "
+                             "they are off while editing for a test build."))
+            return
         PreviewWindow.show(self.ctx, effect, self.window)
 
     def show_detail(self, effect: shaders.Effect):

@@ -283,7 +283,7 @@ TRY_ICON = "media-playback-start-symbolic"
 def try_hint(ctx: AppContext, b: OptionBinding) -> RowHint | None:
     """An edited value that is not saved yet, with "Try": it goes to the running
     compositor at once (`umbriel config set`), the file stays as it is."""
-    if b.foreign is not None or not b.is_set or not runtime_overrides.can_try(b.path):
+    if b.foreign is not None or not b.is_set or not ctx.live or not runtime_overrides.can_try(b.path):
         return None
     value = b.value()
     if not runtime_overrides.untried(ctx.overrides, b.path, value, b.tf.saved(b.path, _MISSING)):
@@ -399,7 +399,7 @@ def add_try_menu(ctx: AppContext, row: Gtk.Widget, b: OptionBinding) -> None:
     """Context menu (right click, long press, Shift+F10 or the Menu key) with
     "Try temporarily": the row's value goes to the running compositor only
     (`umbriel config set`), the file stays as it is."""
-    if b.foreign is not None or not runtime_overrides.can_try(b.path):
+    if b.foreign is not None or not ctx.live or not runtime_overrides.can_try(b.path):
         return
     group = Gio.SimpleActionGroup()
     act = Gio.SimpleAction.new("try", None)

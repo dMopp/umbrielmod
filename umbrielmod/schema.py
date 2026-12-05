@@ -59,13 +59,15 @@ class Schema:
 
     @classmethod
     def load(cls) -> Schema:
-        """Load the schema from the umbriel binary, cached per revision."""
+        """Load the schema from the selected Umbriel binary (``umbriel.binary()``),
+        cached per version and binary: a test build may report the same
+        version as the installed Umbriel and must not share its cache file."""
         cache_dir = paths.cache_home() / "umbrielmod"
         try:
             ver = umbriel.version().replace(" ", "_").replace("/", "_")
         except umbriel.UmbrielError:
             ver = ""
-        cache = cache_dir / f"schema-{ver}.json" if ver else None
+        cache = cache_dir / f"schema-{ver}-{umbriel.binary_key()}.json" if ver else None
         if cache and cache.exists():
             try:
                 return cls(json.loads(cache.read_text(encoding="utf-8")))

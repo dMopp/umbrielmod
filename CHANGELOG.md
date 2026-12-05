@@ -18,6 +18,28 @@ that section into the next version.
   workflow builds the flake package on every pull request, so a change that
   breaks the Nix build (and its sandboxed test run) is caught before it is
   merged.
+- **Umbriel Test Drive, phase 1 (Nix).** A new page, hidden until *Menu →
+  Show Umbriel Test Drive* is turned on, builds an upstream pull request,
+  branch or commit of Umbriel: the ref is pinned to its full commit SHA (with
+  title, author, state and a diff link from GitHub when it can be reached),
+  built with `nix build --out-link` in the background with a log and *Cancel*,
+  and kept as a garbage-collector root until it is removed. Each build gets a
+  writable copy of the whole configuration, includes included. The page shows
+  the command to start the build from a TTY on that copy (with its own state,
+  log and D-Bus session; nothing is ever started by UmbrielMod), validates the
+  copy with the build, offers a NixOS snippet for a pinned session entry and
+  says when a pull request got new commits or was merged.
+- **Edit for a test build.** *Edit for* switches schema, validation and the
+  edited file to a build and its config copy, and back to the system Umbriel.
+  The schema cache now tells binaries apart, not only versions. Live previews
+  and temporary changes (`umbriel config set`) are off while editing for a
+  build: they act on the running Umbriel.
+
+### Fixed
+
+- Validating before saving now also checks unsaved edits of a file that is
+  included by another file outside the config directory; that include
+  pointed at the file on disk instead of the edited copy.
 
 ## [0.7.0] - 2026-12-05
 
