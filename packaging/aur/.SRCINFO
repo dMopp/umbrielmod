@@ -1,0 +1,31 @@
+pkgbase = umbrielmod
+	pkgdesc = GTK4/libadwaita configuration editor for the Umbriel Wayland compositor
+	pkgver = 0.6.1
+	pkgrel = 1
+	url = https://github.com/dMopp/umbrielmod
+	arch = any
+	license = MIT
+	checkdepends = python-pytest
+	makedepends = git
+	makedepends = openssh
+	makedepends = python-build
+	makedepends = python-hatchling
+	makedepends = python-installer
+	depends = gdk-pixbuf2
+	depends = git
+	depends = glib2
+	depends = gtk4
+	depends = hicolor-icon-theme
+	depends = libadwaita
+	depends = pango
+	depends = python
+	depends = python-cairo
+	depends = python-gobject
+	depends = python-tomlkit
+	depends = umbriel
+	source = umbrielmod::git+https://github.com/dMopp/umbrielmod.git#tag=v0.6.1
+	source = allowed_signers
+	sha256sums = SKIP
+	sha256sums = 37e1bad2e4c140c3646df39fb722190cf7dda403f8d2e42342f783e9d9051eb6
+
+pkgname = umbrielmod

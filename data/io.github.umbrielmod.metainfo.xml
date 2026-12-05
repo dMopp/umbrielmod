@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Daniel Quolke -->
+<component type="desktop-application">
+  <id>io.github.umbrielmod</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>UmbrielMod</name>
+  <summary>Configure the Umbriel Wayland compositor</summary>
+  <summary xml:lang="de">Den Umbriel-Wayland-Compositor konfigurieren</summary>
+
+  <developer id="io.github.dmopp">
+    <name>Daniel Quolke</name>
+  </developer>
+
+  <description>
+    <p>
+      UmbrielMod puts a native GTK 4 and libadwaita interface on top of the
+      TOML configuration of the Umbriel compositor without taking the file
+      away from you: comments, ordering and formatting survive every edit.
+    </p>
+    <p xml:lang="de">
+      UmbrielMod legt eine GTK-4- und libadwaita-Oberfläche über die
+      TOML-Konfiguration des Umbriel-Compositors, ohne dir die Datei
+      wegzunehmen: Kommentare, Reihenfolge und Formatierung bleiben bei
+      jeder Änderung erhalten.
+    </p>
+    <p>
+      The pages are built from the schema of the installed compositor, so
+      every option your Umbriel build accepts is editable, with the right
+      control, its default and a link to the documentation.
+    </p>
+    <p xml:lang="de">
+      Die Seiten entstehen aus dem Schema des installierten Compositors.
+      Jede Option, die dein Umbriel kennt, ist damit bearbeitbar – mit dem
+      passenden Bedienelement, ihrem Standardwert und einem Link zur
+      Dokumentation.
+    </p>
+    <ul>
+      <li>Outputs with drag-and-drop arrangement, modes, scale, VRR and HDR</li>
+      <li xml:lang="de">Ausgaben mit Anordnung per Drag-and-drop, Modi, Skalierung, VRR und HDR</li>
+      <li>Keybinds with key capture, action picker and conflict detection</li>
+      <li xml:lang="de">Tastenkürzel mit Tastenaufnahme, Aktionsauswahl und Konfliktprüfung</li>
+      <li>Window rules, layer rules, workspaces, scratchpads and devices</li>
+      <li xml:lang="de">Fensterregeln, Layer-Regeln, Arbeitsbereiche, Scratchpads und Geräte</li>
+      <li>Community shader catalogue with previews and a live preview rendered by Umbriel</li>
+      <li xml:lang="de">Shader-Katalog der Community mit Vorschaubildern und einer Live-Vorschau, die Umbriel selbst zeichnet</li>
+      <li>Raw editor with search, undo and a backup browser</li>
+      <li xml:lang="de">Roh-Editor mit Suche, Rückgängig und einer Übersicht der Sicherungen</li>
+      <li>Every save is validated by Umbriel first and backed up</li>
+      <li xml:lang="de">Jedes Speichern wird vorher von Umbriel geprüft und gesichert</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.umbrielmod.desktop</launchable>
+  <provides>
+    <binary>umbrielmod</binary>
+  </provides>
+
+  <categories>
+    <category>Settings</category>
+    <category>DesktopSettings</category>
+  </categories>
+  <keywords>
+    <keyword>umbriel</keyword>
+    <keyword>wayland</keyword>
+    <keyword>compositor</keyword>
+    <keyword>keybinds</keyword>
+    <keyword>monitor</keyword>
+    <keyword>shader</keyword>
+  </keywords>
+
+  <url type="homepage">https://github.com/dMopp/umbrielmod</url>
+  <url type="bugtracker">https://github.com/dMopp/umbrielmod/issues</url>
+  <url type="vcs-browser">https://github.com/dMopp/umbrielmod</url>
+  <url type="translate">https://github.com/dMopp/umbrielmod/blob/main/docs/TRANSLATING.md</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Outputs: arrangement, modes and every output option</caption>
+      <caption xml:lang="de">Ausgaben: Anordnung, Modi und jede Ausgabe-Option</caption>
+      <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/outputs.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Shader catalogue with community effects</caption>
+      <caption xml:lang="de">Shader-Katalog mit Effekten der Community</caption>
+      <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/shader-catalog.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Keybind editor with key capture</caption>
+      <caption xml:lang="de">Tastenkürzel-Editor mit Tastenaufnahme</caption>
+      <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/keybind-dialog.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Window rules</caption>
+      <caption xml:lang="de">Fensterregeln</caption>
+      <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/window-rules.png</image>
+    </screenshot>
+  </screenshots>
+
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <content_rating type="oars-1.1"/>
+
+  <!-- tools/release.sh adds the new release at the top -->
+  <releases>
+    <release version="0.6.1" date="2026-12-05">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.6.1</url>
+    </release>
+    <release version="0.6.0" date="2026-11-09">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.6.0</url>
+    </release>
+    <release version="0.5.2" date="2026-11-09">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.5.2</url>
+    </release>
+    <release version="0.5.1" date="2026-10-30">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.5.1</url>
+    </release>
+    <release version="0.5.0" date="2026-10-30">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.5.0</url>
+    </release>
+    <release version="0.4.0" date="2026-10-30">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.4.0</url>
+    </release>
+    <release version="0.3.1" date="2026-10-21">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.3.1</url>
+    </release>
+    <release version="0.3.0" date="2026-10-21">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.3.0</url>
+    </release>
+    <release version="0.2.0" date="2026-10-18">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.2.0</url>
+    </release>
+    <release version="0.1.0" date="2026-10-18">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.1.0</url>
+    </release>
+  </releases>
+</component>

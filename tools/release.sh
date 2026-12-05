@@ -88,6 +88,36 @@ if not body.strip():
 previous = re.match(r"([0-9.]+)\]", tail).group(1) if tail else None
 text = f"{head}## [Unreleased]\n\n## [{version}] - {date}\n{body.rstrip()}\n\n" + (nxt.lstrip("\n") + tail if tail else "")
 repo = "https://github.com/dMopp/umbrielmod"
+
+# AppStream: the new release goes first in <releases> (checked before anything is written)
+meta = Path("data/io.github.umbrielmod.metainfo.xml")
+meta_text = meta.read_text()
+if f'<release version="{version}"' in meta_text:
+    sys.exit(f"error: {meta} already lists release {version}")
+entry = (f'<release version="{version}" date="{date}">\n'
+         f'      <url type="details">{repo}/releases/tag/v{version}</url>\n'
+         f'    </release>\n    ')
+meta_text, found = re.subn(r"(<releases>\n[ \t]*)", lambda m: m.group(1) + entry, meta_text, count=1)
+if not found:
+    sys.exit(f"error: {meta} has no <releases> element")
+
+# AUR package: build the new tag; pkgrel starts again at 1
+aur = {}
+for name, rules in {
+    "packaging/aur/PKGBUILD": [(r"^pkgver=.*$", f"pkgver={version}"), (r"^pkgrel=.*$", "pkgrel=1")],
+    "packaging/aur/.SRCINFO": [(r"^(\s*pkgver = ).*$", rf"\g<1>{version}"), (r"^(\s*pkgrel = ).*$", r"\g<1>1"),
+                               (r"#tag=v[0-9.]+", f"#tag=v{version}")],
+}.items():
+    pkg_text = Path(name).read_text()
+    for pattern, repl in rules:
+        pkg_text, found = re.subn(pattern, repl, pkg_text, flags=re.M)
+        if not found:
+            sys.exit(f"error: {name} has no match for {pattern}")
+    aur[name] = pkg_text
+meta.write_text(meta_text)
+for name, pkg_text in aur.items():
+    Path(name).write_text(pkg_text)
+
 text = re.sub(r"^\[Unreleased\]: .*$", f"[Unreleased]: {repo}/compare/v{version}...HEAD", text, flags=re.M)
 link = f"[{version}]: {repo}/compare/v{previous}...v{version}" if previous else f"[{version}]: {repo}/releases/tag/v{version}"
 text = re.sub(r"^(\[Unreleased\]: .*)$", r"\1\n" + link, text, count=1, flags=re.M)
@@ -101,7 +131,7 @@ init.write_text(re.sub(r'^__version__ = ".*"$', f'__version__ = "{version}"', in
 PY
 
 git switch -q -c "$branch"
-git add CHANGELOG.md README.md umbrielmod/__init__.py
+git add CHANGELOG.md README.md umbrielmod/__init__.py data/io.github.umbrielmod.metainfo.xml packaging/aur/PKGBUILD packaging/aur/.SRCINFO
 git commit -q -m "Release v$version"
 notes="$(awk -v v="$version" 'index($0, "## [" v "]") == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md | sed -e '/./,$!d')"
 git switch -q main

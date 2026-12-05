@@ -10,6 +10,15 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- AppStream metadata (`io.github.umbrielmod.metainfo.xml`), so software
+  centres show UmbrielMod with its description, screenshots and releases. The
+  installer and the Nix package install it next to the desktop entry.
+- An Arch Linux PKGBUILD in `packaging/aur`. It builds the release tag and
+  verifies the tag's SSH signature against the release key before building.
+  `tools/release.sh` adds each release to the metadata and the PKGBUILD.
+
 ## [0.6.1] - 2026-12-05
 
 ### Changed

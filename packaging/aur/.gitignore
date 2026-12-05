@@ -1,0 +1,6 @@
+# makepkg output
+/src/
+/pkg/
+/umbrielmod/
+*.pkg.tar.*
+*.log
