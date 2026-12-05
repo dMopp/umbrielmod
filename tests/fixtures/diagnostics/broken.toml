@@ -1,0 +1,3 @@
+[general]
+autostart = ["kitty"]
+mod_key = = "Super"

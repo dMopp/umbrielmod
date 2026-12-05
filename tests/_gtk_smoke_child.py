@@ -7,8 +7,11 @@ display, 77 skipped (a needed tool is missing).
 
 from __future__ import annotations
 
+import re
 import shutil
 import sys
+import time
+import tomllib
 from pathlib import Path
 
 import gi
@@ -105,7 +108,7 @@ def check_main_window(work: Path) -> None:
     errors: list[str] = []
 
     def window(win: MainWindow) -> MainWindow:
-        win.error_dialog = lambda heading, message: errors.append(message)
+        win.error_dialog = lambda heading, message, **_kw: errors.append(message)
         return win
 
     def go(win: MainWindow, pid: str) -> None:
@@ -481,6 +484,208 @@ def check_restart_hint(work: Path) -> None:
     assert win.save()
     assert toasts[-1].get_title() == "Saved – Umbriel applies the changes automatically", toasts[-1].get_title()
     assert not toasts[-1].get_button_label()
+    win.close()
+    spin()
+
+
+DIAG_MAIN = '[general]\nmod_key = "Hyper"\nbogus = 1\n\n[include]\nfiles = ["extra.toml"]\n'
+DIAG_EXTRA = "[layout]\ngap = 900\n"
+
+
+def wait_for(condition, timeout: float = 8.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        spin(30)
+
+
+def fake_validate(calls: list):
+    """Stands in for `umbriel config validate`: the messages and places real Umbriel gives."""
+    from umbrielmod.umbriel import Diagnostic, Validation
+
+    def check(path: str) -> Validation:
+        main = Path(path)
+        if main.parent.name != "umbriel":  # a probe (e.g. of the output modes), not the configuration
+            return Validation([])
+        calls.append(path)
+        text = main.read_text()
+        try:
+            data = tomllib.loads(text)
+        except tomllib.TOMLDecodeError as exc:
+            m = re.search(r"line (\d+), column (\d+)", str(exc))
+            return Validation([Diagnostic("error", str(exc).split(" (at")[0], path, int(m[1]), int(m[2]))])
+        lines = text.splitlines()
+
+        def line_of(key: str) -> int:
+            return next(i for i, line in enumerate(lines, 1) if line.startswith(key))
+
+        diags = []
+        general = data.get("general", {})
+        if general.get("mod_key", "Super") not in ("Super", "Alt"):
+            diags.append(Diagnostic("warning", f'ignoring general.mod_key "{general["mod_key"]}" (expected "Super" or '
+                                    '"Alt")', path, line_of("mod_key"), 11))
+        if "bogus" in general:
+            diags.append(Diagnostic("warning", "unknown key general.bogus", path, line_of("bogus"), 9))
+        extra = main.parent / "extra.toml"
+        gap = tomllib.loads(extra.read_text()).get("layout", {}).get("gap", 0)
+        if gap > 100:
+            diags.append(Diagnostic("warning", f"layout.gap = {gap} out of range, clamped to 100", str(extra), 2, 7))
+        return Validation(diags)
+
+    return check
+
+
+def check_diagnostics(work: Path) -> None:
+    """5a: Umbriel's findings at their option, in the sidebar, in the raw editor and in the save dialog."""
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.widgets import find_option_row
+    from umbrielmod.window import MainWindow
+
+    calls: list[str] = []
+    umbriel.check = fake_validate(calls)
+    umbriel.available = lambda: True
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(DIAG_MAIN)
+    (cfg_path.parent / "extra.toml").write_text(DIAG_EXTRA)
+    ctx = AppContext(Config(cfg_path), Schema(RESTART_SCHEMA), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    win.present()
+
+    def go(pid: str) -> None:
+        win.sidebar.select_row(win._row_of(pid))
+        spin()
+
+    def warnings_of(row) -> list[Gtk.Image]:
+        return [i for i in hint_icons(row) if i.get_icon_name() == "dialog-warning-symbolic"]
+
+    def cursor(raw) -> tuple[int, int]:
+        it = raw.buffer.get_iter_at_mark(raw.buffer.get_insert())
+        return it.get_line() + 1, it.get_line_offset() + 1
+
+    def has_tag(raw, kind: str, line: int, column: int) -> bool:
+        ok, it = raw.buffer.get_iter_at_line_offset(line - 1, column - 1)
+        return ok and it.has_tag(raw.diag_tags[kind])
+
+    # validated right after loading, in the background
+    wait_for(lambda: len(ctx.diagnostics) == 3)
+    assert len(calls) == 1, calls
+
+    # sidebar: a count on the pages with findings
+    general_badge = win._row_of("general").badge
+    assert general_badge.get_visible() and general_badge.get_label() == "2" and general_badge.has_css_class("warning")
+    assert "Problems reported by Umbriel: 2" in win._row_of("general").get_tooltip_text()
+    assert win._row_of("layout").badge.get_label() == "1"
+    assert not win._row_of("input").badge.get_visible()
+
+    # the option row shows the message; an unknown key is listed above the page
+    go("general")
+    page = win._pages["general"]
+    mod_row = find_option_row(page, ("general", "mod_key"))
+    (icon,) = warnings_of(mod_row)
+    assert icon.has_css_class("warning") and "ignoring general.mod_key" in icon.get_tooltip_text()
+    assert "ignoring general.mod_key" in mod_row.get_subtitle()
+    assert page._problems.get_visible() and len(page._problem_rows) == 1
+    assert "unknown key general.bogus" in page._problem_rows[0].get_title()
+    # a finding from an included file names the file
+    go("layout")
+    gap_row = find_option_row(win._pages["layout"], ("layout", "gap"))
+    assert "(in extra.toml, line 2)" in gap_row.get_subtitle(), gap_row.get_subtitle()
+
+    # quick edits are validated once, after they pause; the visible rows update in place
+    go("general")
+    runs = win._live.runs
+    for value in ("Alt", "Super", "Alt"):
+        ctx.set(ctx.cfg.main, ("general", "mod_key"), value)
+        spin(60)
+    wait_for(lambda: len(ctx.diagnostics) == 2)
+    spin(1000)
+    assert win._live.runs == runs + 1, (runs, win._live.runs)
+    assert find_option_row(page, ("general", "mod_key")) is mod_row and not warnings_of(mod_row)
+    assert "ignoring" not in (mod_row.get_subtitle() or "")
+    assert general_badge.get_label() == "1"
+
+    # raw editor: marked lines, a list of findings, a click goes to the line
+    go("raw")
+    raw = win._pages["raw"]
+    assert raw._current() is ctx.cfg.main and has_tag(raw, "warning", 3, 9) and not has_tag(raw, "warning", 1, 2)
+    assert raw.diag_box.get_visible()
+    rows = [raw.diag_list.get_row_at_index(i) for i in range(2)]
+    assert rows[0].item.diag.message == "unknown key general.bogus"  # the shown file first
+    raw.diag_list.emit("row-activated", rows[1])
+    spin()
+    assert raw._current().path.name == "extra.toml" and cursor(raw) == (2, 7)
+    assert has_tag(raw, "warning", 2, 7)
+    # typed text is validated before it is applied; a parse error gets line and column
+    raw.goto(str(cfg_path), 1)
+    spin()
+    raw.buffer.set_text('[general]\nmod_key = = "Alt"\n')
+    wait_for(lambda: any(it.is_error for it in ctx.diagnostics))
+    (err,) = [it for it in ctx.diagnostics if it.is_error]
+    assert (err.diag.line, err.diag.column) == (2, 11), err
+    assert has_tag(raw, "error", 2, 11) and win._row_of("general").badge.has_css_class("error")
+    raw.discard()
+    wait_for(lambda: not any(it.is_error for it in ctx.diagnostics))
+
+    # saving with warnings lists them; "Show" cancels the save and goes to the option or line
+    ctx.set(ctx.cfg.main, ("general", "mod_key"), "Meta")
+    outcome: list[bool] = []
+
+    def show_button(message: str) -> Gtk.Button:
+        dlg = win.get_visible_dialog()
+        assert isinstance(dlg, Adw.AlertDialog) and dlg.get_heading() == "Umbriel reports warnings", dlg
+        rows = [w for w in descendants(dlg.get_extra_child()) if isinstance(w, Adw.ActionRow)]
+        assert {r.get_subtitle() for r in rows} == {"config.toml:2", "config.toml:3", "extra.toml:2"}, rows
+        row = next(r for r in rows if message in r.get_title())
+        return next(w for w in descendants(row) if isinstance(w, Gtk.Button) and w.get_label() == "Show")
+
+    assert not win.save(outcome.append)
+    spin()
+    show_button("general.mod_key").emit("clicked")
+    spin(300)
+    assert outcome == [False] and win.get_visible_dialog() is None and "Meta" not in cfg_path.read_text()
+    assert win.current_page_id() == "general"
+    target = find_option_row(win._pages["general"], ("general", "mod_key"))
+    assert target.has_css_class("diag-target") and warnings_of(target)
+    # no field for the key: the raw editor at its line
+    assert not win.save(outcome.append)
+    spin()
+    show_button("general.bogus").emit("clicked")
+    spin(300)
+    assert outcome == [False, False] and win.current_page_id() == "raw"
+    assert win._pages["raw"]._current() is ctx.cfg.main and cursor(win._pages["raw"]) == (3, 9)
+    # the problem list on the page goes there as well
+    go("general")
+    button = next(w for w in descendants(win._pages["general"]._problem_rows[0])
+                  if isinstance(w, Gtk.Button) and w.get_label() == "Show")
+    button.emit("clicked")
+    spin(300)
+    assert win.current_page_id() == "raw" and cursor(win._pages["raw"]) == (3, 9)
+
+    # saving anyway: the save's own validation is shown, no extra run
+    runs = win._live.runs
+    assert not win.save(outcome.append)
+    spin()
+    win.get_visible_dialog().emit("response", "save")
+    win.get_visible_dialog().force_close()
+    spin(1200)
+    assert outcome[-1] is True and "Meta" in cfg_path.read_text()
+    assert win._live.runs == runs and len(ctx.diagnostics) == 3
+
+    # entries without a row of their own (a keybind, a window rule) carry a marker
+    from umbrielmod.widgets import mark_entry
+    marked, clean = Adw.ActionRow(), Adw.ActionRow()
+    mark_entry(ctx, marked, ("layout",), ctx.cfg.main)
+    mark_entry(ctx, clean, ("general", "autostart"), ctx.cfg.main)
+    (icon,) = warnings_of(marked)
+    assert marked.diag_marker.get_visible() and "(in extra.toml, line 2)" in icon.get_tooltip_text()
+    assert not clean.diag_marker.get_visible() and not hint_icons(clean)
     win.close()
     spin()
 

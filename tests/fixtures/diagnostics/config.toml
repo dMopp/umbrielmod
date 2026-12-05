@@ -1,0 +1,31 @@
+# UmbrielMod test configuration with problems Umbriel reports
+[general]
+foo_unknown = 1
+"quoted.key" = true
+
+[output.HDMI-A-1]
+mode = "garbage"
+scale = "two"
+
+[output.DP-1]
+transform = "sideways"
+
+[input.keyboard]
+repeat_rate = -5
+
+[animation.beziers]
+wobbly = [1, 2]
+
+[keybinds]
+"Super+Q" = "no-such-action"
+
+[[window_rule]]
+match = { app_id = "firefox" }
+opacity = 7.0
+
+[[window_rule]]
+match = { app_id = "[" }
+bogus = true
+
+[include]
+files = ["extra.toml", "missing.toml"]

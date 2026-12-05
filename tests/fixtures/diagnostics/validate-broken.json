@@ -1,0 +1,1 @@
+{"diagnostics":[{"column":11,"file":"broken.toml","line":3,"message":"Error while parsing value: could not determine value type","severity":"error"}],"path":"broken.toml","valid":false}

@@ -12,7 +12,9 @@ from gi.repository import Adw, Gio, GLib, Gtk, Pango
 from . import __version__, i18n, preview, restart, settings, theme, updater
 from . import docs as docsmod
 from .context import AppContext
+from .diagnostics import Located, count_label
 from .i18n import N_, _
+from .live_check import LiveCheck
 
 # Import every page up front: a self-update may replace the sources while the
 # app runs, and lazily imported modules would then mix versions.
@@ -23,7 +25,7 @@ from .pages import raw as _raw  # noqa: F401
 from .pages import rules as _rules  # noqa: F401
 from .pages import shaders as _shaders_page  # noqa: F401
 from .pages.schema_page import SchemaPage
-from .widgets import doc_button, esc
+from .widgets import diagnostics_list, doc_button, esc, find_shown_row, reveal_row, update_diagnostics
 
 # (id, title, Tabler icon, sections or factory name, docs page)
 PAGES: list[tuple[str, str, str, object, str]] = [
@@ -47,6 +49,28 @@ PAGES: list[tuple[str, str, str, object, str]] = [
 UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks (they only offer, never install)
 
 CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule"}
+
+# top-level sections shown by the pages with their own editor (by factory name in PAGES)
+FACTORY_SECTIONS = {"outputs": ("output",), "keybinds": ("keybinds",), "rules": ("window_rule", "layer_rule"),
+                    "shaders": ("effects",)}
+
+
+def unassigned_sections(sections: list[str]) -> list[str]:
+    """Sections no page shows yet (the General page takes them)."""
+    assigned = {s for _pid, _title, _icon, spec, _doc in PAGES if isinstance(spec, list) for s in spec}
+    return [s for s in sections if s not in assigned | CUSTOM_SECTIONS]
+
+
+def page_for_section(section: str | None) -> str:
+    """The page that shows a top-level section; the raw editor for anything else."""
+    if section:
+        for pid, _title, _icon, spec, _doc in PAGES:
+            if isinstance(spec, list) and section in spec:
+                return pid
+        for pid, _title, _icon, spec, _doc in PAGES:
+            if isinstance(spec, str) and section in FACTORY_SECTIONS.get(spec, ()):
+                return pid
+    return "raw"
 
 
 def _details(text: str) -> Gtk.Widget:
@@ -81,6 +105,12 @@ class MainWindow(Adw.ApplicationWindow):
         ctx.toast = self.toast
         ctx.open_uri = self.open_uri
         ctx.on_changed(self._on_ctx_changed)
+        # Umbriel's findings, kept current in the background (after loading, saving and edits)
+        self._live = LiveCheck(ctx, self._raw_overrides)
+        ctx.request_check = self._live.schedule
+        ctx.show_diagnostic = self.show_diagnostic
+        ctx.on_diagnostics(self._on_diagnostics)
+        self.connect("destroy", lambda *_a: self._stop_live())
         self._pages: dict[str, Gtk.Widget] = {}
         self._stale: set[str] = set()
         self._ignore_monitor_until = 0.0
@@ -88,8 +118,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._monitors: list[Gio.FileMonitor] = []
 
         # every schema section must be reachable, even ones added after this was written
-        assigned = {s for *_, spec in PAGES if isinstance(spec, list) for s in spec} | CUSTOM_SECTIONS
-        missing = [s for s in ctx.schema.sections() if s not in assigned]
+        missing = unassigned_sections(ctx.schema.sections())
         if missing:
             for i, page in enumerate(PAGES):
                 if page[0] == "general":
@@ -118,6 +147,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.connect("close-request", self._on_close)
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._update_state()
+        self._on_diagnostics()  # findings kept in ctx (a window rebuilt for another language)
+        self._live.schedule(0)  # validate what was loaded right away
         if MainWindow._update_installed:
             self._show_update_banner(MainWindow._update_installed)
         elif MainWindow._update_offer is not None:
@@ -138,7 +169,9 @@ class MainWindow(Adw.ApplicationWindow):
             row.page_id = pid
             box = Gtk.Box(spacing=12, margin_top=4, margin_bottom=4, margin_start=4)
             box.append(theme.icon(icon))
-            box.append(Gtk.Label(label=_(title), xalign=0))
+            box.append(Gtk.Label(label=_(title), xalign=0, hexpand=True))
+            row.badge = Gtk.Label(valign=Gtk.Align.CENTER, visible=False, margin_end=4, css_classes=["diag-badge"])
+            box.append(row.badge)
             row.set_child(box)
             self.sidebar.append(row)
         self.sidebar.connect("row-selected", self._on_row)
@@ -329,6 +362,7 @@ class MainWindow(Adw.ApplicationWindow):
             files.append(raw.pending_file().path.name)
         names = ", ".join(files)
         self.title.set_subtitle(_("Unsaved: {files}").format(files=names) if dirty else str(self.ctx.cfg.main.path))
+        self._live.schedule()  # validate once the edits pause
 
     def undo(self):
         if self.ctx.undo():
@@ -363,6 +397,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._ignore_monitor_until = GLib.get_monotonic_time() + 2_000_000
         needs_restart = restart.pending(cfg)  # what is on disk is compared, so before saving
         result = cfg.save(accept_warnings=accept_warnings, overwrite_external=overwrite)
+        found = list(self._live.apply(result.validation)) if result.validation is not None else []
         self._update_state()
         if result.ok:
             self.banner.set_revealed(False)
@@ -406,7 +441,7 @@ class MainWindow(Adw.ApplicationWindow):
                       _("The configuration is valid, but Umbriel reports problems it will ignore. Save anyway?"),
                       [("cancel", _("Cancel")), ("save", _("Save anyway"))],
                       lambda r: again(accept_warnings=True) if r == "save" else cancelled(),
-                      details=result.message, suggested="save")
+                      details=result.message, suggested="save", diagnostics=found)
         elif result.reason == "blocked" and result.own_copy and len(result.own_copy) == len(result.blocked):
             links = "\n".join(f"{f.abs_path} → {f.real_path}" for f in result.own_copy)
 
@@ -433,13 +468,17 @@ class MainWindow(Adw.ApplicationWindow):
             heading = _("Configuration not saved")
             if result.reason == "invalid" and result.validation is not None and result.validation.errors:
                 heading = _("Umbriel reports errors – configuration not saved")
-            self.error_dialog(heading, result.message)
+            self.error_dialog(heading, result.message, diagnostics=found if result.reason == "invalid" else None)
             cancelled()
         return False
 
     def _ask(self, heading: str, body: str, responses: list[tuple[str, str]], on_response: Callable[[str], None],
-             *, details: str = "", suggested: str | None = None, destructive: tuple[str, ...] = ()) -> None:
-        """A question with the first response as cancel; ``on_response(id)`` runs once."""
+             *, details: str = "", suggested: str | None = None, destructive: tuple[str, ...] = (),
+             diagnostics: list[Located] | None = None) -> None:
+        """A question with the first response as cancel; ``on_response(id)`` runs once.
+
+        ``diagnostics`` are listed instead of ``details``, each with a "Show"
+        button that closes the dialog (as cancel) and goes to the option or line."""
         dlg = Adw.AlertDialog(heading=heading, body=body)
         for rid, label in responses:
             dlg.add_response(rid, label)
@@ -449,7 +488,10 @@ class MainWindow(Adw.ApplicationWindow):
                 dlg.set_response_appearance(rid, Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_close_response(responses[0][0])
         dlg.set_default_response(suggested or responses[0][0])
-        if details:
+        if diagnostics:
+            dlg.set_prefer_wide_layout(True)
+            dlg.set_extra_child(self._diagnostics_list(dlg, diagnostics))
+        elif details:
             dlg.set_prefer_wide_layout(True)
             dlg.set_extra_child(_details(details))
         answered: list[str] = []
@@ -650,6 +692,7 @@ class MainWindow(Adw.ApplicationWindow):
         # rebuild the window in the new language; config state lives in ctx
         app, ctx = self.get_application(), self.ctx
         ctx._listeners.clear()
+        self._stop_live()
         new = MainWindow(app, ctx)
         new.set_default_size(self.get_width(), self.get_height())
         new.present()
@@ -697,11 +740,72 @@ class MainWindow(Adw.ApplicationWindow):
                     "show its settings."),
                   [("ok", "OK")], lambda _r: None, details=str(tf.error))
 
-    def error_dialog(self, heading: str, message: str):
+    def error_dialog(self, heading: str, message: str, *, diagnostics: list[Located] | None = None):
         dlg = Adw.AlertDialog(heading=heading, prefer_wide_layout=True)
-        dlg.set_extra_child(_details(message))
+        dlg.set_extra_child(self._diagnostics_list(dlg, diagnostics) if diagnostics else _details(message))
         dlg.add_response("ok", "OK")
         dlg.present(self)
+
+    # ----------------------------------------------------------------- diagnostics
+
+    def _diagnostics_list(self, dlg: Adw.Dialog, items: list[Located]) -> Gtk.Widget:
+        def show(item: Located) -> None:
+            dlg.close()  # answers the question with its close response (cancel)
+            GLib.idle_add(lambda: self.show_diagnostic(item) or False)
+
+        return diagnostics_list(items, show, str(self.ctx.cfg.dir))
+
+    def _raw_overrides(self) -> dict:
+        raw = self._raw_pending()
+        return raw.pending_override() if raw is not None else {}
+
+    def _stop_live(self) -> None:
+        self._live.stop()
+        self.ctx.off_diagnostics(self._on_diagnostics)
+
+    def _on_diagnostics(self) -> None:
+        """New findings: badges in the sidebar, hints on the rows of every built page."""
+        by_page: dict[str, list[Located]] = {}
+        for item in self.ctx.diagnostics:
+            by_page.setdefault(page_for_section(item.section), []).append(item)
+        i = 0
+        while (row := self.sidebar.get_row_at_index(i)) is not None:
+            i += 1
+            items = by_page.get(row.page_id, [])
+            n, kind = count_label(items)
+            badge = row.badge
+            badge.set_label(str(n))
+            badge.set_visible(bool(items))
+            for css in ("error", "warning"):
+                (badge.add_css_class if css == kind else badge.remove_css_class)(css)
+            text = _("Problems reported by Umbriel: {n}").format(n=n)
+            lines = [it.diag.message for it in items[:8]] + (["…"] if len(items) > 8 else [])
+            row.set_tooltip_text("\n".join([text, *lines]) if items else None)
+            badge.update_property([Gtk.AccessibleProperty.LABEL], [text])
+        for page in self._pages.values():
+            if hasattr(page, "update_diagnostics"):
+                page.update_diagnostics()
+            else:
+                update_diagnostics(self.ctx, page)
+
+    def show_diagnostic(self, item: Located) -> None:
+        """Go to the option a finding belongs to, else to its line in the raw editor."""
+        pid = page_for_section(item.section)
+        row = self._row_of(pid) if pid != "raw" and item.path is not None else None
+        if row is not None:
+            self.sidebar.select_row(row)
+            page = self._pages.get(pid)
+            if self.current_page_id() == pid and page is not None:
+                target = find_shown_row(page, item)
+                if target is not None:
+                    reveal_row(target)
+                    return
+        if not item.diag.line:
+            return
+        self.sidebar.select_row(self._row_of("raw"))
+        raw = self._pages.get("raw")
+        if raw is not None and self.current_page_id() == "raw":
+            raw.goto(item.diag.file, item.diag.line, item.diag.column)
 
     # ----------------------------------------------------------------- file monitoring
 

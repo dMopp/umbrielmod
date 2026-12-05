@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
+from pathlib import Path
 
 import tomlkit
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from .. import config as cfgmod
 from ..context import AppContext
+from ..diagnostics import Located, short_location
 from ..i18n import _
-from ..widgets import esc
+from ..widgets import DIAGNOSTIC_ICONS, esc
 
 
 class RawPage(Gtk.Box):
@@ -47,11 +50,32 @@ class RawPage(Gtk.Box):
         self.buffer = Gtk.TextBuffer(enable_undo=True)
         self.buffer.connect("changed", self._changed)
         self.match_tag = self.buffer.create_tag("search-match", background="rgba(246, 211, 45, 0.45)")
+        # plain Gtk.TextBuffer tags: they work the same in a GtkSource.Buffer. The line
+        # tag tints the whole line, the other one underlines from the reported column.
+        self.diag_tags = {
+            "error": self.buffer.create_tag("diagnostic-error", underline=Pango.Underline.ERROR,
+                                            underline_rgba=_rgba("#e01b24")),
+            "warning": self.buffer.create_tag("diagnostic-warning", underline=Pango.Underline.ERROR,
+                                              underline_rgba=_rgba("#e5a50a")),
+        }
+        self.diag_line_tags = {
+            "error": self.buffer.create_tag("diagnostic-error-line",
+                                            paragraph_background_rgba=_rgba("rgba(224, 27, 36, 0.14)")),
+            "warning": self.buffer.create_tag("diagnostic-warning-line",
+                                              paragraph_background_rgba=_rgba("rgba(229, 165, 10, 0.14)")),
+        }
         self.view = Gtk.TextView(buffer=self.buffer, monospace=True, wrap_mode=Gtk.WrapMode.NONE,
                                  top_margin=8, bottom_margin=8, left_margin=12, right_margin=12)
         self.append(self._build_search())
         scroller = Gtk.ScrolledWindow(vexpand=True, child=self.view)
         self.append(scroller)
+        # Umbriel's findings: click one to go to its line
+        self.diag_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["diagnostic-list"])
+        self.diag_list.connect("row-activated", lambda _lb, row: self.goto_item(row.item))
+        self.diag_box = Gtk.ScrolledWindow(child=self.diag_list, max_content_height=140, propagate_natural_height=True,
+                                           hscrollbar_policy=Gtk.PolicyType.NEVER, visible=False)
+        self.append(Gtk.Separator(visible=False))
+        self.append(self.diag_box)
 
         keys = Gtk.ShortcutController(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>f"),
@@ -229,6 +253,7 @@ class RawPage(Gtk.Box):
         self._shown = tf
         self.status.set_label(str(tf.path))
         self._find(keep=0)
+        self.update_diagnostics()
         if was_edited:
             self.on_edited()
 
@@ -300,6 +325,7 @@ class RawPage(Gtk.Box):
                 GLib.idle_add(self._refind)
             if not was_edited:
                 self.on_edited()
+            self.ctx.request_check()  # validate the typed text once typing pauses
 
     def _refind(self):
         self._find(select=False)
@@ -334,6 +360,9 @@ class RawPage(Gtk.Box):
         except Exception as exc:
             message = _("TOML error: {error}").format(error=exc)
             self.status.set_label(message)
+            line, col = getattr(exc, "line", None), getattr(exc, "col", None)
+            if isinstance(line, int) and line > 0:
+                self.goto(None, line, col if isinstance(col, int) else None)
             return False, message
         self.ctx.cfg.checkpoint(tf)
         tf.set_text(text)
@@ -345,6 +374,103 @@ class RawPage(Gtk.Box):
             self.refresh()  # the includes changed: offer the new file list
         self.ctx.toast(_("Text applied – not saved yet"))
         return True, ""
+
+
+    # ----------------------------------------------------------------- diagnostics
+
+    def pending_override(self) -> dict[Path, str]:
+        """The typed text, for validating it before it is applied."""
+        if not self._edited or self._shown is None:
+            return {}
+        return {self._shown.real_path: self._text()}
+
+    def update_diagnostics(self):
+        """Mark the lines of the shown file that Umbriel reports and list all findings."""
+        start, end = self.buffer.get_bounds()
+        for tag in (*self.diag_tags.values(), *self.diag_line_tags.values()):
+            self.buffer.remove_tag(tag, start, end)
+        items = list(self.ctx.diagnostics)
+        shown = str(self._shown.real_path) if self._shown is not None else None
+        lines = self.buffer.get_line_count()
+        for it in items:
+            d = it.diag
+            if shown is None or not d.file or not d.line or os.path.realpath(d.file) != shown or d.line > lines:
+                continue
+            ok, first = self.buffer.get_iter_at_line(d.line - 1)
+            if not ok:
+                continue
+            last = first.copy()
+            if not last.ends_line():
+                last.forward_to_line_end()
+            kind = "error" if it.is_error else "warning"
+            self.buffer.apply_tag(self.diag_line_tags[kind], first, last if not first.equal(last) else
+                                  self.buffer.get_iter_at_offset(first.get_offset() + 1))
+            if d.column and d.column > 1:
+                ok, col = self.buffer.get_iter_at_line_offset(d.line - 1, d.column - 1)
+                if ok and col.compare(last) < 0:
+                    first = col
+            if first.equal(last):  # an empty line or the end of one: underline one character
+                last.forward_char()
+            self.buffer.apply_tag(self.diag_tags[kind], first, last)
+        while (row := self.diag_list.get_row_at_index(0)) is not None:
+            self.diag_list.remove(row)
+        # the shown file first, then the others
+        items.sort(key=lambda it: (not (it.file and shown and os.path.realpath(it.file) == shown),
+                                   it.file or "", it.diag.line or 0))
+        for it in items:
+            self.diag_list.append(self._diag_row(it))
+        self.diag_box.set_visible(bool(items))
+        self.diag_box.get_prev_sibling().set_visible(bool(items))
+
+    def _diag_row(self, item: Located) -> Gtk.ListBoxRow:
+        kind = "error" if item.is_error else "warning"
+        box = Gtk.Box(spacing=8, margin_start=12, margin_end=12, margin_top=3, margin_bottom=3)
+        icon = Gtk.Image(icon_name=DIAGNOSTIC_ICONS[kind], css_classes=[kind])
+        icon.update_property([Gtk.AccessibleProperty.LABEL], [_("Error") if item.is_error else _("Warning")])
+        box.append(icon)
+        where = Gtk.Label(label=short_location(item.diag, str(self.ctx.cfg.dir)), css_classes=["monospace", "dim-label"])
+        box.append(where)
+        box.append(Gtk.Label(label=item.diag.message, xalign=0, hexpand=True, wrap=True,
+                             wrap_mode=Pango.WrapMode.WORD_CHAR))
+        row = Gtk.ListBoxRow(child=box, activatable=bool(item.diag.file and item.diag.line),
+                             tooltip_text=_("Go to this line"))
+        row.item = item
+        return row
+
+    def goto_item(self, item: Located) -> None:
+        if item.diag.line:
+            self.goto(item.diag.file, item.diag.line, item.diag.column)
+
+    def goto(self, file: str | None, line: int, column: int | None = None) -> bool:
+        """Show ``file`` (None: the shown one) and put the cursor at ``line``/``column`` (from 1)."""
+        if file is not None:
+            real = os.path.realpath(file)
+            files = self.ctx.cfg.files
+            idx = next((i for i, f in enumerate(files) if str(f.real_path) == real), None)
+            if idx is None:
+                return False
+            if self._current() is not files[idx]:
+                if self._edited:  # first decide about the typed text, then go
+                    self.files.set_selected(idx)  # asks
+                    return False
+                self.files.set_selected(idx)
+        ok, it = self.buffer.get_iter_at_line(max(line - 1, 0))
+        if not ok:
+            return False
+        if column and column > 1:
+            ok_col, col = self.buffer.get_iter_at_line_offset(line - 1, column - 1)
+            if ok_col:
+                it = col
+        self.buffer.place_cursor(it)
+        self.view.scroll_to_iter(it, 0.2, False, 0, 0)
+        self.view.grab_focus()
+        return True
+
+
+def _rgba(text: str) -> Gdk.RGBA:
+    rgba = Gdk.RGBA()
+    rgba.parse(text)
+    return rgba
 
 
 class BackupsPage(Adw.PreferencesPage):

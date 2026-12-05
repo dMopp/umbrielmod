@@ -1,0 +1,15 @@
+warning: config.toml:3:15: unknown key general.foo_unknown
+warning: config.toml:4:16: unknown key general.quoted.key
+warning: config.toml:7:8: ignoring output.HDMI-A-1.mode (expected "WIDTHxHEIGHT", "WIDTHxHEIGHT@HZ", "highest_refresh" or "highest_resolution")
+warning: config.toml:8:9: ignoring output.HDMI-A-1.scale (expected number)
+warning: config.toml:11:13: ignoring output.DP-1.transform "sideways" (expected "normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", or "flipped-270")
+warning: config.toml:14:15: input.keyboard.repeat_rate = -5 out of range, clamped to 0
+warning: config.toml:17:10: invalid bezier curve 'wobbly'
+warning: config.toml:20:1: ignoring keybind 'Super+Q' (unknown action 'no-such-action')
+warning: config.toml:24:11: window_rule[1].opacity = 7 out of range, clamped to 1
+warning: config.toml:27:20: invalid regex in window_rule[2].match.app_id: Unexpected character within '[...]' in regular expression
+warning: config.toml:28:9: unknown key window_rule[2].bogus
+warning: config.toml:31:24: include not found: missing.toml (from config.toml)
+warning: extra.toml:3:11: window_rule[0].opacity = 9 out of range, clamped to 1
+warning: extra.toml:6:12: unknown key layout.nonsense
+configuration invalid

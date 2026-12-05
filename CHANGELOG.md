@@ -35,9 +35,24 @@ that section into the next version.
   Umbriel accepts them.
 - Outputs are read with `umbriel outputs --json`; the text output is still
   read for Umbriel versions without it.
+- **Umbriel's findings where they belong.** UmbrielMod validates the
+  configuration in the background – after loading, after saving and shortly
+  after the last edit (never per keystroke, the window does not wait for it).
+  Each warning or error of `umbriel config validate` appears at its option row
+  (the file and line are named when it comes from an included file), on a
+  collapsed window rule, map entry or keybind, and as a count next to the page
+  in the sidebar. Keys without a field of their own (unknown keys, say) are
+  listed at the top of their page. The raw editor marks the affected lines,
+  validates typed text before it is applied, lists all findings and jumps to
+  one on click; TOML parse errors put the cursor on their line and column.
+  When saving reports warnings or errors, the dialog lists them as
+  "file:line" with a *Show* button that goes to the option or line.
 
 ### Fixed
 
+- The General page no longer repeats the options of nearly every other page
+  (Input, Layout, Animations …) below its own; it only takes sections that no
+  page shows.
 - Saving no longer claims "Umbriel applies the changes automatically" when one
   of those options changed: the message then says that some changes take
   effect only after restarting Umbriel, and *Details* lists them.
