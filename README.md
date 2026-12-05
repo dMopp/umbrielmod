@@ -98,6 +98,7 @@ Without Noctalia the regular libadwaita look is used.
     temporary copy of your saved config, which is restored when the preview
     closes.
 - **Raw editor** for any loaded file with search (Ctrl+F), **undo/redo**, and a backup browser.
+  With GtkSourceView 5 installed it highlights TOML and shows line numbers.
 
 ## Configuration safety
 
@@ -126,9 +127,10 @@ curl -sSL "https://raw.githubusercontent.com/dMopp/umbrielmod/v$v/install.sh" | 
 The installer is loaded from a release tag, not from the development branch.
 It checks for Python, PyGObject, pycairo, GTK 4, libadwaita and git (and offers
 to install missing ones with apt, pacman, dnf, zypper, emerge or xbps – only
-after you agree), installs the **latest release** into an isolated environment
-made with [uv](https://docs.astral.sh/uv/) in `~/.local/share/umbrielmod`, and
-adds `umbrielmod` to `~/.local/bin` plus a desktop entry.
+after you agree), offers the optional GtkSourceView 5 the same way, installs
+the **latest release** into an isolated environment made with
+[uv](https://docs.astral.sh/uv/) in `~/.local/share/umbrielmod`, and adds
+`umbrielmod` to `~/.local/bin` plus a desktop entry.
 
 #### Checking the release first
 
@@ -260,6 +262,12 @@ pip, pipx and uv.
 - Python 3.12+, PyGObject with pycairo, GTK ≥ 4.12, libadwaita ≥ 1.7
   (UmbrielMod checks this at start and explains what is missing)
 - git (for the shader catalogue)
+- Optional: GtkSourceView 5 with its GObject introspection data, for syntax
+  highlighting, line numbers and automatic indentation in the raw editor
+  (Debian/Ubuntu `gir1.2-gtksource-5`, Arch, Fedora and Void `gtksourceview5`,
+  openSUSE `typelib-1_0-GtkSource-5`, Gentoo `gui-libs/gtksourceview:5`).
+  Without it the raw editor is a plain text field with the same search, undo
+  and marked findings.
 
 ### From source
 
@@ -277,8 +285,8 @@ Without PyGObject the backend tests still run; the tests that need GTK are
 skipped.
 
 On NixOS, `nix develop` provides Python with PyGObject, GTK 4, libadwaita,
-tomlkit, pytest and ruff; run `python -m umbrielmod`, `python -m pytest` and
-`ruff check` there (or `nix develop -c python -m pytest -q`).
+GtkSourceView 5, tomlkit, pytest and ruff; run `python -m umbrielmod`,
+`python -m pytest` and `ruff check` there (or `nix develop -c python -m pytest -q`).
 `nix flake check` builds the package and runs the tests in the Nix sandbox.
 
 Regenerate the bundled option descriptions from an Umbriel checkout:

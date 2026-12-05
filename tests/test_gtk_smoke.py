@@ -72,7 +72,7 @@ def broadway(tmp_path_factory):
 
 @pytest.mark.parametrize("check", ["raw_pending", "raw_file_switch", "raw_discard", "main_window", "broken_start",
                                    "restart_hint", "outputs_confirm", "rules_from_open", "update_hint",
-                                   "diagnostics"])
+                                   "diagnostics", "raw_sourceview", "raw_fallback"])
 def test_gtk(broadway, tmp_path, check):
     env = dict(broadway)
     for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x")):
@@ -82,5 +82,6 @@ def test_gtk(broadway, tmp_path, check):
     proc = subprocess.run([sys.executable, str(CHILD), check, str(work)], env=env, cwd=ROOT,
                           capture_output=True, text=True, timeout=120)
     if proc.returncode == SKIP:
-        pytest.skip(f"{check}: needs the umbriel binary")
+        reasons = [line[6:] for line in proc.stderr.splitlines() if line.startswith("SKIP: ")]
+        pytest.skip(f"{check}: {reasons[-1] if reasons else 'needs the umbriel binary'}")
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-4000:]

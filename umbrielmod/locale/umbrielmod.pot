@@ -138,7 +138,7 @@ msgid "despite inhibit"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:268
-#: umbrielmod/pages/raw.py:293
+#: umbrielmod/pages/raw.py:296
 #: umbrielmod/pages/rules.py:63
 #: umbrielmod/pages/shaders.py:167
 #: umbrielmod/pages/shaders.py:219
@@ -154,8 +154,8 @@ msgid "Cancel"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:270
-#: umbrielmod/pages/raw.py:295
-#: umbrielmod/pages/raw.py:44
+#: umbrielmod/pages/raw.py:298
+#: umbrielmod/pages/raw.py:45
 #: umbrielmod/pages/shaders.py:497
 msgid "Apply"
 msgstr ""
@@ -525,7 +525,7 @@ msgstr ""
 msgid "{events} · {ms} ms"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:294
+#: umbrielmod/pages/raw.py:297
 #: umbrielmod/window.py:947
 #: umbrielmod/window.py:216
 #: umbrielmod/window.py:520
@@ -533,99 +533,99 @@ msgstr ""
 msgid "Discard"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:375
+#: umbrielmod/pages/raw.py:378
 msgid "Text applied – not saved yet"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:525
+#: umbrielmod/pages/raw.py:528
 msgid "Backup loaded – press “Save” to keep it"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:42
+#: umbrielmod/pages/raw.py:43
 msgid "Validate"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:91
+#: umbrielmod/pages/raw.py:94
 msgid "Search in the file"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:100
+#: umbrielmod/pages/raw.py:103
 msgid "Match case"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:102
+#: umbrielmod/pages/raw.py:105
 msgid "Previous match (Shift+Enter)"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:104
+#: umbrielmod/pages/raw.py:107
 msgid "Next match (Enter)"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:177
+#: umbrielmod/pages/raw.py:180
 msgid "No match"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:291
+#: umbrielmod/pages/raw.py:294
 msgid "Apply the edited text?"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:292
+#: umbrielmod/pages/raw.py:295
 msgid "The raw editor contains changes that have not been applied yet."
 msgstr ""
 
-#: umbrielmod/pages/raw.py:323
+#: umbrielmod/pages/raw.py:326
 msgid "Edited – “Apply” loads the text into the editor"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:436
+#: umbrielmod/pages/raw.py:439
 msgid "Go to this line"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:482
+#: umbrielmod/pages/raw.py:485
 #: umbrielmod/window.py:46
 msgid "Backups"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:511
+#: umbrielmod/pages/raw.py:514
 msgid "This file is no longer part of the configuration"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:209
+#: umbrielmod/pages/raw.py:212
 msgid "{current} of {total}"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:351
+#: umbrielmod/pages/raw.py:354
 msgid "Invalid"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:429
+#: umbrielmod/pages/raw.py:432
 #: umbrielmod/widgets.py:380
 msgid "Error"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:429
+#: umbrielmod/pages/raw.py:432
 #: umbrielmod/widgets.py:380
 msgid "Warning"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:498
+#: umbrielmod/pages/raw.py:501
 msgid "Restore"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:504
+#: umbrielmod/pages/raw.py:507
 msgid "No backups yet"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:361
-#: umbrielmod/pages/raw.py:344
+#: umbrielmod/pages/raw.py:364
+#: umbrielmod/pages/raw.py:347
 msgid "TOML error: {error}"
 msgstr ""
 
-#: umbrielmod/pages/raw.py:483
+#: umbrielmod/pages/raw.py:486
 msgid "Before every save a copy is stored in {dir} (the last 50 per file)."
 msgstr ""
 
-#: umbrielmod/pages/raw.py:517
+#: umbrielmod/pages/raw.py:520
 #: umbrielmod/pages/shaders.py:362
 #: umbrielmod/pages/shaders.py:236
 #: umbrielmod/window.py:546

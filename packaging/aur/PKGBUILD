@@ -35,6 +35,7 @@ depends=(
   'python-tomlkit'
   'umbriel'
 )
+optdepends=('gtksourceview5: syntax highlighting and line numbers in the raw editor')
 # git: the source is a git tag; openssh: ssh-keygen checks the tag signature
 makedepends=(
   'git'

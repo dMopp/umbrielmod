@@ -22,9 +22,12 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             ca-certificates git python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+            gir1.2-gtksource-5 \
             libgtk-4-bin \
             openssh-client \
             appstream desktop-file-utils
+          # gir1.2-gtksource-5: the raw editor with GtkSourceView; the fallback without it
+          #   is tested too (tests/test_sourceview.py, the raw_fallback smoke check)
           # libgtk-4-bin: gtk4-broadwayd, headless display for tests/test_gtk_smoke.py
           # openssh-client: ssh-keygen checks the release signatures in tests/test_updater.py
           # appstream, desktop-file-utils: validate the metainfo and desktop entry in tests/test_packaging.py
