@@ -327,13 +327,16 @@ class RawPage(Gtk.Box):
     def apply(self) -> tuple[bool, str]:
         """Load the typed text into the configuration. Returns (ok, error message)."""
         tf = self._current()
+        text = self._text()
         try:
-            self.ctx.cfg.checkpoint(tf)
-            tf.set_text(self._text())
-        except ValueError as exc:
+            # parse before the undo step: text that does not apply must leave undo and redo alone
+            tomlkit.parse(text)
+        except Exception as exc:
             message = _("TOML error: {error}").format(error=exc)
             self.status.set_label(message)
             return False, message
+        self.ctx.cfg.checkpoint(tf)
+        tf.set_text(text)
         if tf is self.ctx.cfg.main:
             self.ctx.cfg.resolve_includes()
         self._edited = False
@@ -381,12 +384,14 @@ class BackupsPage(Adw.PreferencesPage):
         if tf is None:
             self.ctx.toast(_("This file is no longer part of the configuration"))
             return
-        self.ctx.cfg.checkpoint(tf)
-        try:
-            tf.set_text(backup.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
+        try:  # read and parse before the undo step, which must not record a restore that failed
+            text = backup.read_text(encoding="utf-8")
+            tomlkit.parse(text)
+        except Exception as exc:
             self.ctx.toast(_("Error: {message}").format(message=exc))
             return
+        self.ctx.cfg.checkpoint(tf)
+        tf.set_text(text)
         if tf is self.ctx.cfg.main:
             self.ctx.cfg.resolve_includes()
         self.ctx.changed()

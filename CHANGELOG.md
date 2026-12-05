@@ -49,6 +49,8 @@ that section into the next version.
   the preview file instead of deleting the file Umbriel still uses.
 - An edit right after undo or redo is its own undo step again; editing the same
   field within a second and a half was merged into the step before.
+- Raw text or a backup that is not valid TOML no longer leaves an empty undo
+  step behind or clears redo.
 
 ## [0.6.0] - 2026-11-09
 

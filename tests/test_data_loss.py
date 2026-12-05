@@ -18,6 +18,7 @@ try:  # GTK modules; without PyGObject the tests marked `gtk` are skipped
 
     from umbrielmod.pages.keybinds import OPTION_DEFAULTS, edited_bind
     from umbrielmod.pages.preview_window import PreviewWindow
+    from umbrielmod.pages.raw import BackupsPage, RawPage
     from umbrielmod.window import MainWindow
 except (ImportError, ValueError):
     pass
@@ -174,6 +175,42 @@ def test_external_change_does_not_reload_over_typed_text(cfg):
     cfg.main.path.write_text(START + "# changed elsewhere\n")
     MainWindow._check_external(w)
     assert revealed == [True]  # the banner asks instead of reloading
+
+
+def stacks_with_undo_and_redo(cfg) -> AppContext:
+    ctx = AppContext(cfg, None, None)
+    ctx.set(cfg.main, AUTOSTART, ["a"])
+    ctx.set(cfg.main, ("general", "other"), 1)
+    assert ctx.undo()
+    assert cfg.undo_stack and cfg.redo_stack
+    return ctx
+
+
+@pytest.mark.gtk
+def test_failed_raw_apply_leaves_undo_and_redo_alone(cfg):
+    # saving and every page, file or language switch apply the raw text first
+    ctx = stacks_with_undo_and_redo(cfg)
+    undo, redo, text = list(cfg.undo_stack), list(cfg.redo_stack), cfg.main.as_string()
+    labels = []
+    page = SimpleNamespace(ctx=ctx, _current=lambda: cfg.main, _text=lambda: "[general\n",
+                           status=SimpleNamespace(set_label=labels.append))
+    ok, message = RawPage.apply(page)
+    assert not ok and "TOML error" in message and labels == [message]
+    assert cfg.undo_stack == undo and cfg.redo_stack == redo and cfg.main.as_string() == text
+
+
+@pytest.mark.gtk
+@pytest.mark.parametrize("backup_text", ["[general\n", None])  # broken, missing
+def test_failed_backup_restore_leaves_undo_and_redo_alone(cfg, tmp_path, backup_text):
+    ctx = stacks_with_undo_and_redo(cfg)
+    undo, redo = list(cfg.undo_stack), list(cfg.redo_stack)
+    backup = tmp_path / "backup.toml"
+    if backup_text is not None:
+        backup.write_text(backup_text)
+    toasts = []
+    ctx.toast = toasts.append
+    BackupsPage.restore(SimpleNamespace(ctx=ctx), backup, cfg.main.path)
+    assert toasts and cfg.undo_stack == undo and cfg.redo_stack == redo
 
 
 # ------------------------------------------------------------------ B4 preview closes with the app

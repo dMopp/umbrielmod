@@ -55,6 +55,7 @@ def check_raw_pending(work: Path) -> None:
     page.buffer.set_text("[general\n")
     ok, message = page.apply()
     assert not ok and "TOML" in message and page.pending
+    assert cfg.undo_stack == [] and cfg.redo_stack == []  # no undo step for text that did not apply
     page.buffer.set_text(MAIN.replace("kitty", "foot"))
     assert page.apply() == (True, "")
     assert not page.pending and cfg.dirty and cfg.main.get(("general", "autostart")) == ["foot"]
