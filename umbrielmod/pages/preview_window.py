@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from typing import Callable
+from collections.abc import Callable
 
 from gi.repository import Adw, GLib, Gtk
 
@@ -40,7 +40,7 @@ TEST_WINDOW_SIZE = (560, 360)
 
 
 class PreviewWindow(Adw.Window):
-    _open: "PreviewWindow | None" = None
+    _open: PreviewWindow | None = None
 
     @classmethod
     def show(cls, ctx: AppContext, effect: shaders.Effect, parent: Gtk.Window | None = None):

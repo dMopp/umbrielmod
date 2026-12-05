@@ -52,11 +52,3 @@ select = ["E", "F", "W", "I", "B", "UP"]
 ignore = [
     "E501",  # long lines are left to review; the code base has a few deliberate ones
 ]
-
-[tool.ruff.lint.per-file-ignores]
-# Temporary: these files are reworked in a parallel change (WP1) and are left
-# untouched here. Only the findings they have today are ignored; remove the
-# entries once that change has landed and `ruff check --fix` was run on them.
-"umbrielmod/window.py" = ["I001", "UP035", "UP037"]
-"umbrielmod/context.py" = ["UP035"]
-"umbrielmod/pages/preview_window.py" = ["UP037"]

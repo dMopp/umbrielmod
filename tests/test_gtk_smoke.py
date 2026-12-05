@@ -1,74 +1,71 @@
-"""Real GTK widgets, never shown: the raw editor keeps typed text until it is applied.
+"""Real GTK widgets on a private, headless Broadway display.
 
-Needs a display. Without one (CI) the module is skipped; headless it runs on
-Broadway::
-
-    gtk4-broadwayd :7 &
-    env -u WAYLAND_DISPLAY -u DISPLAY GDK_BACKEND=broadway BROADWAY_DISPLAY=:7 python -m pytest tests/test_gtk_smoke.py
+Each check runs in a child process (``tests/_gtk_smoke_child.py``) with its own
+``gtk4-broadwayd``, its own runtime directory and no ``WAYLAND_DISPLAY`` or
+``DISPLAY``, so it can never reach the desktop session of the person running
+the tests. Without ``gtk4-broadwayd`` (part of GTK 4) the checks are skipped.
 """
 
+from __future__ import annotations
+
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
-from gi.repository import Adw, Gdk, Gtk
 
-# init_check() can report success without a display; widgets would then crash
-if not Gtk.init_check() or Gdk.Display.get_default() is None:
-    pytest.skip("no display for GTK", allow_module_level=True)
-Adw.init()
+pytestmark = pytest.mark.gtk
 
-from umbrielmod.config import Config  # noqa: E402
-from umbrielmod.context import AppContext  # noqa: E402
-from umbrielmod.pages.raw import RawPage  # noqa: E402
-
-MAIN = '[general]\nautostart = ["kitty"]\n\n[include]\nfiles = ["extra.toml"]\n'
-EXTRA = '[colors]\nbackground = "#282828FF"\n'
+ROOT = Path(__file__).resolve().parent.parent
+CHILD = Path(__file__).resolve().parent / "_gtk_smoke_child.py"
+SKIP = 77
 
 
-@pytest.fixture
-def page(tmp_path: Path):
-    (tmp_path / "config.toml").write_text(MAIN)
-    (tmp_path / "extra.toml").write_text(EXTRA)
-    ctx = AppContext(Config(tmp_path / "config.toml"), None, None)
-    ctx.toast = lambda message: None
-    notified = []
-    page = RawPage(ctx, lambda: notified.append(page.pending))
-    page.notified = notified
-    return page
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 
-def test_typed_text_is_pending_until_applied(page):
-    cfg = page.ctx.cfg
-    page.buffer.set_text(MAIN.replace("kitty", "foot"))
-    assert page.pending and page.notified == [True]
-    assert page.pending_file() is cfg.main and not cfg.dirty
-
-    page.refresh()  # e.g. after undo elsewhere: the typed text stays
-    assert page.pending and '"foot"' in page._text()
-
-    page.buffer.set_text("[general\n")
-    ok, message = page.apply()
-    assert not ok and "TOML" in message and page.pending
-
-    page.buffer.set_text(MAIN.replace("kitty", "foot"))
-    assert page.apply() == (True, "")
-    assert not page.pending and cfg.dirty and cfg.main.get(("general", "autostart")) == ["foot"]
-
-
-def test_switching_the_file_asks_before_dropping_text(page):
-    asked = []
-    page.confirm_pending = lambda go, cancel=None: asked.append(go)
-    page.buffer.set_text("typed")
-    page.files.set_selected(1)
-    # still the edited file with the typed text, until the user decided
-    assert asked and page.files.get_selected() == 0 and page._text() == "typed"
-    page.discard()
-    asked[0]()
-    assert page.files.get_selected() == 1 and page._text() == EXTRA and not page.pending
-    assert page.notified == [True, False]
+@pytest.fixture(scope="module")
+def broadway(tmp_path_factory):
+    """Environment for a child process on its own Broadway display."""
+    daemon = shutil.which("gtk4-broadwayd")
+    if daemon is None:
+        pytest.skip("gtk4-broadwayd not found")
+    runtime = tmp_path_factory.mktemp("runtime")
+    runtime.chmod(0o700)
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "GDK_BACKEND", "BROADWAY_DISPLAY")}
+    env["XDG_RUNTIME_DIR"] = str(runtime)  # not the session's: its compositor socket lives there
+    proc = subprocess.Popen([daemon, "--address", "127.0.0.1", "--port", str(_free_port()), ":5"],
+                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    deadline = time.monotonic() + 10
+    while not any(runtime.glob("broadway*.socket")):
+        if proc.poll() is not None or time.monotonic() > deadline:
+            proc.kill()
+            pytest.skip(f"gtk4-broadwayd did not start: {proc.stderr.read().decode(errors='replace')[-300:]}")
+        time.sleep(0.05)
+    env.update(GDK_BACKEND="broadway", BROADWAY_DISPLAY=":5", UMBRIELMOD_NO_UPDATE="1",
+               PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT), env.get("PYTHONPATH")])))
+    yield env
+    proc.terminate()
+    proc.wait(timeout=10)
 
 
-def test_discard_shows_the_file_again(page):
-    page.buffer.set_text("typed")
-    page.discard()
-    assert not page.pending and page._text() == MAIN
+@pytest.mark.parametrize("check", ["raw_pending", "raw_file_switch", "raw_discard", "main_window"])
+def test_gtk(broadway, tmp_path, check):
+    env = dict(broadway)
+    for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x")):
+        env[var] = str(tmp_path / name)
+    work = tmp_path / "work"
+    work.mkdir()
+    proc = subprocess.run([sys.executable, str(CHILD), check, str(work)], env=env, cwd=ROOT,
+                          capture_output=True, text=True, timeout=120)
+    if proc.returncode == SKIP:
+        pytest.skip(f"{check}: needs the umbriel binary")
+    assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-4000:]

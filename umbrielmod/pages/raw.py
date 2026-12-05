@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import tomlkit
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango

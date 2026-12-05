@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import threading
-from typing import Callable
+from collections.abc import Callable
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
@@ -13,10 +13,15 @@ from . import __version__, i18n, preview, settings, theme, updater
 from . import docs as docsmod
 from .context import AppContext
 from .i18n import N_, _
+
 # Import every page up front: a self-update may replace the sources while the
 # app runs, and lazily imported modules would then mix versions.
-from .pages import keybinds as _keybinds, outputs as _outputs, raw as _raw  # noqa: F401
-from .pages import preview_window as _preview_window, rules as _rules, shaders as _shaders_page  # noqa: F401
+from .pages import keybinds as _keybinds  # noqa: F401
+from .pages import outputs as _outputs  # noqa: F401
+from .pages import preview_window as _preview_window  # used for PreviewWindow.close_open()
+from .pages import raw as _raw  # noqa: F401
+from .pages import rules as _rules  # noqa: F401
+from .pages import shaders as _shaders_page  # noqa: F401
 from .pages.schema_page import SchemaPage
 from .widgets import doc_button, esc
 
@@ -47,7 +52,7 @@ CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule"}
 class MainWindow(Adw.ApplicationWindow):
     _update_checked = False  # once per process, not again after a language switch
     _update_installed = ""
-    _current: "MainWindow | None" = None  # timers outlive a window rebuilt for another language
+    _current: MainWindow | None = None  # timers outlive a window rebuilt for another language
 
     def __init__(self, app: Adw.Application, ctx: AppContext):
         super().__init__(application=app, title="UmbrielMod", default_width=1180, default_height=820)

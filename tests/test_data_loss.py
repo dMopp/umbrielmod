@@ -8,14 +8,19 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from gi.repository import GLib
 
 from umbrielmod import config, umbriel
 from umbrielmod.config import Config
 from umbrielmod.context import AppContext
-from umbrielmod.pages.keybinds import OPTION_DEFAULTS, edited_bind
-from umbrielmod.pages.preview_window import PreviewWindow
-from umbrielmod.window import MainWindow
+
+try:  # GTK modules; without PyGObject the tests marked `gtk` are skipped
+    from gi.repository import GLib
+
+    from umbrielmod.pages.keybinds import OPTION_DEFAULTS, edited_bind
+    from umbrielmod.pages.preview_window import PreviewWindow
+    from umbrielmod.window import MainWindow
+except (ImportError, ValueError):
+    pass
 
 START = '[general]\nautostart = ["kitty"]\n\n[keybinds]\n"Mod+X" = { action = "spawn foot", release = "spawn notify-send up" }\n'
 AUTOSTART = ("general", "autostart")
@@ -62,6 +67,7 @@ def test_edit_right_after_redo_is_its_own_undo_step(cfg):
 # ------------------------------------------------------------------ B3 keybind options
 
 
+@pytest.mark.gtk
 def test_keybind_dialog_keeps_options_it_does_not_show():
     old = {"action": "spawn foot", "release": "spawn notify-send up", "repeat": False, "future_option": 3}
     edited = {**OPTION_DEFAULTS, "repeat": True}
@@ -69,10 +75,12 @@ def test_keybind_dialog_keeps_options_it_does_not_show():
         "action": "spawn kitty", "release": "spawn notify-send up", "future_option": 3}
 
 
+@pytest.mark.gtk
 def test_new_keybind_with_default_options_is_a_plain_action():
     assert edited_bind(None, "window-close", dict(OPTION_DEFAULTS)) == "window-close"
 
 
+@pytest.mark.gtk
 def test_release_survives_editing_a_bind_in_the_file(cfg):
     value = edited_bind(cfg.main.get(("keybinds", "Mod+X")), "spawn kitty", {**OPTION_DEFAULTS, "cooldown_ms": 200})
     cfg.main.set(("keybinds", "Mod+X"), value)
@@ -97,6 +105,7 @@ def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
     return w
 
 
+@pytest.mark.gtk
 def test_a_change_marks_every_other_page_stale():
     refreshed = []
     pages = {pid: SimpleNamespace(refresh=lambda pid=pid: refreshed.append(pid))
@@ -131,12 +140,14 @@ class FakeRaw:
         return self.cfg.main if self.pending else None
 
 
+@pytest.mark.gtk
 def test_typed_raw_text_counts_as_unsaved(cfg):
     w = fake_main_window({"raw": FakeRaw(cfg, START + "# typed\n")}, "raw", cfg)
     assert not cfg.dirty
     assert MainWindow._dirty(w)
 
 
+@pytest.mark.gtk
 def test_save_applies_the_typed_raw_text_first(cfg):
     raw = FakeRaw(cfg, START.replace("kitty", "foot"))
     w = fake_main_window({"raw": raw}, "raw", cfg)
@@ -145,6 +156,7 @@ def test_save_applies_the_typed_raw_text_first(cfg):
     assert '"foot"' in cfg.main.path.read_text()
 
 
+@pytest.mark.gtk
 def test_save_with_broken_raw_text_saves_nothing(cfg):
     raw = FakeRaw(cfg, "[general\n")
     cfg.main.set(AUTOSTART, ["other"])  # also an unsaved change from another page
@@ -154,6 +166,7 @@ def test_save_with_broken_raw_text_saves_nothing(cfg):
     assert raw.pending and cfg.main.path.read_text() == START
 
 
+@pytest.mark.gtk
 def test_external_change_does_not_reload_over_typed_text(cfg):
     w = fake_main_window({"raw": FakeRaw(cfg, "typed")}, "raw", cfg)
     revealed = []
@@ -166,6 +179,7 @@ def test_external_change_does_not_reload_over_typed_text(cfg):
 # ------------------------------------------------------------------ B4 preview closes with the app
 
 
+@pytest.mark.gtk
 def test_closing_the_main_window_closes_the_preview(cfg, monkeypatch):
     closed = []
     monkeypatch.setattr(PreviewWindow, "close_open", classmethod(lambda cls: closed.append(True)))
@@ -191,6 +205,7 @@ def spin(ms: int = 100):
     loop.run()
 
 
+@pytest.mark.gtk
 def test_preview_timers_run_while_open():
     w = fake_preview()
     fired = []
@@ -201,6 +216,7 @@ def test_preview_timers_run_while_open():
     PreviewWindow._teardown(w)
 
 
+@pytest.mark.gtk
 def test_preview_timers_never_fire_after_closing():
     w = fake_preview()
     fired = []
@@ -212,6 +228,7 @@ def test_preview_timers_never_fire_after_closing():
     assert fired == [] and w._timers == set() and w.closed
 
 
+@pytest.mark.gtk
 def test_failed_switch_back_is_reported(capsys):
     w = fake_preview(stop_result=(False, "compositor busy"))
     PreviewWindow._teardown(w)
