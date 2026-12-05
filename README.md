@@ -99,6 +99,9 @@ Without Noctalia the regular libadwaita look is used.
     closes.
 - **Raw editor** for any loaded file with search (Ctrl+F), **undo/redo**, and a backup browser.
   With GtkSourceView 5 installed it highlights TOML and shows line numbers.
+- **Runtime overrides** – values set with `umbriel config set` show at their
+  option with *Unset*; *Try temporarily* (right click) applies a value without
+  saving it.
 
 ## Configuration safety
 

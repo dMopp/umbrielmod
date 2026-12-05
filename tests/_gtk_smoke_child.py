@@ -1142,6 +1142,192 @@ def check_rule_markers(work: Path) -> None:
     spin()
 
 
+class FakeOverrides:
+    """A compositor IPC socket that keeps runtime overrides as Umbriel does
+    (`config-get`/`config-set`/`config-unset`), so the real socket code runs."""
+
+    def __init__(self, live: dict):
+        import json
+        import socketserver
+        import tempfile
+        import threading
+
+        self.live, self.requests, self.old = live, [], False
+        self.dir = tempfile.mkdtemp(prefix="umb-")  # short: sockaddr_un holds 108 bytes
+        self.path = f"{self.dir}/umbriel.sock"
+        fake = self
+
+        class Handler(socketserver.StreamRequestHandler):
+            def handle(self):
+                request = json.loads(self.rfile.readline())
+                fake.requests.append(request)
+                self.wfile.write(json.dumps(fake.answer(request["cmd"], request.get("args") or [])).encode() + b"\n")
+
+        self.server = socketserver.ThreadingUnixStreamServer(self.path, Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def answer(self, cmd: str, args: list[str]) -> dict:
+        if self.old:
+            return {"err": f"unknown command: {cmd}"}
+        key = tuple(args[0].split(".")) if args else ()
+        if cmd == "config-get":
+            under = {k[len(key):]: v for k, v in self.live.items() if k[:len(key)] == key}
+            if key in self.live:
+                return {"ok": {"override": True, "value": self.live[key]}}
+            value: dict = {}
+            for rest, v in under.items():  # the overridden keys of a table, as its value
+                node = value
+                for seg in rest[:-1]:
+                    node = node.setdefault(seg, {})
+                node[rest[-1]] = v
+            return {"ok": {"override": bool(under), "value": value or None}}
+        if cmd == "config-set":
+            self.live[key] = tomllib.loads(f"v = {args[1]}")["v"]
+            return {"ok": None}
+        if cmd == "config-unset" and args == ["--all"]:
+            self.live.clear()
+            return {"ok": None}
+        if cmd == "config-unset":
+            return {"ok": None} if self.live.pop(key, None) is not None else \
+                {"err": f"no runtime override at {args[0]}"}
+        return {"err": f"unknown command: {cmd}"}
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def check_runtime_overrides(work: Path) -> None:
+    """5c: overrides of `umbriel config set` at their option, in a banner, after saving; "Try temporarily"."""
+    import os
+
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.widgets import OVERRIDE_ICON, find_option_row
+    from umbrielmod.window import MainWindow
+
+    umbriel.check = lambda path: umbriel.Validation([], "")  # no umbriel binary needed to save
+    live = {("layout", "gap"): 12}
+    fake = FakeOverrides(live)
+    os.environ["UMBRIEL_SOCKET"] = fake.path  # the fake, never a session's compositor
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text("[general]\nmod_key = \"Super\"\n\n[layout]\ngap = 4\n")
+    ctx = AppContext(Config(cfg_path), Schema(RESTART_SCHEMA), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    toasts: list[str] = []
+    win.toast = toasts.append
+    ctx.toast = toasts.append
+    win.present()
+    spin(300)
+
+    def answer(response: str) -> Adw.AlertDialog:
+        dlg = win.get_visible_dialog()
+        assert isinstance(dlg, Adw.AlertDialog), dlg
+        dlg.emit("response", response)
+        dlg.force_close()
+        spin()
+        return dlg
+
+    def gap_row():
+        return find_option_row(win._pages["layout"], ("layout", "gap"))
+
+    def unset_button(row) -> Gtk.Button | None:
+        return next((w for w in descendants(row) if isinstance(w, Gtk.Button) and w.has_css_class("row-hint-action")),
+                    None)
+
+    # found on start: a banner, and the row says what wins until Umbriel exits
+    sections = {r["args"][0] for r in fake.requests if r["cmd"] == "config-get" and "." not in r["args"][0]}
+    assert sections == {"general", "layout"}, sections
+    assert win.overrides_banner.get_revealed() and win.overrides_banner.get_title() == "1 temporary change"
+    assert win.overrides_banner.get_tooltip_text() == "layout.gap = 12"
+    win.sidebar.select_row(win._row_of("layout"))
+    spin()
+    row = gap_row()
+    assert "Temporary: 12" in row.get_subtitle(), row.get_subtitle()
+    btn = unset_button(row)  # one button: the clock icon and "Unset", the explanation in its tooltip
+    assert btn.get_child().get_label() == "Unset" and btn.get_child().get_icon_name() == OVERRIDE_ICON
+    assert btn.get_tooltip_text().startswith("Temporary: 12\n"), btn.get_tooltip_text()
+    assert not [i for i in hint_icons(row) if i.get_icon_name() == OVERRIDE_ICON]
+
+    # "Unset" on the row drops it in the compositor
+    unset_button(row).emit("clicked")
+    spin()
+    assert live == {} and not win.overrides_banner.get_revealed()
+    assert unset_button(gap_row()) is None and "Temporary" not in gap_row().get_subtitle()
+    assert toasts[-1] == "Temporary change removed", toasts
+
+    # "Try temporarily": the edited value goes to the compositor only, the file keeps its own
+    win.sidebar.select_row(win._row_of("general"))
+    spin()
+    xwayland = find_option_row(win._pages["general"], ("general", "xwayland"))
+    pop = xwayland.try_menu()  # not in the file: nothing to try
+    assert not xwayland.try_action.get_enabled()
+    pop.popdown()
+    mod_key = find_option_row(win._pages["general"], ("general", "mod_key"))  # a choice row, set in the file
+    pop = mod_key.try_menu()
+    assert mod_key.try_action.get_enabled()
+    pop.popdown()
+    win.sidebar.select_row(win._row_of("layout"))
+    spin()
+    row = gap_row()
+    ctx.set(ctx.cfg.main, ("layout", "gap"), 7)
+    pop = row.try_menu()
+    assert row.try_action.get_enabled() and isinstance(pop, Gtk.PopoverMenu)
+    row.activate_action("option.try", None)
+    pop.popdown()
+    spin()
+    assert live == {("layout", "gap"): 7}, live
+    assert {"cmd": "config-set", "args": ["layout.gap", "7"]} in fake.requests
+    assert toasts[-1] == "Applied temporarily, not saved"
+    assert "gap = 4" in cfg_path.read_text() and ctx.cfg.dirty
+    assert "Temporary: 7" in gap_row().get_subtitle()
+    assert win.overrides_banner.get_revealed()
+
+    # saving an overridden key: the override keeps winning, so UmbrielMod offers to drop it
+    ctx.set(ctx.cfg.main, ("layout", "gap"), 9)
+    assert win.save()
+    spin()
+    dlg = answer("unset")
+    assert dlg.get_heading() == "Temporary value still applies", dlg.get_heading()
+    assert dlg.get_body().endswith("\n\nlayout.gap = 7"), dlg.get_body()  # the value tried above
+    assert live == {} and "gap = 9" in cfg_path.read_text()
+    assert not win.overrides_banner.get_revealed()
+
+    # set from a terminal meanwhile: the menu's "Refresh temporary changes" finds them
+    live.update({("layout", "gap"): 20, ("general", "mod_key"): "Alt"})
+    win.activate_action("win.refresh-overrides", None)
+    spin()
+    assert win.overrides_banner.get_title() == "2 temporary changes"
+    win.overrides_banner.emit("button-clicked")  # "Unset all" asks first
+    spin()
+    dlg = answer("cancel")
+    assert dlg.get_heading() == "Unset all temporary changes?" and len(live) == 2
+    win.overrides_banner.emit("button-clicked")
+    spin()
+    answer("unset")
+    assert live == {} and not win.overrides_banner.get_revealed()
+    assert {"cmd": "config-unset", "args": ["--all"]} in fake.requests
+
+    # an Umbriel without these commands, or none at all: nothing shown, no error
+    fake.old = True
+    win.activate_action("win.refresh-overrides", None)
+    spin()
+    assert not win.overrides_banner.get_revealed() and toasts[-1] == "No temporary changes"
+    fake.close()
+    os.environ["UMBRIEL_SOCKET"] = fake.path + ".gone"
+    assert not ctx.refresh_overrides() and ctx.overrides == {}
+    win.close()
+    spin()
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():

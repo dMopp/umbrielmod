@@ -101,7 +101,8 @@ class FakeToasts(list):
 
 def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
     w = SimpleNamespace(_pages=pages, _stale=set(), errors=[], toasts=FakeToasts(), closed_previews=0,
-                        ctx=SimpleNamespace(cfg=cfg, saved=lambda result: None), _ignore_monitor_until=0)
+                        ctx=SimpleNamespace(cfg=cfg, saved=lambda result: None, overrides={}),
+                        _ignore_monitor_until=0)
     w.current_page_id = lambda: current
     w._mark_others_stale = lambda: MainWindow._mark_others_stale(w)
     w._raw_pending = lambda: MainWindow._raw_pending(w)
@@ -114,6 +115,7 @@ def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
     w.listed = []  # findings listed in each question or error (5a)
     w.toast = w.toasts.append
     w._save = lambda done, **kw: MainWindow._save(w, done, **kw)
+    w._warn_overrides = lambda edited: MainWindow._warn_overrides(w, edited)
     w.banner = SimpleNamespace(set_revealed=lambda revealed: None)
     w.asked = []  # (heading, response ids, callback, details) of each question
     w._ask = lambda heading, body, responses, cb, **kw: (w.asked.append(
