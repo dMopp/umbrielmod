@@ -267,8 +267,8 @@ class CatalogView(Gtk.Box):
         self.scroller = Gtk.ScrolledWindow(vexpand=True, child=self.flow)
         self.empty = Adw.StatusPage(
             icon_name="folder-download-symbolic", title=_("Get the community shaders"),
-            description=_("Downloads the collection from github.com/{repo} (about 40 MB) to {dir}.").format(
-                repo=shaders.REPO_SLUG, dir=shaders.cache_repo_dir()),
+            description=esc(_("Downloads the collection from github.com/{repo} (about 40 MB) to {dir}.").format(
+                repo=shaders.REPO_SLUG, dir=shaders.cache_repo_dir())),
             vexpand=True,
         )
         self.dl_btn = Gtk.Button(label=_("Download"), css_classes=["pill", "suggested-action"], halign=Gtk.Align.CENTER)

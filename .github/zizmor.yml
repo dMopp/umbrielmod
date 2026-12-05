@@ -1,7 +1,0 @@
-# zizmor configuration (https://docs.zizmor.sh/configuration/)
-rules:
-  artipacked:
-    ignore:
-      # The release workflow pushes the release tag with the checkout's
-      # credentials; it is reworked separately (signed tags).
-      - release.yml

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# UmbrielMod installer
-#
-#   curl -sSL https://raw.githubusercontent.com/dMopp/umbrielmod/main/install.sh | bash
+# UmbrielMod installer – see the README for how to download it from a release
+# tag and check the tag's signature first.
 #
 # Options:
-#   --install     non-interactive install / update
+#   --install     non-interactive install / update (asks nothing, answers "no")
+#   --yes         answer "yes": install missing packages with sudo and uv from astral.sh
 #   --uninstall   remove UmbrielMod (your Umbriel config is never touched)
 #   --skip-deps   do not check or install system packages
 #   --version X   install release X (e.g. 0.2.0; default: the latest release)
-#   --branch X    follow branch X instead of releases (e.g. main for development builds)
+#   --branch X    follow branch X instead of releases (unsigned development builds)
 set -euo pipefail
 
 # Bash parses this whole group before running any of it: a truncated download
@@ -18,7 +18,17 @@ set -euo pipefail
 REPO_URL="${UMBRIELMOD_REPO:-https://github.com/dMopp/umbrielmod.git}"
 BRANCH=""
 VERSION=""
-PREFIX="${XDG_DATA_HOME:-$HOME/.local/share}"
+if [[ "${HOME:-}" != /* ]]; then
+  echo "HOME must be an absolute path" >&2
+  exit 1
+fi
+# Unset, empty or relative values mean the default (XDG spec, as in paths.py):
+# a relative path would make the rm -rf below run relative to the current directory.
+if [[ "${XDG_DATA_HOME:-}" == /* ]]; then
+  PREFIX="$XDG_DATA_HOME"
+else
+  PREFIX="$HOME/.local/share"
+fi
 APP_DIR="$PREFIX/umbrielmod"
 BIN_DIR="$HOME/.local/bin"
 DESKTOP_DIR="$PREFIX/applications"
@@ -26,21 +36,27 @@ ICON_DIR="$PREFIX/icons/hicolor/scalable/apps"
 
 MODE="interactive"
 SKIP_DEPS=0
+ASSUME_YES=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --install) MODE="install" ;;
     --uninstall) MODE="uninstall" ;;
     --skip-deps) SKIP_DEPS=1 ;;
+    --yes) ASSUME_YES=1 ;;
     --branch|--version)
       if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then echo "Option $1 needs a value" >&2; exit 2; fi
       if [[ "$1" == --branch ]]; then BRANCH="$2"; else VERSION="${2#v}"; fi
       shift ;;
-    -h|--help) sed -n '2,13p' "$0" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0" 2>/dev/null || true; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift
 done
+if [[ -n "$VERSION" && ! "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+  echo "Invalid version: $VERSION" >&2
+  exit 2
+fi
 
 if [[ -t 1 ]]; then
   B=$'\e[1m'; G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'
@@ -57,15 +73,17 @@ have()    { command -v "$1" >/dev/null 2>&1; }
 # Desktop sessions often lack the directories uv is installed to.
 export PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin"
 
-# Reading answers works even when the script is piped into bash.
+# Reading answers works even when the script is piped into bash. Without a
+# terminal, and with --install, the answer is "no" unless --yes was given:
+# nothing runs sudo or a downloaded script without someone agreeing to it.
 ask() {
   local prompt="$1" reply
-  if [[ "$MODE" == "install" ]]; then return 0; fi
-  if [[ -r /dev/tty ]]; then
-    read -r -p "    $prompt [Y/n] " reply </dev/tty || reply=""
-  else
-    return 0
+  if [[ "$ASSUME_YES" -eq 1 ]]; then return 0; fi
+  if [[ "$MODE" == "install" ]] || ! { : </dev/tty; } 2>/dev/null; then
+    info "$prompt – no (non-interactive; rerun with --yes to agree)"
+    return 1
   fi
+  read -r -p "    $prompt [Y/n] " reply </dev/tty || reply=""
   [[ -z "$reply" || "$reply" =~ ^[YyJj] ]]
 }
 
@@ -164,7 +182,9 @@ if [[ "$SKIP_DEPS" -eq 0 ]]; then
       install_packages
       check_python_gi || { error "Python ≥ 3.12, PyGObject, pycairo, GTK ≥ 4.12 or libadwaita ≥ 1.7 still missing. Your distribution may be too old."; exit 1; }
     else
-      error "Cannot continue without these packages."; exit 1
+      error "Cannot continue without these packages. Install them with your package manager"
+      error "(see the README), or rerun with --yes to let this script install them with sudo."
+      exit 1
     fi
   fi
   success "Python $(python3 -c 'import sys; print(".".join(map(str, sys.version_info[:3])))') with GTK 4 and libadwaita"
@@ -180,6 +200,8 @@ if [[ "$SKIP_DEPS" -eq 0 ]]; then
     if ask "Install uv with the official installer from astral.sh?"; then
       curl -LsSf https://astral.sh/uv/install.sh | sh
       export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+    else
+      info "Most distributions package uv (e.g. apt/dnf/pacman install uv)."
     fi
   fi
   if have uv; then
@@ -195,6 +217,16 @@ fi
 latest_release() {
   git ls-remote --tags --refs "$REPO_URL" 'v*' 2>/dev/null \
     | sed -n 's#.*refs/tags/v\([0-9][0-9.]*\)$#\1#p' | sort -V | tail -n 1
+}
+
+# A release tag must carry a valid SSH signature by a key in allowed_signers,
+# and the signed tag object must have the tag's name (no renamed old tags).
+verify_release() { # repo-dir tag allowed-signers-file
+  local out
+  out="$(LC_ALL=C git -C "$1" -c gpg.ssh.allowedSignersFile="$3" -c gpg.minTrustLevel=fully \
+         verify-tag "refs/tags/$2" 2>&1)" || { printf '%s\n' "$out" >&2; return 1; }
+  [[ "$out" == *'Good "git" signature for '* ]] || { printf '%s\n' "$out" >&2; return 1; }
+  git -C "$1" cat-file tag "refs/tags/$2" | sed -n '1,/^$/p' | grep -xF "tag $2" >/dev/null
 }
 
 if [[ -n "$BRANCH" ]]; then
@@ -214,8 +246,27 @@ fi
 step "Fetching UmbrielMod ($REF)"
 if [[ -d "$APP_DIR/.git" ]]; then
   if [[ "$CHANNEL" == "release" ]]; then
-    git -C "$APP_DIR" fetch --depth 1 --force origin tag "$REF"
-    git -C "$APP_DIR" reset --hard "$REF"
+    # The signing keys of the installed version are the trust anchor; copy
+    # them before anything of the new version is checked out.
+    signers=""
+    if [[ -f "$APP_DIR/data/allowed_signers" ]]; then
+      signers="$(mktemp)"
+      cp "$APP_DIR/data/allowed_signers" "$signers"
+    fi
+    # no --force: a tag that exists locally is never replaced silently
+    git -C "$APP_DIR" fetch --depth 1 origin tag "$REF"
+    if [[ -n "$signers" ]]; then
+      if ! verify_release "$APP_DIR" "$REF" "$signers"; then
+        rm -f "$signers"
+        error "$REF is not signed by a trusted key – not installed."
+        exit 1
+      fi
+      rm -f "$signers"
+      success "$REF is signed by a trusted key"
+    else
+      warn "This installation predates signed releases; $REF is installed without a signature check."
+    fi
+    git -C "$APP_DIR" reset --hard "refs/tags/$REF"
   else
     git -C "$APP_DIR" fetch --depth 1 origin "$REF"
     git -C "$APP_DIR" reset --hard FETCH_HEAD
@@ -250,9 +301,17 @@ fi
 if have uv; then
   uv sync --quiet --no-dev --locked
 else
-  # A venv made by uv has no pip. Editable: the self-update needs the git checkout.
+  # A venv made by uv has no pip. The dependencies come pinned with their
+  # hashes from uv.lock; the checkout itself is put on the path instead of
+  # being built (that would fetch the build backend unverified), and stays a
+  # checkout because the self-update needs it.
   .venv/bin/python -m pip --version >/dev/null 2>&1 || .venv/bin/python -m ensurepip --upgrade
-  .venv/bin/python -m pip install --quiet -e .
+  reqs="$(mktemp)"
+  .venv/bin/python tools/locked_requirements.py uv.lock > "$reqs"
+  .venv/bin/python -m pip install --quiet --require-hashes --no-deps -r "$reqs"
+  rm -f "$reqs"
+  site="$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+  printf '%s\n' "$APP_DIR" > "$site/umbrielmod.pth"
 fi
 # from outside the checkout, or this would find the sources instead of the install
 (cd / && "$APP_DIR/.venv/bin/python" -c "import umbrielmod, tomlkit") || { error "Environment check failed"; exit 1; }
@@ -274,7 +333,22 @@ mkdir -p "$BIN_DIR" "$DESKTOP_DIR" "$ICON_DIR"
 } > "$BIN_DIR/umbrielmod"
 chmod +x "$BIN_DIR/umbrielmod"
 install -m 644 "$APP_DIR/data/io.github.umbrielmod.svg" "$ICON_DIR/io.github.umbrielmod.svg"
-sed "s|^Exec=.*|Exec=\"$BIN_DIR/umbrielmod\"|" "$APP_DIR/data/io.github.umbrielmod.desktop" > "$DESKTOP_DIR/io.github.umbrielmod.desktop"
+# Exec= as a quoted desktop-entry argument (no sed: the path may contain
+# characters sed would interpret): \ " ` $ are escaped, the string-level
+# escape doubles the backslashes, and % becomes %%.
+exec_path="$BIN_DIR/umbrielmod"
+exec_path="${exec_path//\\/\\\\\\\\}"
+exec_path="${exec_path//\"/\\\\\"}"
+exec_path="${exec_path//\`/\\\\\`}"
+exec_path="${exec_path//\$/\\\\\$}"
+exec_path="${exec_path//%/%%}"
+while IFS= read -r line || [[ -n "$line" ]]; do
+  if [[ "$line" == Exec=* ]]; then
+    printf 'Exec="%s"\n' "$exec_path"
+  else
+    printf '%s\n' "$line"
+  fi
+done < "$APP_DIR/data/io.github.umbrielmod.desktop" > "$DESKTOP_DIR/io.github.umbrielmod.desktop"
 if have update-desktop-database; then
   update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
 fi
@@ -289,7 +363,8 @@ esac
 
 step "Done"
 info "Start UmbrielMod from your launcher or run: umbrielmod"
-info "UmbrielMod updates itself on start (Menu → Update automatically);"
-info "you can also re-run this installer. Remove with --uninstall."
+info "UmbrielMod looks for signed updates and asks before installing one"
+info "(Menu → Check for updates automatically); you can also re-run this installer."
+info "Remove with --uninstall."
 
 }

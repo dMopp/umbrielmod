@@ -44,7 +44,7 @@ PAGES: list[tuple[str, str, str, object, str]] = [
     ("backups", N_("Backups"), "history", "backups", ""),
 ]
 
-UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks
+UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks (they only offer, never install)
 
 CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule"}
 
@@ -52,6 +52,8 @@ CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule"}
 class MainWindow(Adw.ApplicationWindow):
     _update_checked = False  # once per process, not again after a language switch
     _update_installed = ""
+    _update_offer: updater.UpdateInfo | None = None  # found by a check, installed only on request
+    _update_running = False
     _current: MainWindow | None = None  # timers outlive a window rebuilt for another language
 
     def __init__(self, app: Adw.Application, ctx: AppContext):
@@ -87,15 +89,21 @@ class MainWindow(Adw.ApplicationWindow):
         self.toasts.set_child(split)
         self.set_content(self.toasts)
         self._install_actions(app)
-        if preview.recover(ctx.cfg):  # a preview survived a crash: back to the real config
-            GLib.idle_add(lambda: self.toast(_("A leftover preview configuration was reset")) and False)
+        recovered = preview.recover(ctx.cfg)  # a preview survived a crash: back to the real config
+        if recovered is not None:
+            ok, msg = recovered
+            text = (_("A leftover preview configuration was reset") if ok else
+                    _("A leftover preview configuration could not be reset: {message}").format(message=msg))
+            GLib.idle_add(lambda: self.toast(text) and False)
         self._watch_files()
         self.connect("close-request", self._on_close)
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._update_state()
         if MainWindow._update_installed:
             self._show_update_banner(MainWindow._update_installed)
-        elif not MainWindow._update_checked and self._auto_update_enabled():
+        elif MainWindow._update_offer is not None:
+            self._offer_update(MainWindow._update_offer)
+        if not MainWindow._update_checked and self._update_checks_enabled():
             MainWindow._update_checked = True
             GLib.timeout_add_seconds(2, lambda: MainWindow._current.check_updates(quiet=True) and False)
             # long-running sessions: look again every few hours
@@ -128,7 +136,7 @@ class MainWindow(Adw.ApplicationWindow):
         if updater.is_managed():
             upd = Gio.Menu()
             upd.append(_("Check for updates"), "win.check-updates")
-            upd.append(_("Update automatically"), "win.auto-update")
+            upd.append(_("Check for updates automatically"), "win.auto-update")
             menu.append_section(None, upd)
         menu.append(_("About UmbrielMod"), "win.about")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))
@@ -158,8 +166,8 @@ class MainWindow(Adw.ApplicationWindow):
                                  button_label=_("Reload (discards changes)"))
         self.banner.connect("button-clicked", lambda *_: self.reload(force=True))
         tv.add_top_bar(self.banner)
-        self.update_banner = Adw.Banner(button_label=_("Restart now"))
-        self.update_banner.connect("button-clicked", lambda *_: self.restart())
+        self.update_banner = Adw.Banner()
+        self.update_banner.connect("button-clicked", lambda *_: self._on_update_banner())
         tv.add_top_bar(self.update_banner)
         tv.set_content(self.stack)
         self.content_page = Adw.NavigationPage(title="", child=tv)
@@ -275,7 +283,8 @@ class MainWindow(Adw.ApplicationWindow):
         add("refresh-docs", self.refresh_docs)
         add("about", self.about)
         add("check-updates", lambda: self.check_updates(quiet=False))
-        auto = Gio.SimpleAction.new_stateful("auto-update", None, GLib.Variant("b", self._auto_update_enabled()))
+        # the setting keeps its old name; it now only controls the checks
+        auto = Gio.SimpleAction.new_stateful("auto-update", None, GLib.Variant("b", self._update_checks_enabled()))
 
         def toggle_auto(action, _param):
             value = not action.get_state().get_boolean()
@@ -368,7 +377,8 @@ class MainWindow(Adw.ApplicationWindow):
 
     # ----------------------------------------------------------------- self-update
 
-    def _auto_update_enabled(self) -> bool:
+    def _update_checks_enabled(self) -> bool:
+        """Look for updates on start and every few hours? (Never installs.)"""
         return (updater.is_managed() and settings.get("auto_update", True) is not False
                 and os.environ.get("UMBRIELMOD_NO_UPDATE") != "1")
 
@@ -377,7 +387,7 @@ class MainWindow(Adw.ApplicationWindow):
         win = MainWindow._current
         if win is None or MainWindow._update_installed:
             return False
-        if win._auto_update_enabled():
+        if win._update_checks_enabled():
             win.check_updates(quiet=True)
         return True
 
@@ -393,37 +403,97 @@ class MainWindow(Adw.ApplicationWindow):
                 GLib.idle_add(lambda: self.toast(_("Updated to {version}").format(version=current)) and False)
 
     def check_updates(self, quiet: bool):
+        """Look for a newer version and offer it in the banner. Never installs:
+        that needs a click on "Install" (``install_update``)."""
         if not updater.is_managed():
             return
         if not quiet:
             self.toast(_("Checking for updates…"))
 
         def work():
+            info = updater.check()
+            GLib.idle_add(done, info)
+
+        def done(info):
+            win = MainWindow._current or self  # the window may have been rebuilt meanwhile
+            if info is None or not info.available:
+                if not quiet:
+                    win.toast(_("Could not check for updates") if info is None else _("UmbrielMod is up to date"))
+            elif not MainWindow._update_installed:
+                win._offer_update(info)
+            return False
+
+        threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def _update_label(info: updater.UpdateInfo) -> str:
+        if info.channel == "release":
+            return info.remote
+        return f"{info.ref} ({info.remote[:7]})"
+
+    def _offer_update(self, info: updater.UpdateInfo):
+        MainWindow._update_offer = info
+        self.update_banner.set_title(esc(_("Update {version} available").format(version=self._update_label(info))))
+        self.update_banner.set_button_label(_("Install"))
+        self.update_banner.set_revealed(True)
+
+    def _on_update_banner(self):
+        if MainWindow._update_installed:
+            self.restart()
+        elif MainWindow._update_offer is not None:
+            self.install_update(MainWindow._update_offer)
+
+    def install_update(self, info: updater.UpdateInfo):
+        """Install an offered update – only ever called from the user's click."""
+        if info.channel == "release":
+            self._run_update(info, allow_unsigned=False)
+            return
+        dlg = Adw.AlertDialog(
+            heading=_("Install an unsigned development build?"),
+            body=_("You follow the branch {branch}. Its builds are not signed: UmbrielMod cannot check who "
+                   "made them, and installing runs their install script. Only continue if you trust "
+                   "every commit on this branch.").format(branch=info.ref))
+        dlg.add_response("cancel", _("Cancel"))
+        dlg.add_response("install", _("Install anyway"))
+        dlg.set_response_appearance("install", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.set_default_response("cancel")
+        dlg.set_close_response("cancel")
+        dlg.connect("response", lambda _d, r: r == "install" and self._run_update(info, allow_unsigned=True))
+        dlg.present(self)
+
+    def _run_update(self, info: updater.UpdateInfo, *, allow_unsigned: bool):
+        if MainWindow._update_running:
+            return
+        MainWindow._update_running = True
+        self.update_banner.set_revealed(False)
+        self.toast(_("Installing an UmbrielMod update…"))
+
+        def work():
             with updater.update_lock() as free:
-                if not free:  # already running in this or another window
+                if not free:  # another instance is installing
+                    GLib.idle_add(done, False, _("Another UmbrielMod window is already installing an update."))
                     return
-                info = updater.check()
-                if info is None or not info.available:
-                    GLib.idle_add(lambda: (not quiet and self.toast(
-                        _("Could not check for updates") if info is None else _("UmbrielMod is up to date"))) and False)
-                    return
-                GLib.idle_add(lambda: self.toast(_("Installing an UmbrielMod update…")) and False)
-                ok, log = updater.apply(info)
-                GLib.idle_add(done, ok, log)
+                ok, log = updater.apply(info, allow_unsigned=allow_unsigned)
+            GLib.idle_add(done, ok, log)
 
         def done(ok, log):
-            win = MainWindow._current or self  # the window may have been rebuilt meanwhile
+            MainWindow._update_running = False
+            win = MainWindow._current or self
             if ok:
+                MainWindow._update_offer = None
                 MainWindow._update_installed = updater.summary()
                 win._show_update_banner(MainWindow._update_installed)
             else:
+                win._offer_update(info)
                 win.error_dialog(_("Update failed"), log[-4000:])
+            return False
 
         threading.Thread(target=work, daemon=True).start()
 
     def _show_update_banner(self, summary: str):
         self.update_banner.set_title(esc(_("UmbrielMod was updated ({version}). Restart to use it.").format(
             version=summary)))
+        self.update_banner.set_button_label(_("Restart now"))
         self.update_banner.set_revealed(True)
 
     def restart(self):

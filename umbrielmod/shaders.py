@@ -197,6 +197,51 @@ class UnsafeEffect(OSError):
 # commands (`keybinds`, `general.autostart`, `scratchpad[].spawn_when_empty`).
 EFFECT_TABLES = {"effects", "include"}
 ACTIVATION_TABLES = ("effects", "animation")
+# What an activation example (config.toml next to an effect) may set, with the
+# expected value type: the effect slots, the animation switch and, per event,
+# the effect and its timing. Everything else is dropped.
+ACTIVATION_SLOTS = {slot: str for slot in SLOT_KINDS}
+ACTIVATION_EVENT_KEYS = {"effect": str, "enabled": bool, "duration_ms": int, "curve": str, "style": str}
+_EVENT_RE = re.compile(r"[a-z][a-z0-9_]*")
+
+
+def safe_file(path: Path, base: Path) -> bool:
+    """A regular file, not a symlink, whose real path lies inside ``base``.
+
+    Catalogue content is untrusted: a symlinked README or preview image must
+    not make UmbrielMod read (and show or copy) a file from elsewhere."""
+    try:
+        return (not path.is_symlink() and path.is_file()
+                and path.resolve().is_relative_to(base.resolve()))
+    except (OSError, ValueError):
+        return False
+
+
+def _typed(value, kind: type) -> bool:
+    # bool is an int subclass: an int key must not accept true/false
+    return isinstance(value, kind) and (kind is bool or not isinstance(value, bool))
+
+
+def filter_activation(data: dict) -> dict:
+    """Only the whitelisted activation keys of ``data`` (see ACTIVATION_SLOTS)."""
+    out: dict = {}
+    effects = {k: v for k, v in _table(data, "effects").items()
+               if k in ACTIVATION_SLOTS and _typed(v, ACTIVATION_SLOTS[k]) and v}
+    if effects:
+        out["effects"] = effects
+    animation: dict = {}
+    for key, value in _table(data, "animation").items():
+        if key == "enabled":
+            if isinstance(value, bool):
+                animation[key] = value
+        elif isinstance(value, dict) and _EVENT_RE.fullmatch(key):
+            event = {k: v for k, v in value.items()
+                     if k in ACTIVATION_EVENT_KEYS and _typed(v, ACTIVATION_EVENT_KEYS[k])}
+            if event:
+                animation[key] = event
+    if animation:
+        out["animation"] = animation
+    return out
 
 
 _HEADING_RE = re.compile(r"^#\s+(.+)$", re.M)
@@ -215,6 +260,13 @@ class Effect:
     @property
     def dir(self) -> Path:
         return self.root / self.rel
+
+    def _file(self, name: str) -> Path | None:
+        """``name`` in the effect directory, if it is a safe regular file."""
+        path = self.dir / name
+        if self.dir.is_symlink() or not self.dir.resolve().is_relative_to(self.root.resolve()):
+            return None
+        return path if safe_file(path, self.dir) else None
 
     @property
     def effect_toml(self) -> Path:
@@ -238,19 +290,19 @@ class Effect:
     @property
     def shader_paths(self) -> list[Path]:
         out = []
-        base = self.dir.resolve()
         for p in self.presets.values():
             shader = p.get("shader")
-            if isinstance(shader, str) and shader:
-                path = (self.dir / shader).resolve()
-                if path.is_relative_to(base):
-                    out.append(path)
+            if isinstance(shader, str) and shader and not shader.startswith("~"):
+                path = self._file(shader)
+                if path is not None:
+                    out.append(path.resolve())
         return out
 
     @property
     def readme(self) -> str:
+        path = self._file("README.md")
         try:
-            return (self.dir / "README.md").read_text(encoding="utf-8", errors="replace")
+            return path.read_text(encoding="utf-8", errors="replace") if path else ""
         except OSError:
             return ""
 
@@ -273,14 +325,14 @@ class Effect:
     @property
     def preview(self) -> Path | None:
         for name in ("preview.png", "preview.gif", "preview.jpg"):
-            if (self.dir / name).exists():
-                return self.dir / name
+            path = self._file(name)
+            if path is not None:
+                return path
         return None
 
     @property
     def animated_preview(self) -> Path | None:
-        gif = self.dir / "preview.gif"
-        return gif if gif.exists() else None
+        return self._file("preview.gif")
 
     def animation_durations(self) -> dict[str, int]:
         """event → duration_ms from the activation example (defaults 250)."""
@@ -305,9 +357,9 @@ class Effect:
     @property
     def activation(self) -> dict:
         """The activation example (config.toml next to the effect), limited
-        to selecting effects."""
-        data = _read_toml(self.dir / "config.toml")
-        return {k: v for k, v in data.items() if k in ACTIVATION_TABLES}
+        to selecting effects (see filter_activation)."""
+        path = self._file("config.toml")
+        return filter_activation(_read_toml(path)) if path else {}
 
     @property
     def license_files(self) -> list[Path]:
@@ -315,7 +367,7 @@ class Effect:
         licenses = self.root.resolve() / "LICENSES"
         for m in _LICENSE_RE.finditer(self.readme):
             p = (self.dir / m.group(1)).resolve()
-            if p.is_relative_to(licenses) and p.is_file() and p not in out:
+            if p.is_relative_to(licenses) and safe_file(p, licenses) and p not in out:
                 out.append(p)
         return out
 
@@ -342,6 +394,8 @@ def unsafe_reason(effect: Effect, _seen: set[Path] | None = None) -> str:
     seen.add(toml)
     if not toml.is_relative_to(root):
         return "effect.toml is outside the collection"
+    if effect.dir.is_symlink() or effect.effect_toml.is_symlink() or not effect.dir.resolve().is_relative_to(root):
+        return "effect directory or effect.toml is a symlink"
     extra = set(_read_toml(effect.effect_toml)) - EFFECT_TABLES
     if extra:
         return f"effect.toml sets {', '.join(sorted(extra))}"
@@ -350,6 +404,8 @@ def unsafe_reason(effect: Effect, _seen: set[Path] | None = None) -> str:
         shader = preset.get("shader")
         if isinstance(shader, str) and (shader.startswith("~") or not (effect.dir / shader).resolve().is_relative_to(base)):
             return f"shader outside the effect: {shader}"
+        if isinstance(shader, str) and (effect.dir / shader).is_symlink():
+            return f"shader is a symlink: {shader}"
     for inc in effect.includes:
         target = (effect.dir / inc).resolve()
         if inc.startswith("~") or not target.is_relative_to(root):

@@ -1,17 +1,20 @@
 name: Release
 
-# Creates a GitHub release for every vX.Y.Z tag that has a CHANGELOG section.
-# When a release pull request (tools/release.sh) is merged, the version on main
-# has a CHANGELOG section but no tag yet: the tag is created on main first.
-# Runs on tag pushes and on pushes to main, so releases for tags whose commit
-# predates this workflow (e.g. v0.1.0) are created as well. Idempotent.
+# Publishes a GitHub release for every vX.Y.Z tag that has a CHANGELOG section
+# and no release yet. Tags are made and signed by the maintainer
+# (tools/release.sh --tag X.Y.Z); this workflow never creates tags. Before a
+# release is published its tag must carry a valid SSH signature by a key in
+# data/allowed_signers on main, and the signed tag object must have the tag's
+# name – an unsigned or wrongly signed tag fails the job.
+# Idempotent: releases that exist are skipped, missing ones are caught up
+# (also via "Run workflow").
 on:
   push:
-    branches: [main]
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write  # gh release create
 
 concurrency:
   group: releases
@@ -24,28 +27,32 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - name: Publish missing releases
+          persist-credentials: false
+      - name: Verify tags and publish missing releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --quiet origin main
+          git fetch --quiet --force --tags origin main
           git show origin/main:CHANGELOG.md > changelog.md
-          versions=$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' changelog.md | sort -V)
-          current=$(git show origin/main:umbrielmod/__init__.py | sed -n 's/^__version__ = "\(.*\)"/\1/p')
-          if ! git rev-parse -q --verify "refs/tags/v$current" >/dev/null \
-             && printf '%s\n' $versions | grep -qFx "$current"; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "v$current" -m "UmbrielMod $current" origin/main
-            git push origin "v$current"
-            echo "tagged v$current"
-          fi
+          # the trust anchor is main's list of signing keys, never the tag's own copy
+          git show origin/main:data/allowed_signers > "$RUNNER_TEMP/allowed_signers"
+          verify() {
+            out=$(LC_ALL=C git -c gpg.ssh.allowedSignersFile="$RUNNER_TEMP/allowed_signers" \
+                  -c gpg.minTrustLevel=fully verify-tag "refs/tags/$1" 2>&1) || { echo "$out"; return 1; }
+            echo "$out"
+            case "$out" in *'Good "git" signature for '*) ;; *) return 1 ;; esac
+            git cat-file tag "refs/tags/$1" | sed -n '1,/^$/p' | grep -xF "tag $1" >/dev/null
+          }
+          mapfile -t versions < <(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' changelog.md | sort -V)
           latest=$(git tag --list 'v*' | sed 's/^v//' | sort -V | tail -n 1)
-          for v in $versions; do
+          for v in "${versions[@]}"; do
             tag="v$v"
             git rev-parse -q --verify "refs/tags/$tag" >/dev/null || continue
             if gh release view "$tag" >/dev/null 2>&1; then continue; fi
+            if ! verify "$tag"; then
+              echo "::error::$tag is not signed by a key in data/allowed_signers"; exit 1
+            fi
             code=$(git show "$tag:umbrielmod/__init__.py" | sed -n 's/^__version__ = "\(.*\)"/\1/p')
             if [ "$code" != "$v" ]; then
               echo "::error::$tag contains version $code"; exit 1
@@ -56,3 +63,7 @@ jobs:
               || gh release view "$tag" >/dev/null
             echo "published $tag"
           done
+          # a pushed tag must verify even when its release exists already
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && ! verify "$GITHUB_REF_NAME"; then
+            echo "::error::$GITHUB_REF_NAME is not signed by a key in data/allowed_signers"; exit 1
+          fi

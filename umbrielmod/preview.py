@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import os
 import re
+import stat
+import tempfile
 from pathlib import Path
 
 from . import config as cfgmod
@@ -41,16 +43,47 @@ def is_active(cfg: cfgmod.Config) -> bool:
     return os.path.realpath(active_config(cfg)) == os.path.realpath(cfg.main.abs_path)
 
 
-def recover(cfg: cfgmod.Config) -> bool:
-    """Undo a preview left behind by a crash. Returns True if one was found."""
+def recover(cfg: cfgmod.Config) -> tuple[bool, str] | None:
+    """Undo a preview left behind by a crash.
+
+    Returns None when there was none, else (ok, message). If Umbriel cannot
+    switch back, the preview file stays (Umbriel may still be using it) and
+    the next start tries again."""
     path = preview_path(cfg)
-    if not path.exists():
-        return False
+    if not path.exists() and not path.is_symlink():
+        return None
     # back to what the compositor was started with – not to the edited file,
     # which may be another config (`umbrielmod -c other.toml`)
-    umbriel.config_replace(str(active_config(cfg)))
-    path.unlink(missing_ok=True)
-    return True
+    ok, msg = umbriel.config_replace(str(active_config(cfg)))
+    if not ok:
+        return False, msg
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        return False, str(exc)
+    return True, ""
+
+
+def _write_private(target: Path, text: str, like: Path) -> None:
+    """Write ``target`` atomically with the permissions of ``like`` (at most
+    0600 when ``like`` cannot be read). A symlink at ``target`` is replaced,
+    not followed."""
+    try:
+        mode = stat.S_IMODE(like.stat().st_mode)
+    except OSError:
+        mode = 0o600
+    fd, tmp = tempfile.mkstemp(prefix=f"{target.name}.", suffix=".tmp", dir=target.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            os.fchmod(fh.fileno(), mode & 0o666)
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, target)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
 
 
 def _loaded_presets(cfg: cfgmod.Config) -> set[str]:
@@ -103,7 +136,8 @@ class PreviewSession:
 
     def _load(self) -> tuple[bool, str]:
         target = preview_path(self.cfg)
-        target.write_text(self.cfg.main.real_path.read_text(encoding="utf-8"), encoding="utf-8")
+        original = self.cfg.main.real_path
+        _write_private(target, original.read_text(encoding="utf-8"), original)
         tmp = cfgmod.TomlFile(target)
         if self.palette is not None:
             # include a copy of the effect with `palette` overridden instead of the original
@@ -131,7 +165,7 @@ class PreviewSession:
             tmp.set(("window_rule", idx, "default_floating_size_px"), {"width": width, "height": height})
             tmp.set(("window_rule", idx, "default_position"), {"anchor": "center", "x": 0, "y": 0})
             tmp.set(("window_rule", idx, "default_focused"), True)
-        target.write_text(tmp.as_string(), encoding="utf-8")
+        _write_private(target, tmp.as_string(), original)
         ok, msg = umbriel.validate(str(target))
         if not ok:
             target.unlink(missing_ok=True)
@@ -201,8 +235,15 @@ def _palette_copy(effect: shaders.Effect, palette: bool) -> Path:
 
     dest = paths.cache_home() / "umbrielmod" / "preview-effect"
     shutil.rmtree(dest, ignore_errors=True)
-    shutil.copytree(effect.dir, dest, ignore=shutil.ignore_patterns("*.png", "*.gif", "*.md"))
+    dest.mkdir(parents=True)
+    # only the effect's own regular files: a symlink in the catalogue must not
+    # copy a file from elsewhere into the preview
+    for f in effect.dir.iterdir():
+        if f.suffix in (".toml", ".glsl") and f.name != "config.toml" and shaders.safe_file(f, effect.dir):
+            shutil.copy2(f, dest / f.name)
     toml = dest / "effect.toml"
+    if not toml.is_file():
+        raise OSError(f"{effect.rel}: effect.toml is not a regular file")
     doc = tomlkit.parse(toml.read_text(encoding="utf-8"))
     inc = doc.get("include")
     if inc is not None:  # companion includes are relative to the original directory

@@ -1,5 +1,10 @@
+import os
+import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from umbrielmod import updater
 
@@ -75,3 +80,230 @@ def test_release_channel_compares_tags(tmp_path: Path, monkeypatch):
 
 def test_parse_version_orders_numerically():
     assert updater.parse_version("0.10.0") > updater.parse_version("v0.9.9") > updater.parse_version("0.9")
+
+
+# ------------------------------------------------------------------ signed releases
+#
+# A throw-away SSH key made in tmp_path signs the tags; never a key of the user.
+
+CLEAN_GIT = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+def keygen(path: Path) -> Path:
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", str(path)], check=True)
+    return path
+
+
+def signers_line(key: Path, principal: str = "release@test") -> str:
+    return f'{principal} namespaces="git" ' + " ".join(Path(f"{key}.pub").read_text().split()[:2]) + "\n"
+
+
+def sgit(*args, cwd, key: Path | None = None) -> str:
+    """git with an isolated configuration, signing with ``key`` if given."""
+    opts = ["-c", "user.name=t", "-c", "user.email=release@test", "-c", "commit.gpgsign=false",
+            "-c", "tag.gpgsign=false", "-c", "gpg.format=ssh"]
+    if key is not None:
+        opts += ["-c", f"user.signingkey={key}"]
+    return subprocess.run(["git", *opts, *args], cwd=cwd, check=True, capture_output=True, text=True,
+                          env=dict(os.environ, **CLEAN_GIT)).stdout.strip()
+
+
+class Release:
+    """A source repo, its bare remote and an installation checked out at v0.1.0.
+    Every install.sh records in ``ran`` that it was executed."""
+
+    def __init__(self, tmp: Path):
+        self.tmp = tmp
+        self.key = keygen(tmp / "release_key")
+        self.foreign = keygen(tmp / "foreign_key")
+        self.ran = tmp / "install-ran"
+        self.src = tmp / "src"
+        self.remote = tmp / "remote.git"
+        self.src.mkdir()
+        sgit("init", "-q", "-b", "main", cwd=self.src)
+        self.commit("0.1.0", signers_line(self.key))
+        sgit("tag", "-s", "-m", "UmbrielMod 0.1.0", "v0.1.0", cwd=self.src, key=self.key)
+        sgit("clone", "-q", "--bare", str(self.src), str(self.remote), cwd=tmp)
+        self.app = tmp / "app"
+        sgit("clone", "-q", "--depth", "1", "--branch", "v0.1.0", f"file://{self.remote}", str(self.app), cwd=tmp)
+
+    def commit(self, version: str, signers: str) -> None:
+        (self.src / "data").mkdir(exist_ok=True)
+        (self.src / "data" / "allowed_signers").write_text(signers)
+        (self.src / "install.sh").write_text(f"#!/bin/bash\necho {version} >> '{self.ran}'\n")
+        sgit("add", "-A", cwd=self.src)
+        sgit("commit", "-qm", version, cwd=self.src)
+
+    def publish(self, *refs: str) -> None:
+        sgit("push", "-q", "--force", str(self.remote), *refs, cwd=self.src)
+
+    def apply(self, tag: str = "v0.2.0", **kw):
+        return updater.apply(updater.UpdateInfo("release", tag, "0.1.0", tag[1:]), self.app, **kw)
+
+
+@pytest.fixture
+def release(tmp_path):
+    if shutil.which("ssh-keygen") is None:
+        pytest.skip("needs ssh-keygen")
+    return Release(tmp_path)
+
+
+def test_signed_release_is_installed(release):
+    release.commit("0.2.0", signers_line(release.key))
+    sgit("tag", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    release.publish("main", "v0.2.0")
+    ok, log = release.apply()
+    assert ok, log
+    assert 'Good "git" signature for release@test' in log
+    assert release.ran.read_text() == "0.2.0\n"
+
+
+def test_unsigned_release_is_refused(release):
+    release.commit("0.2.0", signers_line(release.key))
+    sgit("tag", "-a", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src)
+    release.publish("main", "v0.2.0")
+    ok, log = release.apply()
+    assert not ok and "not signed by a trusted key" in log
+    assert not release.ran.exists()
+
+
+def test_release_signed_with_a_foreign_key_is_refused(release):
+    # the new version trusts the foreign key itself – that must not count:
+    # the trust anchor is the installed version's allowed_signers
+    release.commit("0.2.0", signers_line(release.foreign))
+    sgit("tag", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.foreign)
+    release.publish("main", "v0.2.0")
+    ok, log = release.apply()
+    assert not ok and "not signed by a trusted key" in log
+    assert not release.ran.exists()
+
+
+def test_manipulated_tag_is_refused(release):
+    release.commit("0.2.0", signers_line(release.key))
+    sgit("tag", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    good = sgit("rev-parse", "HEAD", cwd=release.src)
+    release.commit("evil", signers_line(release.key))
+    evil = sgit("rev-parse", "HEAD", cwd=release.src)
+    # same signature, but the tag now points to another commit
+    tag = sgit("cat-file", "tag", "v0.2.0", cwd=release.src).replace(f"object {good}", f"object {evil}")
+    forged = subprocess.run(["git", "mktag"], cwd=release.src, input=tag + "\n", check=True, capture_output=True,
+                            text=True, env=dict(os.environ, **CLEAN_GIT)).stdout.strip()
+    sgit("tag", "-f", "v0.2.0", forged, cwd=release.src)
+    release.publish("main", "v0.2.0")
+    ok, log = release.apply()
+    assert not ok and "not signed by a trusted key" in log
+    assert not release.ran.exists()
+
+
+def test_old_signed_tag_under_a_new_name_is_refused(release):
+    # v0.1.0's validly signed tag object, pushed as v0.3.0
+    obj = sgit("rev-parse", "v0.1.0", cwd=release.src)
+    sgit("update-ref", "refs/tags/v0.3.0", obj, cwd=release.src)
+    release.publish("v0.3.0")
+    ok, log = release.apply("v0.3.0")
+    assert not ok and "not v0.3.0" in log
+    assert not release.ran.exists()
+
+
+def test_existing_local_tag_is_not_overwritten(release):
+    release.commit("0.2.0", signers_line(release.key))
+    sgit("tag", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    release.publish("main", "v0.2.0")
+    sgit("fetch", "-q", "--depth", "1", "origin", "tag", "v0.2.0", cwd=release.app)
+    before = sgit("rev-parse", "v0.2.0", cwd=release.app)
+    # the remote tag is replaced afterwards (signed, even): the fetch must not take it
+    release.commit("0.2.0-other", signers_line(release.key))
+    sgit("tag", "-f", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    release.publish("main", "v0.2.0")
+    ok, log = release.apply()
+    assert not ok and "clobber" in log
+    assert sgit("rev-parse", "v0.2.0", cwd=release.app) == before
+    assert not release.ran.exists()
+
+
+def test_installation_without_trust_anchor_refuses(release):
+    (release.app / "data" / "allowed_signers").unlink()
+    release.commit("0.2.0", signers_line(release.key))
+    sgit("tag", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    release.publish("main", "v0.2.0")
+    ok, log = release.apply()
+    assert not ok and "allowed_signers" in log
+    assert not release.ran.exists()
+
+
+def test_branch_channel_is_only_installed_on_request(release):
+    release.commit("dev", signers_line(release.key))
+    release.publish("main")
+    info = updater.UpdateInfo("branch", "main", "x", sgit("rev-parse", "HEAD", cwd=release.src))
+    ok, log = updater.apply(info, release.app)
+    assert not ok and "not signed" in log and not release.ran.exists()
+    ok, log = updater.apply(info, release.app, allow_unsigned=True)
+    assert ok, log
+    assert release.ran.read_text() == "dev\n"
+
+
+def test_check_never_installs(release, monkeypatch):
+    release.commit("0.2.0", signers_line(release.key))
+    sgit("tag", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    release.publish("main", "v0.2.0")
+    monkeypatch.setenv("UMBRIELMOD_MANAGED", "1")
+    monkeypatch.delenv("UMBRIELMOD_CHANNEL", raising=False)
+    monkeypatch.setattr("umbrielmod.__version__", "0.1.0")
+    monkeypatch.setattr(updater, "apply", lambda *a, **k: pytest.fail("check() must not install"))
+    info = updater.check(release.app)
+    assert info.available and info.ref == "v0.2.0"
+    assert not release.ran.exists()
+
+
+@pytest.mark.gtk
+def test_window_check_updates_only_offers(monkeypatch):
+    from umbrielmod import window
+
+    info = updater.UpdateInfo("release", "v9.0.0", "0.1.0", "9.0.0")
+    monkeypatch.setattr(updater, "is_managed", lambda *a: True)
+    monkeypatch.setattr(updater, "check", lambda *a, **k: info)
+    monkeypatch.setattr(updater, "apply", lambda *a, **k: pytest.fail("a check must not install"))
+
+    class Thread:  # run the background work right away
+        def __init__(self, target, daemon=False):
+            self.target = target
+
+        def start(self):
+            self.target()
+
+    monkeypatch.setattr(window, "threading", SimpleNamespace(Thread=Thread))
+    monkeypatch.setattr(window, "GLib", SimpleNamespace(idle_add=lambda f, *a: f(*a)))
+    monkeypatch.setattr(window.MainWindow, "_current", None)
+    monkeypatch.setattr(window.MainWindow, "_update_installed", "")
+    offered = []
+    stub = SimpleNamespace(toast=lambda _m: None, _offer_update=offered.append)
+    window.MainWindow.check_updates(stub, quiet=True)
+    window.MainWindow.check_updates(stub, quiet=False)
+    assert offered == [info, info]
+
+
+@pytest.mark.parametrize("signed", [True, False])
+def test_installer_verifies_the_tag_before_switching(release, signed):
+    """install.sh --install --skip-deps (what the updater runs) on an existing
+    checkout: the tag must verify against the installed allowed_signers."""
+    data = release.tmp / "data-home"
+    app = data / "umbrielmod"
+    sgit("clone", "-q", "--depth", "1", "--branch", "v0.1.0", f"file://{release.remote}", str(app), cwd=release.tmp)
+    release.commit("0.2.0", signers_line(release.key))
+    if signed:
+        sgit("tag", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    else:
+        sgit("tag", "-a", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src)
+    release.publish("main", "v0.2.0")
+    before = sgit("rev-parse", "HEAD", cwd=app)
+    env = dict(os.environ, **CLEAN_GIT, HOME=str(release.tmp / "home"), XDG_DATA_HOME=str(data),
+               UMBRIELMOD_REPO=f"file://{release.remote}")
+    proc = subprocess.run(["bash", str(Path(updater.ROOT) / "install.sh"), "--install", "--skip-deps",
+                           "--version", "0.2.0"], env=env, capture_output=True, text=True, timeout=120)
+    out = proc.stdout + proc.stderr
+    if signed:  # verified and switched; the fake release has no Python project, so the setup fails after that
+        assert "v0.2.0 is signed by a trusted key" in out, out
+        assert sgit("rev-parse", "HEAD", cwd=app) != before
+    else:
+        assert proc.returncode != 0 and "not signed by a trusted key" in out, out
+        assert sgit("rev-parse", "HEAD", cwd=app) == before

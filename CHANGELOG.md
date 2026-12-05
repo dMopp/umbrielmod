@@ -12,6 +12,20 @@ that section into the next version.
 
 ### Changed
 
+- **Updates are no longer installed automatically.** UmbrielMod still looks for
+  a new release on start and every six hours, but only shows "Update X.Y.Z
+  available" with an *Install* button; nothing is installed before you click
+  it. The menu entry is now *Check for updates automatically* (the old setting
+  is kept). Development builds (`install.sh --branch …`) are unsigned and are
+  only installed after an explicit warning.
+- Releases are tagged by the maintainer with a signed tag
+  (`tools/release.sh --tag X.Y.Z`); the Release workflow no longer creates
+  tags and only publishes a release whose tag signature verifies.
+- `install.sh --install` (and any run without a terminal) no longer answers
+  "yes" by itself: installing system packages with sudo or uv from astral.sh
+  needs `--yes` or a typed answer. Without it the installer stops with a hint,
+  or for uv suggests the distribution's package and falls back to
+  `python3 -m venv`. Updates from within UmbrielMod need neither.
 - UmbrielMod checks at start that GTK is 4.12 or newer and libadwaita 1.7 or
   newer, and explains what to update instead of failing later with an error
   about a missing function.
@@ -51,6 +65,41 @@ that section into the next version.
   field within a second and a half was merged into the step before.
 - Raw text or a backup that is not valid TOML no longer leaves an empty undo
   step behind or clears redo.
+- A preview left behind by a crash is only deleted once Umbriel has switched
+  back to the real configuration; if that fails, UmbrielMod says so and tries
+  again on the next start.
+
+### Security
+
+- **Signed releases.** An update is installed only if its release tag carries a
+  valid SSH signature by a key in `data/allowed_signers`, and that list comes
+  from the *installed* version, never from the new one. The signed tag must
+  have the name of the release, a tag that already exists locally is never
+  replaced, and the installer checks the signature again before switching to
+  the new version. Unsigned, foreign-signed or altered tags are refused with a
+  message.
+  **Upgrade path:** 0.6.1 is the first signed release. Installations of 0.6.0
+  and older still fetch it with their old updater (which does not check
+  signatures); from 0.6.1 on every update is verified. If you want to check
+  0.6.1 yourself, verify its tag as described in the README before updating.
+- The installer's pip fallback (used when uv is missing) installs the
+  dependencies pinned with their hashes from `uv.lock`
+  (`pip install --require-hashes`) and no longer builds the project, which
+  fetched the build backend unverified.
+- The live preview writes its copy of the configuration atomically with the
+  permissions of the original instead of a world-readable file, and replaces a
+  symlink at that path instead of writing through it.
+- Catalogue effects: symlinked READMEs, preview images, shaders, activation
+  examples and effect directories are no longer read or copied (also not into
+  the palette preview), and the activation example may only set the effect
+  slots and the animation keys `effect`, `enabled`, `duration_ms`, `curve` and
+  `style`.
+- Texts shown in status pages (start-up errors, the shader download hint) are
+  escaped, so a path or message with `<` or `&` cannot inject markup.
+- `install.sh` ignores a relative `XDG_DATA_HOME` (as the XDG spec and
+  UmbrielMod itself do) and refuses a relative `HOME`, so `--uninstall` can no
+  longer delete a directory relative to the current one; the desktop entry is
+  written without passing the install path through `sed`.
 
 ## [0.6.0] - 2026-11-09
 

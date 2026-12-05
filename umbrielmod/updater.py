@@ -9,10 +9,14 @@ with one ``git ls-remote`` against the install's origin:
 * ``branch`` channel (``install.sh --branch main``): the branch head is
   compared with the installed commit.
 
-When something newer exists it runs the *new* version's
-``install.sh --install --skip-deps``, exactly as re-running the curl command
-would. The running app keeps working (all modules are already imported); a
-restart picks up the new version.
+A check only reports what it found; nothing is installed without the user
+clicking "Install". ``apply()`` then fetches the release tag, verifies its SSH
+signature against ``data/allowed_signers`` of the *installed* version (the
+trust anchor, never the file from the new tag) and only then runs the new
+version's ``install.sh --install --skip-deps``. Development builds from the
+branch channel are not signed; they are only installed on an explicit request
+(``allow_unsigned``) after a warning. The running app keeps working (all
+modules are already imported); a restart picks up the new version.
 """
 
 from __future__ import annotations
@@ -27,10 +31,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import paths
+from .i18n import _
 
 ROOT = Path(__file__).resolve().parent.parent
 _ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
 RELEASE_TAG = re.compile(r"v\d+(\.\d+)*")
+SIGNERS = Path("data") / "allowed_signers"  # release signing keys, relative to the install
 
 
 @dataclass
@@ -138,22 +144,71 @@ def check(root: Path = ROOT, timeout: float = 10) -> UpdateInfo | None:
     return UpdateInfo("branch", br, local, remote)
 
 
-def apply(info: UpdateInfo, root: Path = ROOT) -> tuple[bool, str]:
-    """Fetch the new version and run its installer. Blocking; returns (ok, log)."""
+class VerificationError(Exception):
+    """A release tag without a valid signature from a trusted key."""
+
+
+def verify_tag(root: Path, tag: str, signers: Path) -> str:
+    """Check that the local tag ``tag`` is an annotated tag named ``tag``,
+    points to a commit and carries a valid SSH signature by a key listed in
+    ``signers``. Returns git's verification output; raises VerificationError."""
+    proc = _git(root, "-c", f"gpg.ssh.allowedSignersFile={signers}", "-c", "gpg.minTrustLevel=fully",
+                "verify-tag", f"refs/tags/{tag}")
+    output = (proc.stdout + proc.stderr).strip()
+    if proc.returncode != 0 or 'Good "git" signature for ' not in output:
+        raise VerificationError(output or "verify-tag failed")
+    # the tag name is part of the signed object: an old, validly signed tag
+    # pushed under a newer name must not pass as that newer release
+    header = _git(root, "cat-file", "tag", f"refs/tags/{tag}").stdout.split("\n\n", 1)[0].splitlines()
+    if f"tag {tag}" not in header or "type commit" not in header:
+        raise VerificationError(f"the signed tag object is not {tag}")
+    return output
+
+
+def apply(info: UpdateInfo, root: Path = ROOT, *, allow_unsigned: bool = False) -> tuple[bool, str]:
+    """Fetch the new version and run its installer. Blocking; returns (ok, log).
+
+    A release is installed only if its tag verifies against the signing keys
+    of the installed version. The unsigned branch channel needs
+    ``allow_unsigned=True`` (an explicit user decision after a warning)."""
     log: list[str] = []
     try:
         if info.channel == "release":
-            fetch = _git(root, "fetch", "--depth", "1", "--force", "origin", "tag", info.ref, timeout=300)
-            script_ref = info.ref
+            if not RELEASE_TAG.fullmatch(info.ref):
+                return False, _("Not a release tag: {tag}").format(tag=info.ref)
+            # the trust anchor comes from the running installation, read
+            # before anything of the new version is on disk
+            try:
+                anchor = (root / SIGNERS).read_bytes()
+            except OSError:
+                return False, _("This installation has no list of release signing keys ({file}), so updates "
+                                "cannot be verified. Reinstall UmbrielMod with install.sh.").format(file=SIGNERS)
+            # no --force: a tag that already exists locally is never replaced
+            # silently; if the remote tag was changed the fetch fails
+            fetch = _git(root, "fetch", "--depth", "1", "origin", "tag", info.ref, timeout=300)
+            log.append(fetch.stdout + fetch.stderr)
+            if fetch.returncode != 0:
+                return False, "".join(log).strip()
+            with tempfile.NamedTemporaryFile(prefix="umbrielmod-signers-") as signers:
+                signers.write(anchor)
+                signers.flush()
+                try:
+                    log.append(verify_tag(root, info.ref, Path(signers.name)) + "\n")
+                except VerificationError as exc:
+                    return False, _("The release {tag} is not signed by a trusted key. The update was not "
+                                    "installed.").format(tag=info.ref) + "\n\n" + str(exc)
+            script_ref = f"refs/tags/{info.ref}^{{commit}}"
         else:
+            if not allow_unsigned:
+                return False, _("Development builds are not signed and are only installed on request.")
             fetch = _git(root, "fetch", "--depth", "1", "origin", info.ref, timeout=300)
+            log.append(fetch.stdout + fetch.stderr)
+            if fetch.returncode != 0:
+                return False, "".join(log).strip()
             script_ref = "FETCH_HEAD"
-        log.append(fetch.stdout + fetch.stderr)
-        if fetch.returncode != 0:
-            return False, "".join(log).strip()
         script = _git(root, "show", f"{script_ref}:install.sh").stdout
         if not script.startswith("#!"):
-            return False, "install.sh not found in the new version"
+            return False, _("install.sh not found in the new version")
         url = _git(root, "remote", "get-url", "origin").stdout.strip()
         with tempfile.NamedTemporaryFile("w", suffix=".sh", prefix="umbrielmod-install-", delete=False) as fh:
             fh.write(script)
