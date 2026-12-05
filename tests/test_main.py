@@ -31,3 +31,28 @@ def test_runtime_versions_are_read():
 
     gtk, adw = main.runtime_versions()
     assert gtk[0] == 4 and adw[0] == 1
+
+
+def test_version_problem_uses_the_saved_language(monkeypatch):
+    """Without --lang the message is in the language chosen in the app, not English."""
+    from umbrielmod import __main__ as main
+    from umbrielmod import i18n, settings
+
+    before = i18n.current_language()
+    seen = {}
+
+    class FakeApp:
+        def __init__(self, config_path, problem):
+            seen["problem"] = problem
+
+        def run(self, argv):
+            return 0
+
+    monkeypatch.setattr(settings, "get", lambda key, default=None: "de" if key == "language" else default)
+    monkeypatch.setattr(main, "runtime_versions", lambda: ((4, 10, 0), (1, 7, 0)))
+    monkeypatch.setattr(main, "App", FakeApp)
+    try:
+        assert main.main([]) == 1
+    finally:
+        i18n.load(before)
+    assert "braucht GTK 4.12 oder neuer" in seen["problem"], seen["problem"]

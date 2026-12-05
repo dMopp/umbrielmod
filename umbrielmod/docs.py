@@ -113,7 +113,7 @@ class _Matcher:
             if scoped:
                 return scoped
         if prefix:
-            scoped = [c for c in candidates if c.endswith("." + prefix.replace(".", ".") + "." + last) or self.parent_re[c].pattern.endswith(re.escape(prefix) + "$")]
+            scoped = [c for c in candidates if c.endswith("." + prefix + "." + last) or self.parent_re[c].pattern.endswith(re.escape(prefix) + "$")]
             if scoped:
                 return scoped
         return candidates if len(candidates) == 1 else []

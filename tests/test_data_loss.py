@@ -31,7 +31,7 @@ AUTOSTART = ("general", "autostart")
 def isolated(tmp_path, monkeypatch):
     for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x")):
         monkeypatch.setenv(var, str(tmp_path / name))
-    monkeypatch.setattr(umbriel, "validate", lambda path: (True, "ok"))
+    monkeypatch.setattr(umbriel, "check", lambda path: umbriel.Validation())
     monkeypatch.setattr(config.shutil, "which", lambda name: None)
 
 
@@ -103,6 +103,11 @@ def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
     w._watch_files = lambda: None
     w.error_dialog = lambda heading, message: w.errors.append(message)
     w.toast = w.toasts.append
+    w._save = lambda done, **kw: MainWindow._save(w, done, **kw)
+    w.banner = SimpleNamespace(set_revealed=lambda revealed: None)
+    w.asked = []  # (heading, response ids, callback, details) of each question
+    w._ask = lambda heading, body, responses, cb, **kw: w.asked.append(
+        (heading, [r for r, _label in responses], cb, kw.get("details", "")))
     return w
 
 

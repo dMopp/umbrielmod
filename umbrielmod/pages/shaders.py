@@ -189,17 +189,22 @@ class ShadersPage(Gtk.Box):
                 shaders.apply_activation(self.ctx.cfg, effect)
 
         self.ctx.edit(tf, do)
-        if self.window.save():
-            self.ctx.toast((_("{name} installed and activated") if activate else _("{name} installed")).format(name=effect.title))
-        else:
-            self.ctx.undo()
-            self.ctx.changed()
-            if not was_installed:  # nothing refers to the files: do not leave them behind
-                try:
-                    shaders.remove_files(installed)
-                except OSError:
-                    pass
-        self.window.refresh_all()
+
+        def saved(ok: bool) -> None:  # after any question saving asks (warnings, changes on disk)
+            if ok:
+                self.ctx.toast((_("{name} installed and activated") if activate
+                                else _("{name} installed")).format(name=effect.title))
+            else:
+                self.ctx.undo()
+                self.ctx.changed()
+                if not was_installed:  # nothing refers to the files: do not leave them behind
+                    try:
+                        shaders.remove_files(installed)
+                    except OSError:
+                        pass
+            self.window.refresh_all()
+
+        self.window.save(saved)
 
     def uninstall(self, effect: shaders.Effect):
         installed = shaders.load_effect(shaders.install_root(), shaders.installed_dir(effect))
@@ -220,7 +225,10 @@ class ShadersPage(Gtk.Box):
                 return
             self.ctx.edit(self.ctx.cfg.main, lambda: (shaders.clear_references(self.ctx.cfg, names),
                                                       shaders.remove_include(self.ctx.cfg, installed)))
-            if self.window.save():
+            self.window.save(saved)
+
+        def saved(ok: bool) -> None:  # after any question saving asks
+            if ok:
                 try:
                     shaders.remove_files(installed)
                     self.ctx.toast(_("{name} removed").format(name=effect.title))

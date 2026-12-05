@@ -167,6 +167,19 @@ def check_main_window(work: Path) -> None:
     assert bind.get("release") == "spawn notify-send up" and bind.get("cooldown_ms") == 200, bind
     assert win.save(), errors
 
+    # B13: Umbriel only warns about an unknown key; saving asks, "Save anyway" saves
+    ctx.set(ctx.cfg.main, ("general", "umbrielmod_unknown_key"), 1)
+    outcome: list[bool] = []
+    assert not win.save(outcome.append) and outcome == []
+    answer(win, "save")
+    assert outcome == [True] and "umbrielmod_unknown_key" in cfg_path.read_text(), (outcome, errors[1:])
+    # B5: changed on disk meanwhile: saving asks, "Overwrite" saves
+    ctx.delete(ctx.cfg.main, ("general", "umbrielmod_unknown_key"))
+    cfg_path.write_text(cfg_path.read_text() + "# elsewhere\n")
+    assert not win.save(outcome.append)
+    answer(win, "overwrite")
+    assert outcome == [True, True] and "umbrielmod_unknown_key" not in cfg_path.read_text(), errors
+
     # B4/B8: the preview belongs to the app and closes with the main window
     effect_dir = work / "repo" / "border" / "e"
     effect_dir.mkdir(parents=True)
@@ -182,6 +195,46 @@ def check_main_window(work: Path) -> None:
     assert preview.closed and PreviewWindow._open is None and preview._timers == set()
     assert app.get_windows() == []
     assert not (cfg_path.parent / ".umbrielmod-preview.toml").exists()
+
+
+def check_broken_start(work: Path) -> None:
+    """B14: a main config that is not valid TOML opens in the raw editor instead of a dead end."""
+    if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary
+        sys.exit(SKIP)
+    from umbrielmod.__main__ import App
+    from umbrielmod.window import MainWindow
+
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text("[general\nautostart = []\n")
+    app = App(cfg_path)
+    app.set_application_id("io.github.umbrielmod.smoketest")
+    app._lang_set = True
+    app.register(None)
+    app.do_activate()
+    spin(400)
+    win = MainWindow._current
+    assert win is not None and win.current_page_id() == "raw", win
+    raw = win._pages["raw"]
+    assert raw._text() == "[general\nautostart = []\n"
+    dlg = win.get_visible_dialog()
+    assert isinstance(dlg, Adw.AlertDialog) and "config.toml" in dlg.get_heading(), dlg
+    details = dlg.get_extra_child().get_child()
+    if isinstance(details, Gtk.Viewport):
+        details = details.get_child()
+    assert isinstance(details, Gtk.Label) and details.get_text(), details
+    details.grab_focus()  # what the dialog does when the window is active; GTK then selects all
+    spin()
+    selected, _start, _end = details.get_selection_bounds()
+    assert not selected, "the details must not open fully selected"
+    details.select_region(0, 4)  # selecting by hand (to copy) still works afterwards
+    spin()
+    assert details.get_selection_bounds()[0]
+    dlg.force_close()
+    spin()
+    raw.buffer.set_text("[general]\nautostart = []\n")
+    assert win.save() and cfg_path.read_text() == "[general]\nautostart = []\n"
+    assert not win.ctx.cfg.main.error
 
 
 def main() -> None:

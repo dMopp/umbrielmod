@@ -80,17 +80,19 @@ class App(Adw.Application):
             self._fatal(_("Could not read the Umbriel schema:\n{error}\n\nIs `umbriel` installed and on PATH?").format(error=exc))
             return
         cfg = Config(self.config_path)
-        if cfg.main.error:
-            self._fatal(_("{file} is not valid TOML:\n{error}").format(file=cfg.main.path, error=cfg.main.error))
-            return
         ctx = AppContext(cfg, schema, Docs.load(schema.revision))
         from .window import MainWindow
 
         try:
-            MainWindow(self, ctx).present()
+            win = MainWindow(self, ctx)
+            win.present()
         except Exception as exc:  # a window that cannot be built must not vanish silently
             traceback.print_exc()
             self._fatal(str(exc))
+            return
+        broken = next((f for f in cfg.files if f.error), None)
+        if broken is not None:  # start anyway: the raw editor is where it gets fixed
+            win.show_broken(broken)
 
     def _fatal(self, message: str):
         win = Adw.ApplicationWindow(application=self, title="UmbrielMod", default_width=520, default_height=260)

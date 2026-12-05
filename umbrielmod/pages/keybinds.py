@@ -62,16 +62,46 @@ def edited_bind(old_value, action: str, edited: dict):
     return compose_bind(action, {**opts, **edited})
 
 
-def find_conflicts(binds: dict) -> dict[str, list[str]]:
-    seen: dict[tuple, list[str]] = defaultdict(list)
-    for key, value in binds.items():
-        _action, opts = parse_bind(value)
-        seen[(normalize_combo(key), opts.get("submap", ""))].append(key)
+BindRef = tuple[str, str]  # (file label, key combination as written)
+
+
+def find_conflicts_in(sources: list[tuple[str, dict]]) -> dict[BindRef, list[BindRef]]:
+    """Conflicting binds across several files (``[(label, binds), ...]``, main file first)."""
+    seen: dict[tuple, list[BindRef]] = defaultdict(list)
+    for label, binds in sources:
+        for key, value in binds.items():
+            _action, opts = parse_bind(value)
+            seen[(normalize_combo(key), opts.get("submap", ""))].append((label, key))
     out = {}
-    for keys in seen.values():
-        if len(keys) > 1:
-            for k in keys:
-                out[k] = [o for o in keys if o != k]
+    for refs in seen.values():
+        if len(refs) > 1:
+            for ref in refs:
+                out[ref] = [o for o in refs if o != ref]
+    return out
+
+
+def find_conflicts(binds: dict) -> dict[str, list[str]]:
+    """Conflicting binds within one file."""
+    return {key: [k for _label, k in others] for (_label, key), others in find_conflicts_in([("", binds)]).items()}
+
+
+def describe_ref(ref: BindRef, here: str) -> str:
+    """``Mod+Q``, or ``Mod+Q (binds.toml)`` when it is in another file than ``here``."""
+    label, key = ref
+    return key if label == here else f"{key} ({label})"
+
+
+def bind_sources(cfg) -> list[tuple[str, dict]]:
+    """(label, binds) of every config file that has keybinds, the main file first."""
+    out = []
+    for f in cfg.files:
+        binds = f.get(("keybinds",)) or {}
+        if f is cfg.main or (isinstance(binds, dict) and binds):
+            try:
+                label = str(f.abs_path.relative_to(cfg.dir))
+            except ValueError:
+                label = str(f.path)
+            out.append((label, binds if isinstance(binds, dict) else {}))
     return out
 
 
@@ -115,7 +145,11 @@ class KeybindsPage(Gtk.Box):
             self.page.remove(g)
         self._groups.clear()
         binds = self._binds()
-        conflicts = find_conflicts(binds)
+        sources = bind_sources(self.ctx.cfg)
+        here = sources[0][0]
+        all_conflicts = find_conflicts_in(sources)
+        conflicts = {key: [describe_ref(o, here) for o in others]
+                     for (label, key), others in all_conflicts.items() if label == here}
         groups_of = {a.name: a.group for a in self.ctx.actions}
         desc_of = {a.name: a.description for a in self.ctx.actions}
         q = self.search.get_text().lower().strip()
@@ -129,11 +163,12 @@ class KeybindsPage(Gtk.Box):
                 continue
             grouped[groups_of.get(name, OTHER)].append((key, action, opts))
 
-        if conflicts:
+        if all_conflicts:
             warn = Adw.PreferencesGroup()
-            n = len(conflicts)
+            n = len(all_conflicts)
             row = Adw.ActionRow(title=esc(_("{n} key combinations conflict").format(n=n)),
-                                subtitle=esc(_("Same key with the same modifiers (order and spelling do not matter).")))
+                                subtitle=esc(_("Same key with the same modifiers (order and spelling do not matter), "
+                                               "also across included files.")))
             row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]))
             warn.add(row)
             self._push(warn)
@@ -150,16 +185,25 @@ class KeybindsPage(Gtk.Box):
                 g.add(self._row(key, action, opts, conflicts.get(key), desc_of))
             self._push(g)
 
-        for f in self.ctx.cfg.includes():
-            extra = f.get(("keybinds",)) or {}
-            if extra:
-                g = Adw.PreferencesGroup(title=esc(_("From {file}").format(file=f.path.name)),
+        for label, extra in sources[1:]:
+            rows = []
+            for key, value in extra.items():
+                conflict = all_conflicts.get((label, key))
+                if self.conflicts_only.get_active() and not conflict:
+                    continue
+                action, _opts = parse_bind(value)
+                r = Adw.ActionRow(title=esc(action))
+                r.add_prefix(keycaps(key))
+                if conflict:  # as subtitle: a read-only row shows no tooltips
+                    r.set_subtitle(esc(_("Conflicts with: {keys}").format(
+                        keys=", ".join(describe_ref(o, label) for o in conflict))))
+                    r.add_suffix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["error"]))
+                r.set_sensitive(False)
+                rows.append(r)
+            if rows:
+                g = Adw.PreferencesGroup(title=esc(_("From {file}").format(file=label)),
                                          description=_("Read-only"))
-                for key, value in extra.items():
-                    action, _opts = parse_bind(value)
-                    r = Adw.ActionRow(title=esc(action))
-                    r.add_prefix(keycaps(key))
-                    r.set_sensitive(False)
+                for r in rows:
                     g.add(r)
                 self._push(g)
         if not grouped:
@@ -377,12 +421,16 @@ class KeybindDialog(Adw.Dialog):
 
     def _check_conflict(self):
         combo = self.combo.get_text().strip()
-        binds = self.ctx.cfg.main.get(("keybinds",)) or {}
         norm = normalize_combo(combo) if combo else ""
-        others = [k for k in binds if k != self.key and normalize_combo(k) == norm and norm]
+        sources = bind_sources(self.ctx.cfg)
+        here = sources[0][0]
+        others = [((label, k), v) for i, (label, binds) in enumerate(sources) for k, v in binds.items()
+                  if norm and normalize_combo(k) == norm and not (i == 0 and k == self.key)]
         if others:
-            action, _opts = parse_bind(binds[others[0]])
-            self.conflict_row.set_title(esc(_("Already used: {key} → {action}").format(key=others[0], action=action)))
+            ref, value = others[0]
+            action, _opts = parse_bind(value)
+            self.conflict_row.set_title(esc(_("Already used: {key} → {action}").format(
+                key=describe_ref(ref, here), action=action)))
         self.conflict_row.set_visible(bool(others))
 
     def _save(self):
