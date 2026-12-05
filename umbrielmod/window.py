@@ -7,12 +7,24 @@ import sys
 import threading
 from collections.abc import Callable
 
-from gi.repository import Adw, Gio, GLib, Gtk, Pango
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
-from . import __version__, diff_dialog, diffview, i18n, preview, restart, runtime_overrides, settings, theme, updater
+from . import (
+    __version__,
+    diff_dialog,
+    diffview,
+    i18n,
+    preview,
+    restart,
+    runtime_overrides,
+    search,
+    settings,
+    theme,
+    updater,
+)
 from . import docs as docsmod
 from .context import AppContext
-from .diagnostics import Located, count_label
+from .diagnostics import Located, count_label, line_of
 from .i18n import N_, _
 from .live_check import LiveCheck
 
@@ -24,8 +36,21 @@ from .pages import preview_window as _preview_window  # used for PreviewWindow.c
 from .pages import raw as _raw  # noqa: F401
 from .pages import rules as _rules  # noqa: F401
 from .pages import shaders as _shaders_page  # noqa: F401
-from .pages.schema_page import SchemaPage
-from .widgets import diagnostics_list, doc_button, esc, find_shown_row, reveal_row, update_diagnostics
+from .pages.schema_page import SchemaPage, entry_summary, group_title
+from .schema import humanize
+from .umbriel import split_action
+from .widgets import (
+    diagnostics_list,
+    doc_button,
+    esc,
+    find_entry_row,
+    find_group,
+    find_option_row,
+    find_shown_row,
+    is_shown,
+    reveal_row,
+    update_diagnostics,
+)
 
 # (id, title, Tabler icon, sections or factory name, docs page)
 PAGES: list[tuple[str, str, str, object, str]] = [
@@ -126,6 +151,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._live = LiveCheck(ctx, self._raw_overrides)
         ctx.request_check = self._live.schedule
         ctx.show_diagnostic = self.show_diagnostic
+        ctx.show_location = self.show_location
         ctx.on_diagnostics(self._on_diagnostics)
         # runtime overrides (`umbriel config set`): asked on start, after saving, when the window
         # becomes active and from the menu – never polled
@@ -138,6 +164,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._ignore_monitor_until = 0.0
         self._check_deferred = False
         self._monitors: list[Gio.FileMonitor] = []
+        self._index: list[search.Entry] | None = None  # options and pages, built on the first search
+        self._index_entries: list[search.Entry] | None = None  # keybinds and rules, rebuilt after edits
 
         # every schema section must be reachable, even ones added after this was written
         missing = unassigned_sections(ctx.schema.sections())
@@ -194,6 +222,9 @@ class MainWindow(Adw.ApplicationWindow):
             box = Gtk.Box(spacing=12, margin_top=4, margin_bottom=4, margin_start=4)
             box.append(theme.icon(icon))
             box.append(Gtk.Label(label=_(title), xalign=0, hexpand=True))
+            row.changed_count = Gtk.Label(valign=Gtk.Align.CENTER, visible=False, margin_end=4,
+                                          css_classes=["dim-label", "changed-count"])
+            box.append(row.changed_count)
             row.badge = Gtk.Label(valign=Gtk.Align.CENTER, visible=False, margin_end=4, css_classes=["diag-badge"])
             box.append(row.badge)
             row.set_child(box)
@@ -207,6 +238,7 @@ class MainWindow(Adw.ApplicationWindow):
         menu.append(_("Refresh temporary changes"), "win.refresh-overrides")
         menu.append(_("Update schema and descriptions"), "win.refresh-docs")
         prefs = Gio.Menu()
+        prefs.append(_("Changed options only"), "win.changed-only")
         prefs.append(_("Show changes before saving"), "win.review-changes")
         menu.append_section(None, prefs)
         langs = Gio.Menu()
@@ -222,8 +254,199 @@ class MainWindow(Adw.ApplicationWindow):
         menu.append(_("About UmbrielMod"), "win.about")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))
         tv.add_top_bar(header)
-        tv.set_content(Gtk.ScrolledWindow(child=self.sidebar, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        tv.add_top_bar(self._search_bar())
+        self.side_stack = Gtk.Stack()
+        self.side_stack.add_named(Gtk.ScrolledWindow(child=self.sidebar, hscrollbar_policy=Gtk.PolicyType.NEVER),
+                                  "pages")
+        self.side_stack.add_named(Gtk.ScrolledWindow(child=self.results, hscrollbar_policy=Gtk.PolicyType.NEVER),
+                                  "results")
+        self.side_stack.add_named(Adw.StatusPage(icon_name="edit-find-symbolic", title=_("No matches"),
+                                                 description=_("Try a key such as layout.gap, or another word."),
+                                                 css_classes=["compact"]), "empty")
+        tv.set_content(self.side_stack)
         return Adw.NavigationPage(title="UmbrielMod", child=tv)
+
+    # ----------------------------------------------------------------- search
+
+    def _search_bar(self) -> Gtk.Widget:
+        """Search over every option (Ctrl+F) and the "Changed only" filter."""
+        self.search_entry = Gtk.SearchEntry(placeholder_text=_("Search options…"), hexpand=True)
+        self.search_entry.update_property([Gtk.AccessibleProperty.LABEL], [_("Search all options")])
+        self.search_entry.connect("search-changed", lambda *_a: self._on_search())
+        self.search_entry.connect("activate", lambda *_a: self._activate_result())
+        self.search_entry.connect("stop-search", lambda *_a: self.clear_search())
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self._on_search_key)
+        self.search_entry.add_controller(keys)
+        self.results = Gtk.ListBox(css_classes=["navigation-sidebar", "search-results"],
+                                   selection_mode=Gtk.SelectionMode.SINGLE)
+        self.results.update_property([Gtk.AccessibleProperty.LABEL], [_("Search results")])
+        self.results.connect("row-activated", lambda _lb, row: self.go_to(row.entry))
+        results_keys = Gtk.EventControllerKey()
+        results_keys.connect("key-pressed", self._on_results_key)
+        self.results.add_controller(results_keys)
+        self.filter_btn = Gtk.ToggleButton(icon_name="document-edit-symbolic", action_name="win.changed-only",
+                                           valign=Gtk.Align.CENTER,
+                                           tooltip_text=_("Changed only: show the options that differ from the "
+                                                          "default (set in a file, unsaved or temporary)"))
+        bar = Gtk.Box(spacing=6, margin_start=8, margin_end=8, margin_top=6, margin_bottom=2)
+        bar.append(self.search_entry)
+        bar.append(self.filter_btn)
+        return bar
+
+    def _search_index(self) -> list[search.Entry]:
+        if self._index is None:
+            titles = {pid: _(title) for pid, title, *_rest in PAGES}
+            info = search.PageInfo(page_for_section, lambda pid: titles.get(pid, pid), group_title,
+                                   [pid for pid, *_rest in PAGES])
+            self._index = (search.option_entries(self.ctx.schema, self.ctx.docs, info, humanize)
+                           + search.page_entries(info))
+        if self._index_entries is None:
+            titles = {pid: _(title) for pid, title, *_rest in PAGES}
+            desc = {a.name: a.description for a in self.ctx.actions}
+
+            def describe(action: str) -> str:
+                name, arg = split_action(action)
+                return f"{desc[name]} — {arg}" if desc.get(name) and arg else desc.get(name, "")
+
+            self._index_entries = (
+                search.keybind_entries(self.ctx.cfg, titles["keybinds"], describe)
+                + search.rule_entries(self.ctx.cfg, "window_rule", "window_rule", titles["window_rule"], entry_summary)
+                + search.rule_entries(self.ctx.cfg, "layer_rule", "layer_rule", titles["layer_rule"], entry_summary))
+        return self._index + self._index_entries
+
+    def focus_search(self) -> None:
+        self.split.set_show_content(False)  # a narrow window shows the sidebar
+        self.search_entry.grab_focus()
+        self.search_entry.select_region(0, -1)
+
+    def clear_search(self) -> None:
+        self.search_entry.set_text("")
+        self.side_stack.set_visible_child_name("pages")
+
+    def _on_search(self) -> None:
+        query = self.search_entry.get_text()
+        while (row := self.results.get_row_at_index(0)) is not None:
+            self.results.remove(row)
+        if not query.strip():
+            self.side_stack.set_visible_child_name("pages")
+            return
+        found = search.search(self._search_index(), query)
+        for entry in found:
+            self.results.append(self._result_row(entry))
+        self.results.select_row(self.results.get_row_at_index(0))
+        self.side_stack.set_visible_child_name("results" if found else "empty")
+
+    @staticmethod
+    def _result_row(entry: search.Entry) -> Gtk.ListBoxRow:
+        row = Gtk.ListBoxRow()
+        row.entry = entry
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=3, margin_bottom=3)
+        box.append(Gtk.Label(label=entry.title, xalign=0, ellipsize=Pango.EllipsizeMode.END))
+        where = Gtk.Label(label=entry.where, xalign=0, ellipsize=Pango.EllipsizeMode.END,
+                          css_classes=["dim-label", "caption"])
+        box.append(where)
+        if entry.kind != "page":
+            box.append(Gtk.Label(label=entry.key, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE,
+                                 css_classes=["dim-label", "caption", "monospace"]))
+        row.set_child(box)
+        row.set_tooltip_text("\n".join(t for t in (entry.key, entry.description) if t))
+        row.update_property([Gtk.AccessibleProperty.LABEL], [f"{entry.title}, {entry.where}"])
+        return row
+
+    def _on_search_key(self, _ctrl, keyval, _code, _state) -> bool:
+        """Up and Down choose a result while typing goes on in the entry."""
+        if keyval not in (Gdk.KEY_Down, Gdk.KEY_Up, Gdk.KEY_KP_Down, Gdk.KEY_KP_Up):
+            return False
+        if self.side_stack.get_visible_child_name() != "results":
+            return False
+        row = self.results.get_selected_row()
+        index = row.get_index() if row is not None else -1
+        index += 1 if keyval in (Gdk.KEY_Down, Gdk.KEY_KP_Down) else -1
+        target = self.results.get_row_at_index(max(index, 0))
+        if target is not None:
+            self.results.select_row(target)
+            adj = self.results.get_ancestor(Gtk.ScrolledWindow).get_vadjustment()
+            ok, rect = target.compute_bounds(self.results)
+            if ok:
+                adj.clamp_page(rect.get_y(), rect.get_y() + rect.get_height())
+        return True
+
+    def _on_results_key(self, _ctrl, keyval, _code, _state) -> bool:
+        """Escape in the result list ends the search, like in the entry."""
+        if keyval != Gdk.KEY_Escape:
+            return False
+        self.clear_search()
+        self.search_entry.grab_focus()
+        return True
+
+    def _activate_result(self) -> None:
+        row = self.results.get_selected_row() or self.results.get_row_at_index(0)
+        if row is not None and self.side_stack.get_visible_child_name() == "results":
+            self.go_to(row.entry)
+
+    def go_to(self, entry: search.Entry) -> None:
+        """Open the page of a search result and highlight its option, list or entry."""
+        row = self._row_of(entry.page)
+        if row is None:
+            return
+        self.sidebar.select_row(row)
+        page = self._pages.get(entry.page)
+        if self.current_page_id() != entry.page or page is None:
+            return  # the raw editor asks first what happens to the typed text
+        if entry.kind == "keybind" and hasattr(page, "search"):
+            page.search.set_text(entry.key)
+            return
+        target = self._target(page, entry)
+        if target is not None and not is_shown(target, page) and self.ctx.changed_only:
+            self.activate_action("win.changed-only", None)  # it is hidden by the filter
+            target = self._target(page, entry)
+        if target is not None:
+            reveal_row(target)
+
+    @staticmethod
+    def _target(page: Gtk.Widget, entry: search.Entry) -> Gtk.Widget | None:
+        if entry.kind == "rule":
+            return find_entry_row(page, entry.path, entry.file)
+        if entry.path:
+            found = find_option_row(page, entry.path)
+            if found is not None:
+                return found
+        if entry.group:
+            return find_group(page, entry.group)
+        return None
+
+    # ----------------------------------------------------------------- "changed only"
+
+    def _toggle_changed_only(self, action: Gio.SimpleAction, _param) -> None:
+        value = not action.get_state().get_boolean()
+        action.set_state(GLib.Variant("b", value))
+        self.ctx.changed_only = value
+        page = self._pages.get(self.current_page_id() or "")
+        if isinstance(page, SchemaPage):
+            page.apply_filter()
+        self._stale.update(pid for pid, p in self._pages.items() if isinstance(p, SchemaPage) and p is not page)
+        self._update_changed_counts()
+
+    def _update_changed_counts(self) -> None:
+        """While "Changed only" is on, each option page shows how many of its options differ."""
+        only = self.ctx.changed_only
+        changes = search.Changes(self.ctx.cfg, self.ctx.overrides) if only else None
+        specs = {pid: spec for pid, _t, _i, spec, _d in PAGES}
+        i = 0
+        while (row := self.sidebar.get_row_at_index(i)) is not None:
+            i += 1
+            spec = specs.get(row.page_id)
+            label = row.changed_count
+            if not only or not isinstance(spec, list):
+                label.set_visible(False)
+                continue
+            n = changes.count(search.page_paths(self.ctx.schema, spec))
+            label.set_label(str(n))
+            label.set_visible(True)
+            text = _("Changed options: {n}").format(n=n)
+            label.set_tooltip_text(text)
+            label.update_property([Gtk.AccessibleProperty.LABEL], [text])
 
     def _content(self) -> Adw.NavigationPage:
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
@@ -333,9 +556,11 @@ class MainWindow(Adw.ApplicationWindow):
         # would take the focus out of the field being edited); all others may
         # show old values, indices or text and must not act on them.
         self._mark_others_stale()
+        self._index_entries = None  # keybinds and rules may have changed
         self._update_state()
 
     def refresh_all(self):
+        self._index_entries = None
         cur = self.current_page_id()
         page = self._pages.get(cur)
         if page is not None and hasattr(page, "refresh"):
@@ -370,6 +595,10 @@ class MainWindow(Adw.ApplicationWindow):
         add("refresh-docs", self.refresh_docs)
         add("refresh-overrides", self.refresh_overrides)
         self.act_show_changes = add("show-changes", self.show_changes, ["<Control><Shift>d"])
+        add("search", self.focus_search, ["<Control>f"])
+        changed_only = Gio.SimpleAction.new_stateful("changed-only", None, GLib.Variant("b", self.ctx.changed_only))
+        changed_only.connect("activate", self._toggle_changed_only)
+        self.add_action(changed_only)
         add("about", self.about)
         add("check-updates", lambda: self.check_updates(quiet=False))
         # the setting keeps its old name; it now only controls the checks
@@ -410,6 +639,7 @@ class MainWindow(Adw.ApplicationWindow):
             files.append(raw.pending_file().path.name)
         names = ", ".join(files)
         self.title.set_subtitle(_("Unsaved: {files}").format(files=names) if dirty else str(self.ctx.cfg.main.path))
+        self._update_changed_counts()
         self._live.schedule()  # validate once the edits pause
 
     def undo(self):
@@ -966,6 +1196,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.overrides_banner.set_tooltip_text(runtime_overrides.summary(found) or None)
         self.overrides_banner.set_revealed(bool(found))
         self._update_row_hints()
+        self._update_changed_counts()
 
     def unset_all_overrides(self) -> None:
         """Banner "Unset all": asks first, the values set at runtime are gone afterwards."""
@@ -1032,6 +1263,15 @@ class MainWindow(Adw.ApplicationWindow):
         raw = self._pages.get("raw")
         if raw is not None and self.current_page_id() == "raw":
             raw.goto(item.diag.file, item.diag.line, item.diag.column)
+
+    def show_location(self, file: str, path: tuple) -> None:
+        """Open ``file`` in the raw editor at the line that sets ``path``."""
+        tf = self.ctx.cfg.file_for(file)
+        line = (line_of(tf.as_string(), path) if tf is not None else None) or 1
+        self.sidebar.select_row(self._row_of("raw"))
+        raw = self._pages.get("raw")
+        if raw is not None and self.current_page_id() == "raw":
+            raw.goto(file, line)
 
     # ----------------------------------------------------------------- file monitoring
 

@@ -105,6 +105,10 @@ Without Noctalia the regular libadwaita look is used.
 - **Runtime overrides** – values set with `umbriel config set` show at their
   option with *Unset*; *Try temporarily* (right click) applies a value without
   saving it.
+- **Search** – one field (Ctrl+F) finds every option by key, title or
+  description, pages, keybinds and rules, and jumps to the result.
+  *Changed options only* shows just what differs from Umbriel's default, with
+  a count per page.
 
 ## Configuration safety
 
@@ -121,7 +125,10 @@ Without Noctalia the regular libadwaita look is used.
   keeps your defaults instead of replacing them with only the changed options.
 - A file with a TOML syntax error is never overwritten; fix it first.
 - Values defined in included files (for example colours managed by Noctalia in
-  `noctalia.toml`) are shown read-only with their source.
+  `noctalia.toml`) are shown read-only with their source: *Open* shows the line
+  in the raw editor, *Set here* copies the value into the main file. As in
+  Umbriel, included files are applied first and the main file last, so a value
+  set in the main file always wins.
 - External edits (scripts, your editor) are detected and reloaded.
 - Umbriel watches its config, so saved changes apply immediately.
 

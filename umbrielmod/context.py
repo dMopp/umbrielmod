@@ -30,8 +30,11 @@ class AppContext:
         self._diagnostics_listeners: list[Callable[[], None]] = []
         self.request_check: Callable[[], None] = lambda: None  # validate soon (debounced)
         self.show_diagnostic: Callable[[Located], None] = lambda item: None  # go to its option or line
+        # the line that sets a key in a file, in the raw editor (file: real path, path: config path)
+        self.show_location: Callable[[str, tuple], None] = lambda file, path: None
         # runtime overrides of the running compositor (`umbriel config set`): config path -> active value
         self.overrides: dict[tuple[str, ...], object] = {}
+        self.changed_only = False  # schema pages show only options that differ from the default
         self._overrides_listeners: list[Callable[[], None]] = []
 
     # ----------------------------------------------------------------- lazy data

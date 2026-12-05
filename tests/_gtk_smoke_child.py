@@ -1509,6 +1509,159 @@ def check_diff_dialog(work: Path) -> None:
     spin()
 
 
+SEARCH_SCHEMA = {"options": RESTART_SCHEMA["options"] + [
+    {"path": "input", "type": "table"},
+    {"path": "input.touchpad", "type": "table"},
+    {"path": "input.touchpad.tap", "type": "bool", "default": True},
+    {"path": "window_rule", "type": "array_of_tables"},
+    {"path": "window_rule[].match", "type": "table"},
+    {"path": "window_rule[].match.app_id", "type": "string"},
+    {"path": "window_rule[].opacity", "type": "float", "default": 1.0},
+]}
+SEARCH_MAIN = ('[general]\nxwayland = false\n\n[layout]\ngap = 3\n\n'
+               '[[window_rule]]\nmatch.app_id = "kitty"\nopacity = 0.8\n\n[include]\nfiles = ["extra.toml"]\n')
+SEARCH_EXTRA = ('[layout]\ngap = 7\n\n[general]\nmod_key = "Alt"\n\n'
+                '[[window_rule]]\nmatch.app_id = "foot"\nopacity = 0.9\n')
+
+
+def check_global_search(work: Path) -> None:
+    """Search over all options with Ctrl+F, the jump to a result, "Changed only" and where a locked option is set."""
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.widgets import find_option_row, is_shown
+    from umbrielmod.window import MainWindow
+
+    umbriel.check = lambda path: umbriel.Validation([], "")
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(SEARCH_MAIN)
+    (cfg_path.parent / "extra.toml").write_text(SEARCH_EXTRA)
+    ctx = AppContext(Config(cfg_path), Schema(SEARCH_SCHEMA), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    win.present()
+    spin(300)
+
+    def go(pid: str) -> None:
+        win.sidebar.select_row(win._row_of(pid))
+        spin()
+
+    def buttons(row) -> dict[str, Gtk.Button]:
+        out = {}
+        for w in descendants(row):
+            if isinstance(w, Gtk.Button) and isinstance(w.get_child(), Adw.ButtonContent):
+                out[w.get_child().get_label()] = w
+        return out
+
+    def results() -> list:
+        return [win.results.get_row_at_index(i).entry for i in range(1000) if win.results.get_row_at_index(i)]
+
+    # ---- where a locked option comes from (#25)
+    go("general")
+    page = win._pages["general"]
+    mod = find_option_row(page, ("general", "mod_key"))
+    assert mod.has_css_class("locked-row") and mod.get_sensitive() and not mod.get_activatable()
+    assert "Set in extra.toml" in mod.get_subtitle(), mod.get_subtitle()
+    found = buttons(mod)
+    assert set(found) >= {"Open", "Set here"}, found
+    assert found["Open"].get_sensitive() and str(cfg_path.parent / "extra.toml") in found["Open"].get_tooltip_text()
+    assert "main file" in found["Open"].get_tooltip_text()
+    # the main file and the include both set layout.gap: the main file wins, nothing is locked
+    go("layout")
+    gap = find_option_row(win._pages["layout"], ("layout", "gap"))
+    assert not gap.has_css_class("locked-row") and gap.get_value() == 3 and "Set in" not in (gap.get_subtitle() or "")
+    # "Open" goes to the line in the raw editor
+    go("general")
+    found["Open"].emit("clicked")
+    spin()
+    raw = win._pages["raw"]
+    it = raw.buffer.get_iter_at_mark(raw.buffer.get_insert())
+    assert win.current_page_id() == "raw" and raw._current().path.name == "extra.toml" and it.get_line() + 1 == 5
+    # "Set here" copies the value into the main file, which wins from then on
+    go("general")
+    buttons(find_option_row(page, ("general", "mod_key")))["Set here"].emit("clicked")
+    spin()
+    assert ctx.cfg.main.get(("general", "mod_key")) == "Alt"
+    mod = find_option_row(page, ("general", "mod_key"))
+    assert not mod.has_css_class("locked-row") and mod.get_activatable() is not False
+    ctx.undo()
+    win.refresh_all()
+    spin()
+
+    # ---- search
+    assert app.get_accels_for_action("win.search") == ["<Control>f"]
+    win.activate_action("win.search", None)
+    spin()
+    assert win.search_entry.has_focus() or win.search_entry.get_focus_child() is not None
+    assert win.side_stack.get_visible_child_name() == "pages"  # an empty search shows no list
+    win.search_entry.set_text("gap")
+    spin(400)  # search-changed is debounced
+    assert win.side_stack.get_visible_child_name() == "results"
+    assert results()[0].key == "layout.gap", [e.key for e in results()]
+    assert win.results.get_selected_row().get_index() == 0
+    win._on_search_key(None, Gdk.KEY_Down, 0, 0)
+    assert win.results.get_selected_row().get_index() == 1 or len(results()) == 1
+    win._on_search_key(None, Gdk.KEY_Up, 0, 0)
+    assert win.results.get_selected_row().get_index() == 0
+    win.search_entry.emit("activate")  # Enter
+    spin(200)
+    target = find_option_row(win._pages["layout"], ("layout", "gap"))
+    assert win.current_page_id() == "layout" and target.has_css_class("diag-target")
+    # a rule entry of an included file
+    win.search_entry.set_text("foot")
+    spin(400)
+    rule = next(e for e in results() if e.kind == "rule")
+    assert rule.section == "extra.toml" and rule.path == ("window_rule", 0)
+    win.go_to(rule)
+    spin(200)
+    assert win.current_page_id() == "window_rule"
+    rows = [w for w in descendants(win._pages["window_rule"]) if getattr(w, "option_path", None) == ("window_rule", 0)
+            and w.has_css_class("locked-row")]
+    assert rows and rows[0].has_css_class("diag-target"), rows
+    # nothing found; Escape ends the search
+    win.search_entry.set_text("zzzz")
+    spin(400)
+    assert win.side_stack.get_visible_child_name() == "empty"
+    win.search_entry.emit("stop-search")
+    spin()
+    assert win.search_entry.get_text() == "" and win.side_stack.get_visible_child_name() == "pages"
+
+    # ---- "Changed only"
+    go("general")
+    win.activate_action("win.changed-only", None)
+    spin()
+    assert ctx.changed_only and win.filter_btn.get_active()
+    assert is_shown(find_option_row(page, ("general", "xwayland")), page)  # set in the main file
+    assert is_shown(find_option_row(page, ("general", "mod_key")), page)  # set in an include
+    assert not is_shown(find_option_row(page, ("general", "autostart")), page)
+    assert win._row_of("general").changed_count.get_label() == "2"
+    assert win._row_of("input").changed_count.get_label() == "0"
+    assert win._row_of("layout").changed_count.get_label() == "1"
+    go("input")
+    assert win._pages["input"]._empty.get_visible()  # a StatusPage instead of an empty page
+    # an unsaved change counts
+    ctx.set(ctx.cfg.main, ("input", "touchpad", "tap"), False)
+    spin()
+    assert win._row_of("input").changed_count.get_label() == "1"
+    ctx.undo()
+    win.refresh_all()
+    spin()
+    assert win._row_of("input").changed_count.get_label() == "0"
+    # going to an option the filter hides turns the filter off
+    win.search_entry.set_text("autostart")
+    spin(400)
+    win.go_to(results()[0])
+    spin(200)
+    assert not ctx.changed_only and not win._row_of("general").changed_count.get_visible()
+    assert is_shown(find_option_row(win._pages["general"], ("general", "autostart")), win._pages["general"])
+    win.close()
+    spin()
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():

@@ -89,8 +89,39 @@ that section into the next version.
   shows what it changes in the editor, with *Restore* and *Cancel*. The diff
   is highlighted with GtkSourceView when installed; the "+" and "−" at the
   start of each line stay, so colour is never the only hint.
+- **Search all options.** A search field above the page list (Ctrl+F) finds
+  any option by its key (`layout.gap`, also `window_rule.opacity`), its title,
+  its section or its description, in the chosen language and in Umbriel's
+  English wording, plus pages, keybinds and window and layer rules. Results
+  name the page and section; an exact key comes first, then keys starting
+  with the text, then titles, then descriptions. Up and Down choose a result,
+  Enter goes there and highlights the option, Escape ends the search.
+- **Changed options only.** A toggle next to the search field (and in the
+  menu) shows only the options that differ from Umbriel's default on the
+  option pages – set in the main file or an include, changed and not saved
+  yet, or set temporarily with `umbriel config set` – with the number of such
+  options next to each page. A page without any says so.
+- **Where a locked option is set.** An option set in an included file now says
+  "Set in noctalia.toml" in its row, with the full path and why it cannot be
+  edited here in the tooltip. *Open* goes to the line in the raw editor;
+  *Set here* copies the value into the main file, which then wins and can be
+  edited. Read-only list and map entries from included files have *Open* too,
+  and an option of an included file that a later file sets again says
+  "Overridden by …".
 
 ### Fixed
+
+- **Included files are applied in the order Umbriel applies them.** Umbriel
+  applies each file's includes first and the including file last, so the main
+  file wins. UmbrielMod did it the other way round: a value set both in the
+  main file and in an include was shown with the include's value (shader
+  palettes, for example), the include of an include won over the file
+  including it, and entries of window and layer rules from includes were
+  listed after the main file's although they come first. Now values, the
+  locked rows, rule lists (an empty list drops entries collected before it),
+  map entries, keybind conflicts (the same key in a later file replaces the
+  bind, it is no conflict) and the restart hint all follow Umbriel's order. A
+  test checks the order against `umbriel config validate`.
 
 - The General page no longer repeats the options of nearly every other page
   (Input, Layout, Animations …) below its own; it only takes sections that no

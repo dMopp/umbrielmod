@@ -137,7 +137,7 @@ def make_config(tmp_path, main: str, extra: str = "", nested: str = "") -> Confi
 
 def test_apply_order(tmp_path):
     cfg = make_config(tmp_path, "")
-    assert [f.path.name for f in restart.apply_order(cfg)] == ["nested.toml", "extra.toml", "config.toml"]
+    assert [f.path.name for f in cfg.apply_order()] == ["nested.toml", "extra.toml", "config.toml"]
 
 
 def test_pending_sees_unsaved_edits(tmp_path):
