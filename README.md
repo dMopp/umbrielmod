@@ -76,7 +76,9 @@ Without Noctalia the regular libadwaita look is used.
   `umbriel msg --help` including argument hints.
 - **Window rules, layer rules, workspaces, scratchpads, devices** – each entry
   shows only the keys it sets; add more from a searchable list, reorder,
-  duplicate, or create a rule from a currently open window.
+  duplicate, or create a rule from a currently open window (matching its app
+  ID, its title or both, with a preview of the regex) or open layer surface
+  (bar, dock, launcher – matching its namespace).
 - **Effects & shaders** – browse the
   [community shader collection](https://github.com/noctalia-dev/community-umbriel-shaders)
   with previews, install effects (including companion overlays and licence

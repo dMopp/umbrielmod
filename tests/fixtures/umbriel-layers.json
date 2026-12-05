@@ -1,0 +1,149 @@
+{
+  "ok": [
+    {
+      "anchor": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "exclusive_zone": -1,
+      "focused": false,
+      "h": 1620,
+      "keyboard_interactivity": "none",
+      "layer": "background",
+      "mapped": true,
+      "margin": {
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "top": 0
+      },
+      "namespace": "wallpaper",
+      "output": "HDMI-A-1",
+      "pid": 1000,
+      "w": 3840,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "anchor": [
+        "top",
+        "left",
+        "right"
+      ],
+      "exclusive_zone": 40,
+      "focused": false,
+      "h": 54,
+      "keyboard_interactivity": "none",
+      "layer": "top",
+      "mapped": true,
+      "margin": {
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "top": 0
+      },
+      "namespace": "bar-top",
+      "output": "HDMI-A-1",
+      "pid": 1001,
+      "w": 3840,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "anchor": [
+        "bottom",
+        "left",
+        "right"
+      ],
+      "exclusive_zone": 32,
+      "focused": false,
+      "h": 44,
+      "keyboard_interactivity": "none",
+      "layer": "top",
+      "mapped": true,
+      "margin": {
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "top": 0
+      },
+      "namespace": "bar-bottom",
+      "output": "HDMI-A-1",
+      "pid": 1002,
+      "w": 3840,
+      "x": 0,
+      "y": 1576
+    },
+    {
+      "anchor": [
+        "left"
+      ],
+      "exclusive_zone": 0,
+      "focused": false,
+      "h": 1620,
+      "keyboard_interactivity": "none",
+      "layer": "top",
+      "mapped": true,
+      "margin": {
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "top": 0
+      },
+      "namespace": "dock",
+      "output": "HDMI-A-1",
+      "pid": 1003,
+      "w": 156,
+      "x": 0,
+      "y": 4
+    },
+    {
+      "anchor": [
+        "top",
+        "left",
+        "right"
+      ],
+      "exclusive_zone": 40,
+      "focused": false,
+      "h": 54,
+      "keyboard_interactivity": "none",
+      "layer": "top",
+      "mapped": true,
+      "margin": {
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "top": 0
+      },
+      "namespace": "bar-top",
+      "output": "DP-1",
+      "pid": 1001,
+      "w": 2560,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "anchor": [],
+      "exclusive_zone": 0,
+      "focused": true,
+      "h": 600,
+      "keyboard_interactivity": "exclusive",
+      "layer": "overlay",
+      "mapped": true,
+      "margin": {
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "top": 0
+      },
+      "namespace": "launcher",
+      "output": "HDMI-A-1",
+      "pid": 1004,
+      "w": 800,
+      "x": 1520,
+      "y": 510
+    }
+  ]
+}

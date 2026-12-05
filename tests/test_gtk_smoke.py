@@ -71,7 +71,7 @@ def broadway(tmp_path_factory):
 
 
 @pytest.mark.parametrize("check", ["raw_pending", "raw_file_switch", "raw_discard", "main_window", "broken_start",
-                                   "restart_hint", "outputs_confirm", "diagnostics"])
+                                   "restart_hint", "outputs_confirm", "rules_from_open", "diagnostics"])
 def test_gtk(broadway, tmp_path, check):
     env = dict(broadway)
     for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x")):
