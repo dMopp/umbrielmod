@@ -596,10 +596,12 @@ def check_rules_from_open(work: Path) -> None:
     pick(button, 1)
     dlg = win.get_visible_dialog()
     assert isinstance(dlg, Adw.AlertDialog) and dlg.checks["app_id"].get_active(), "app ID is the default"
-    previews = [r.get_subtitle() for r in descendants(dlg.get_extra_child()) if isinstance(r, Adw.ActionRow)]
-    assert previews == [r"<tt>app_id = ^org\.example\.Browser$</tt>",
-                        r"<tt>title = ^Release notes \(v2\.0\) — Browser$</tt>",
-                        "<tt>app_id = ^org\\.example\\.Browser$\ntitle = ^Release notes \\(v2\\.0\\) — Browser$</tt>"], previews
+    # the monospace markup is not returned by every libadwaita version
+    previews = [r.get_subtitle().removeprefix("<tt>").removesuffix("</tt>")
+                for r in descendants(dlg.get_extra_child()) if isinstance(r, Adw.ActionRow)]
+    assert previews == [r"app_id = ^org\.example\.Browser$",
+                        r"title = ^Release notes \(v2\.0\) — Browser$",
+                        "app_id = ^org\\.example\\.Browser$\ntitle = ^Release notes \\(v2\\.0\\) — Browser$"], previews
     answer("create", "title")
     assert rules("window_rule") == [{"title": r"^Release notes \(v2\.0\) — Browser$"}], rules("window_rule")
     assert toasts[-1] == "Rule for window title “Release notes (v2.0) — Browser” created", toasts
