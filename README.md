@@ -149,6 +149,10 @@ first version needs Nix with flakes.
 - **UmbrielMod comes along.** The test session opens UmbrielMod on the copy
   with the build's options, focused and in front. There, previews, *Try* and
   the display-settings check act on the build itself; log out to get back.
+  It is always the UmbrielMod that wrote the start script, also when you open
+  it from a launcher in the session, never an older one on `PATH`. If that
+  one is gone (a `nix run` collected by the garbage collector), the script
+  says so and starts nothing.
 - **Removed cleanly.** *Remove* deletes the build; the next garbage collection
   frees it. Builds live in `~/.local/share/umbrielmod/builds/`.
 

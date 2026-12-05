@@ -9,7 +9,9 @@ command finds it through ``UMBRIEL_SOCKET``, else through
 ``$XDG_RUNTIME_DIR/umbriel-$WAYLAND_DISPLAY.sock``. Both are removed here, before
 any test or child process starts, so even a test that forgets to replace an
 ``umbriel msg``/``config set``/``config-replace`` call cannot change the running
-session. Tests that need a compositor start their own.
+session. Tests that need a compositor start their own. Variables of an
+UmbrielMod launcher or test session (``UMBRIELMOD_EXE``,
+``UMBRIELMOD_TEST_BUILD`` …) are removed too.
 
 Nor do they write to the home directory: every test gets its own
 ``XDG_CONFIG_HOME``, ``XDG_STATE_HOME``, ``XDG_CACHE_HOME`` and
@@ -26,7 +28,9 @@ import os
 
 import pytest
 
-SESSION_VARIABLES = ("UMBRIEL_SOCKET", "WAYLAND_DISPLAY", "WAYLAND_SOCKET")
+SESSION_VARIABLES = ("UMBRIEL_SOCKET", "WAYLAND_DISPLAY", "WAYLAND_SOCKET",
+                     # what a launcher or an Umbriel Test Drive session sets for UmbrielMod
+                     "UMBRIELMOD_EXE", "UMBRIELMOD_LAUNCHER", "UMBRIELMOD_TEST_BUILD", "UMBRIELMOD_AUTOSTARTED")
 for _name in SESSION_VARIABLES:
     os.environ.pop(_name, None)
 

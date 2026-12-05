@@ -54,9 +54,12 @@
 
           # One wrapper with both the GApps and the Python environment;
           # git is needed for the shader catalogue and the docs update.
+          # UMBRIELMOD_EXE: the Umbriel Test Drive starts exactly this UmbrielMod
+          # in a test session, not whichever one comes first on PATH.
           dontWrapGApps = true;
           preFixup = ''
-            makeWrapperArgs+=("''${gappsWrapperArgs[@]}" --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git ]})
+            makeWrapperArgs+=("''${gappsWrapperArgs[@]}" --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git ]}
+              --set UMBRIELMOD_EXE "$out/bin/umbrielmod")
           '';
 
           postInstall = ''

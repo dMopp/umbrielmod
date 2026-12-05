@@ -8,6 +8,7 @@ import re
 import select
 import shutil
 import socket
+import struct
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -705,6 +706,33 @@ def socket_path() -> str | None:
     if runtime and display:
         return os.path.join(runtime, f"umbriel-{display}.sock")
     return None
+
+
+def compositor_env(key: str) -> str | None:
+    """``key`` in the environment of the compositor this process talks to:
+    the process listening on its IPC socket, as the kernel reports it
+    (SO_PEERCRED), if it runs as this user. Only that one variable is read.
+    None without a compositor or without the variable. Connecting without a
+    request is fine: Umbriel closes such a connection quietly."""
+    path = socket_path()
+    peercred = getattr(socket, "SO_PEERCRED", None)
+    if not path or peercred is None:
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(1.0)
+            sock.connect(path)
+            creds = sock.getsockopt(socket.SOL_SOCKET, peercred, struct.calcsize("3i"))
+        pid, uid, _gid = struct.unpack("3i", creds)
+        if pid <= 0 or uid != os.getuid():
+            return None
+        with open(f"/proc/{pid}/environ", "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return None
+    prefix = key.encode() + b"="
+    return next((e[len(prefix):].decode("utf-8", "replace") for e in data.split(b"\0") if e.startswith(prefix)),
+                None)
 
 
 _MAX_REPLY = 1 << 20  # what the CLI accepts too

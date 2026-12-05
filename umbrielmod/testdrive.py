@@ -13,16 +13,22 @@ out-link is a garbage-collector root: the build survives
 * ``result`` – the out-link (only after a successful build);
 * ``config/`` – a writable copy of the whole configuration, includes included;
 * ``state/`` and ``cache/`` – Umbriel's own state and log of the test session;
-* ``start`` – a script with the start command, written once the build succeeded.
+* ``start`` – a script with the start command, written once the build succeeded;
+* ``bin/umbrielmod`` – runs the UmbrielMod that wrote ``start``.
 
 A build is never started by UmbrielMod. It shows the path of ``start`` to run
 from a TTY (where nothing can be pasted). The script runs the build's
 ``umbriel`` with ``-c`` on the copy, its own ``XDG_STATE_HOME``/
 ``XDG_CACHE_HOME`` (Umbriel keeps its log and the global-shortcut and
 input-capture grants there) and a D-Bus session of its own.
-UmbrielMod comes along: the compositor starts it with ``-s``, marked with
-``$UMBRIELMOD_AUTOSTARTED``, and it then brings its window to the front once
-(see ``focus_after_autostart``).
+UmbrielMod comes along, and always the very UmbrielMod that wrote the script
+(not whichever one comes first on ``PATH``, which may be an older one that
+would edit the real configuration): ``bin/umbrielmod`` in the build directory
+runs it by its absolute path, the script puts that ``bin`` first on ``PATH``
+(for launchers and desktop entries in the session) and checks that the command
+still exists before starting anything. The compositor starts it with ``-s``,
+marked with ``$UMBRIELMOD_AUTOSTARTED``, and it then brings its window to the
+front once (see ``focus_after_autostart``).
 ``start-umbriel`` is not used: on a systemd system it starts the
 ``umbriel.service`` unit, which runs the installed Umbriel and drops ``-c``.
 """
@@ -62,6 +68,8 @@ SESSION_ENV = "UMBRIELMOD_TEST_BUILD"
 SESSION_FILE = ".umbrielmod-test-session.toml"
 # set only on the UmbrielMod the test session starts itself (``umbriel -s``)
 AUTOSTART_ENV = "UMBRIELMOD_AUTOSTARTED"
+# the command of this very UmbrielMod, set by its launcher (the Nix wrapper, install.sh)
+EXE_ENV = "UMBRIELMOD_EXE"
 FOCUS_WAIT = 10.0  # seconds to wait for its window to appear in the compositor
 FOCUS_POLL = 0.25
 FOCUS_FOLLOW_UP = 3.0  # one more look, for autostart programs that map later and take the focus
@@ -401,22 +409,43 @@ class Build:
     def start_script(self) -> Path:
         return self.path / "start"
 
+    @property
+    def shim(self) -> Path:
+        """``bin/umbrielmod``: the UmbrielMod that wrote the start script, first
+        on the test session's ``PATH``."""
+        return self.path / "bin" / "umbrielmod"
+
     def write_start_script(self) -> bool:
         """Write ``start`` (a short path to type on a TTY instead of the long
-        command: no clipboard there) and the session file it starts with. An
-        unchanged script is left alone. False when it cannot be written."""
+        command: no clipboard there), the session file it starts with and the
+        ``bin/umbrielmod`` it puts first on ``PATH``, which runs this very
+        UmbrielMod. Unchanged files are left alone. False when one cannot be
+        written."""
         write_session_config(self)
+        launch = umbrielmod_launch()
+        shim = ("#!/bin/sh\n"
+                "# Umbriel Test Drive: the UmbrielMod that wrote ../start, for its test session.\n"
+                f'exec {launch.command()} "$@"\n')
+        gone = _("The UmbrielMod that wrote this script is gone:")
+        again = _("Open Umbriel Test Drive in the UmbrielMod to use; it writes this script again.")
         text = (f"#!/bin/sh\n"
                 f"# Umbriel Test Drive: starts build {self.id} (commit {self.sha}) on its configuration copy,\n"
                 f"# with its own state, log and D-Bus session, the autostart entries chosen for it\n"
                 f"# and UmbrielMod editing for it. Run it from a free text console.\n"
+                f"for need in {' '.join(shlex.quote(n) for n in (*launch.needs, str(self.shim)))}; do\n"
+                f'  if [ ! -e "$need" ]; then\n'
+                f"    printf '%s %s\\n%s\\n' {shlex.quote(gone)} \"$need\" {shlex.quote(again)} >&2\n"
+                f"    exit 1\n"
+                f"  fi\n"
+                f"done\n"
+                f"PATH={shlex.quote(str(self.shim.parent))}:$PATH\n"
+                f"export PATH\n"
                 f"exec {self.start_command()}\n")
         try:
-            if self.start_script.read_text(encoding="utf-8") == text and os.access(self.start_script, os.X_OK):
-                return True
-        except (OSError, UnicodeDecodeError):
-            pass
-        return _write_file(self.start_script, text, 0o755)
+            self.shim.parent.mkdir(exist_ok=True)
+        except OSError:
+            return False
+        return _write_if_changed(self.shim, shim) and _write_if_changed(self.start_script, text)
 
     def start_path(self) -> str:
         """The start script's path to type, with ``~`` for the home directory."""
@@ -436,7 +465,7 @@ class Build:
         env = [f"{SESSION_ENV}={self.path}", f"XDG_STATE_HOME={self.path / 'state'}",
                f"XDG_CACHE_HOME={self.path / 'cache'}"]
         argv = ["env", *env, "dbus-run-session", str(self.binary), "-c", str(self.session_config),
-                "-s", f"env {AUTOSTART_ENV}=1 {umbrielmod_command()}"]
+                "-s", f"env {AUTOSTART_ENV}=1 {shlex.quote(str(self.shim))}"]
         return shlex.join(argv)
 
     def nixos_snippet(self) -> str:
@@ -611,15 +640,71 @@ def remove_build(build: Build) -> None:
 # --------------------------------------------------------------------------- test session
 
 
+@dataclass(frozen=True)
+class Launch:
+    """How to start this very UmbrielMod again: the command, and the files it
+    needs (a store path can be collected, a checkout moved)."""
+    argv: tuple[str, ...]
+    needs: tuple[str, ...]
+
+    def command(self) -> str:
+        return shlex.join(self.argv)
+
+
+def umbrielmod_launch() -> Launch:
+    """The command that starts the UmbrielMod running now, by absolute paths:
+
+    1. ``$UMBRIELMOD_EXE``, set by its launcher (the Nix wrapper, install.sh);
+    2. ``$UMBRIELMOD_LAUNCHER`` (install.sh before ``UMBRIELMOD_EXE``) or the
+       program it was started as, when that is an ``umbrielmod`` (pip, uv, AUR);
+    3. started with ``python -m umbrielmod`` (a source checkout): this Python
+       with this package;
+    4. ``umbrielmod`` on ``PATH``;
+    5. this Python with this package.
+
+    Never one in a build's ``bin`` (it runs the one that wrote its script)."""
+    own = sys.argv[0] if sys.argv and os.path.basename(sys.argv[0]) == "umbrielmod" else None
+    for candidate in (os.environ.get(EXE_ENV), os.environ.get("UMBRIELMOD_LAUNCHER"), own):
+        if exe := _usable_program(candidate):
+            return Launch((exe,), (exe,))
+    module = _module_launch()
+    if sys.argv and os.path.realpath(sys.argv[0]) == module.needs[1]:
+        return module
+    path = os.pathsep.join(d for d in os.environ.get("PATH", "").split(os.pathsep) if d and not _in_builds(d))
+    if exe := _usable_program(shutil.which("umbrielmod", path=path)):
+        return Launch((exe,), (exe,))
+    return module
+
+
 def umbrielmod_command() -> str:
-    """How the test session starts UmbrielMod (``umbriel -s``, run by ``/bin/sh``):
-    the installed ``umbrielmod`` by its absolute path, else this Python with this
-    package (a source checkout)."""
-    found = shutil.which("umbrielmod")
-    if found:
-        return shlex.quote(os.path.abspath(found))
+    """The shell command of ``umbrielmod_launch()``."""
+    return umbrielmod_launch().command()
+
+
+def _module_launch() -> Launch:
     root = Path(__file__).resolve().parent.parent
-    return shlex.join(["env", f"PYTHONPATH={root}", sys.executable, "-m", "umbrielmod"])
+    return Launch(("env", f"PYTHONPATH={root}", sys.executable, "-m", "umbrielmod"),
+                  (sys.executable, str(root / "umbrielmod" / "__main__.py")))
+
+
+def _usable_program(path: str | None) -> str | None:
+    """``path`` made absolute, if it is an executable file outside the builds."""
+    if not path:
+        return None
+    path = os.path.abspath(os.path.expanduser(path))
+    if not os.path.isfile(path) or not os.access(path, os.X_OK) or _in_builds(path):
+        return None
+    return path
+
+
+def _in_builds(path: str) -> bool:
+    """``path`` lies in a build directory (its ``bin/umbrielmod`` runs another
+    UmbrielMod; taking it would make the next one run itself)."""
+    real = os.path.realpath(path)
+    dirs = [builds_dir()]
+    if value := os.environ.get(SESSION_ENV):  # the session's builds may live under another XDG_DATA_HOME
+        dirs.append(Path(value).parent)
+    return any(os.path.commonpath([real, os.path.realpath(d)]) == os.path.realpath(d) for d in dirs if d.is_absolute())
 
 
 def own_window(app_id: str, pid: int) -> dict | None:
@@ -763,6 +848,16 @@ def write_session_config(build: Build) -> bool:
     return _write_file(build.session_config, text, 0o644)
 
 
+def _write_if_changed(path: Path, text: str, mode: int = 0o755) -> bool:
+    """Write ``path`` unless it already holds ``text`` with ``mode``'s execute bit."""
+    try:
+        if path.read_text(encoding="utf-8") == text and (not mode & 0o111 or os.access(path, os.X_OK)):
+            return True
+    except (OSError, UnicodeDecodeError):
+        pass
+    return _write_file(path, text, mode)
+
+
 def _write_file(path: Path, text: str, mode: int) -> bool:
     """Write ``path`` atomically (a link there is replaced, never followed)."""
     tmp = path.with_name(f".{path.name}.tmp")
@@ -785,7 +880,9 @@ def session_build() -> Build | None:
     set by its start script), None outside one. Raises TestDriveError when the
     variable names no build that can be edited for: UmbrielMod must then not
     fall back to the real configuration, which the running build does not use."""
-    value = os.environ.get(SESSION_ENV)
+    # started in the session but without the variable (by a program that dropped
+    # it): the compositor this process talks to says whether it is a test build
+    value = os.environ.get(SESSION_ENV) or umbriel.compositor_env(SESSION_ENV)
     if not value:
         return None
     path = Path(value)

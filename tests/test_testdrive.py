@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import stat
 import subprocess
@@ -445,13 +446,17 @@ def test_start_script(fake_nix, tmp_path, monkeypatch):
     bindir = tmp_path / "fakebin"
     bindir.mkdir()
     (bindir / "dbus-run-session").write_text(
-        '#!/bin/sh\nprintf "%s\\n" "$UMBRIELMOD_TEST_BUILD" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$@"\n')
+        '#!/bin/sh\nprintf "%s\\n" "$UMBRIELMOD_TEST_BUILD" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" '
+        '"$(command -v umbrielmod)" "$@"\n')
     (bindir / "dbus-run-session").chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}:{os.environ['PATH']}")
     out = subprocess.run([str(script)], capture_output=True, text=True, timeout=30, check=True).stdout
+    # `umbrielmod` in the session (launchers, desktop entries) is the build's bin/umbrielmod
     assert out.splitlines() == [str(build.path), str(build.path / "state"), str(build.path / "cache"),
-                                str(build.binary), "-c", str(build.session_config),
-                                "-s", f"env UMBRIELMOD_AUTOSTARTED=1 {testdrive.umbrielmod_command()}"]
+                                str(build.shim), str(build.binary), "-c", str(build.session_config),
+                                "-s", f"env UMBRIELMOD_AUTOSTARTED=1 {shlex.quote(str(build.shim))}"]
+    assert build.shim.read_text().endswith(f'\nexec {testdrive.umbrielmod_command()} "$@"\n')
+    assert os.access(build.shim, os.X_OK)
     # the path to type, with ~ for the home directory
     monkeypatch.setenv("HOME", str(build.path.parent.parent))
     assert build.start_path() == f"~/{build.path.parent.name}/{build.id}/start"
@@ -583,16 +588,111 @@ def test_inside_a_test_session_the_build_is_the_compositor(tmp_path):
     assert not umbriel.in_test_session() and umbriel.session_binary() == umbriel.BINARY
 
 
-def test_umbrielmod_command(monkeypatch, tmp_path):
-    exe = tmp_path / "bin" / "umbrielmod"
-    exe.parent.mkdir()
-    exe.write_text("#!/bin/sh\n")
-    exe.chmod(0o755)
-    monkeypatch.setenv("PATH", str(exe.parent))
-    assert testdrive.umbrielmod_command() == str(exe)
+def _program(path: Path, body: str = "") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"#!/bin/sh\n{body}")
+    path.chmod(0o755)
+    return path
+
+
+def test_umbrielmod_launch_starts_this_very_umbrielmod(monkeypatch, tmp_path):
+    """Never just the first `umbrielmod` on PATH: that may be an older one,
+    which knows no test session and would edit the real configuration."""
+    on_path = _program(tmp_path / "system" / "umbrielmod")
+    monkeypatch.setenv("PATH", str(on_path.parent))
+    monkeypatch.setattr(sys, "argv", ["/usr/lib/python3/pytest"])
+    exe = _program(tmp_path / "store" / "bin" / "umbrielmod")
+    starter = _program(tmp_path / "local" / "bin" / "umbrielmod")
+    entry = _program(tmp_path / "venv" / "bin" / "umbrielmod")
+
+    def launch():
+        return testdrive.umbrielmod_launch()
+
+    # 1. what its launcher says (Nix wrapper, install.sh)
+    monkeypatch.setenv("UMBRIELMOD_EXE", str(exe))
+    monkeypatch.setenv("UMBRIELMOD_LAUNCHER", str(starter))
+    monkeypatch.setattr(sys, "argv", [str(entry)])
+    assert launch() == testdrive.Launch((str(exe),), (str(exe),))
+    # 2. an older install.sh starter, then the program it was started as
+    monkeypatch.setenv("UMBRIELMOD_EXE", str(tmp_path / "gone"))  # collected: skipped, not trusted
+    assert launch().argv == (str(starter),)
+    monkeypatch.delenv("UMBRIELMOD_LAUNCHER")
+    assert launch().argv == (str(entry),)
+    # 3. `python -m umbrielmod` from a checkout: this Python with this package, not the one on PATH
+    main = Path(testdrive.__file__).resolve().parent / "__main__.py"
+    monkeypatch.setattr(sys, "argv", [str(main)])
+    module = launch()
+    assert module.argv[:2] == ("env", f"PYTHONPATH={main.parent.parent}")
+    assert module.argv[2:] == (sys.executable, "-m", "umbrielmod")
+    assert module.needs == (sys.executable, str(main))
+    # 4. not recognisable: PATH, then this Python
+    monkeypatch.setattr(sys, "argv", ["/usr/lib/python3/pytest"])
+    assert launch().argv == (str(on_path),)
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    cmd = testdrive.umbrielmod_command()  # a source checkout: this Python with this package
-    assert cmd.startswith("env PYTHONPATH=") and cmd.endswith(" -m umbrielmod")
+    assert launch() == module
+    # a build's bin/umbrielmod is never taken: it runs another one, or would run itself
+    shim = _program(testdrive.builds_dir() / "pr-1-abcdef0" / "bin" / "umbrielmod")
+    monkeypatch.setenv("PATH", f"{shim.parent}:{on_path.parent}")
+    assert launch().argv == (str(on_path),)
+    monkeypatch.setenv("UMBRIELMOD_EXE", str(shim))
+    monkeypatch.setattr(sys, "argv", [str(shim)])
+    assert launch().argv == (str(on_path),)
+    assert testdrive.umbrielmod_command() == shlex.quote(str(on_path))
+
+
+def test_start_script_refuses_when_its_umbrielmod_is_gone(monkeypatch, tmp_path):
+    exe = _program(tmp_path / "result" / "bin" / "umbrielmod",
+                   'printf "%s\\n" "ran $UMBRIELMOD_AUTOSTARTED" "$@"\n')
+    monkeypatch.setenv("UMBRIELMOD_EXE", str(exe))
+    build = _with_copy(tmp_path, "[general]\n")
+    assert build.write_start_script()
+    # the session's command runs exactly that UmbrielMod, with its arguments
+    cmd = shlex.split(build.start_command())[-1]
+    out = subprocess.run(["sh", "-c", f"{cmd} --x 'a b'"], capture_output=True, text=True, timeout=30, check=True)
+    assert out.stdout.splitlines() == ["ran 1", "--x", "a b"]
+    # collected by the GC (a `nix run`): a clear message, nothing started, no other UmbrielMod
+    started_marker = tmp_path / "started"
+    bindir = _program(tmp_path / "fakebin" / "dbus-run-session", f"touch {shlex.quote(str(started_marker))}\n").parent
+    monkeypatch.setenv("PATH", f"{bindir}:{os.environ['PATH']}")
+    shutil.rmtree(tmp_path / "result")
+    proc = subprocess.run([str(build.start_script)], capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 1 and not started_marker.exists()
+    assert proc.stderr.splitlines() == [f"The UmbrielMod that wrote this script is gone: {exe}",
+                                        "Open Umbriel Test Drive in the UmbrielMod to use; it writes this script again."]
+    # the shim too
+    _program(exe)
+    build.shim.unlink()
+    proc = subprocess.run([str(build.start_script)], capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 1 and str(build.shim) in proc.stderr and not started_marker.exists()
+
+
+def test_the_test_session_is_found_through_the_compositor(monkeypatch, tmp_path):
+    """UmbrielMod started in a test session without $UMBRIELMOD_TEST_BUILD (by
+    a program that dropped it) still edits the copy: its compositor, the one
+    on its own display's socket, has the variable."""
+    build = _with_copy(tmp_path, "[general]\n")
+    path = build.path
+    sock = tmp_path / "run" / "umbriel-wayland-9.sock"
+    sock.parent.mkdir()
+    server = subprocess.Popen(
+        [sys.executable, "-c", "import socket, sys\n"
+         "s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(); print('up', flush=True)\n"
+         "while True:\n    s.accept()[0].close()\n", str(sock)],
+        env={**os.environ, "UMBRIELMOD_TEST_BUILD": str(path)}, stdout=subprocess.PIPE, text=True)
+    try:
+        assert server.stdout.readline() == "up\n"
+        assert umbriel.compositor_env(testdrive.SESSION_ENV) is None  # no socket of its own display
+        monkeypatch.setenv("XDG_RUNTIME_DIR", str(sock.parent))
+        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-9")
+        assert umbriel.compositor_env(testdrive.SESSION_ENV) == str(path)
+        assert umbriel.compositor_env("UMBRIELMOD_NOT_SET") is None
+        assert testdrive.session_build().id == build.id
+        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-8")  # another display: not this one's compositor
+        assert umbriel.compositor_env(testdrive.SESSION_ENV) is None and testdrive.session_build() is None
+    finally:
+        server.kill()
+        server.wait()
+        server.stdout.close()
 
 
 class _FakeSession:

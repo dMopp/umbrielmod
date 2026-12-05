@@ -10,39 +10,39 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: umbrielmod/__main__.py:57
+#: umbrielmod/__main__.py:59
 msgid "Please update GTK 4 and libadwaita with your system's package manager."
 msgstr ""
 
-#: umbrielmod/__main__.py:121
+#: umbrielmod/__main__.py:128
 msgid "GTK4 configuration editor for Umbriel"
 msgstr ""
 
-#: umbrielmod/__main__.py:122
+#: umbrielmod/__main__.py:129
 msgid "path to config.toml"
 msgstr ""
 
-#: umbrielmod/__main__.py:123
+#: umbrielmod/__main__.py:130
 msgid "interface language, e.g. en or de"
 msgstr ""
 
-#: umbrielmod/__main__.py:134
+#: umbrielmod/__main__.py:141
 msgid "umbrielmod: `umbriel` was not found on PATH"
 msgstr ""
 
-#: umbrielmod/__main__.py:113
+#: umbrielmod/__main__.py:120
 msgid "UmbrielMod cannot start"
 msgstr ""
 
-#: umbrielmod/__main__.py:50
+#: umbrielmod/__main__.py:52
 msgid "UmbrielMod needs GTK {required} or newer, but GTK {found} is installed."
 msgstr ""
 
-#: umbrielmod/__main__.py:53
+#: umbrielmod/__main__.py:55
 msgid "UmbrielMod needs libadwaita {required} or newer, but libadwaita {found} is installed."
 msgstr ""
 
-#: umbrielmod/__main__.py:89
+#: umbrielmod/__main__.py:93
 msgid "Could not read the Umbriel schema:\n{error}\n\nIs `umbriel` installed and on PATH?"
 msgstr ""
 
@@ -1740,116 +1740,124 @@ msgstr ""
 msgid "Animation"
 msgstr ""
 
-#: umbrielmod/testdrive.py:108
+#: umbrielmod/testdrive.py:429
+msgid "The UmbrielMod that wrote this script is gone:"
+msgstr ""
+
+#: umbrielmod/testdrive.py:430
+msgid "Open Umbriel Test Drive in the UmbrielMod to use; it writes this script again."
+msgstr ""
+
+#: umbrielmod/testdrive.py:124
 msgid "Enter a pull request number, a branch or a commit."
 msgstr ""
 
-#: umbrielmod/testdrive.py:91
+#: umbrielmod/testdrive.py:107
 msgid "Commit {sha}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:125
+#: umbrielmod/testdrive.py:141
 msgid "“{text}” is neither a pull request, a commit nor a branch name."
 msgstr ""
 
-#: umbrielmod/testdrive.py:185
+#: umbrielmod/testdrive.py:201
 msgid "Commit {sha} could not be found. Enter the full commit SHA."
 msgstr ""
 
-#: umbrielmod/testdrive.py:909
+#: umbrielmod/testdrive.py:1051
 msgid "The pull request was merged."
 msgstr ""
 
-#: umbrielmod/testdrive.py:88
+#: umbrielmod/testdrive.py:104
 msgid "Pull request #{number}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:90
+#: umbrielmod/testdrive.py:106
 msgid "Branch {name}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:136
-#: umbrielmod/testdrive.py:134
+#: umbrielmod/testdrive.py:152
+#: umbrielmod/testdrive.py:150
 msgid "Could not reach {url}: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:324
+#: umbrielmod/testdrive.py:340
 msgid "PR #{number} ({sha})"
 msgstr ""
 
-#: umbrielmod/testdrive.py:593
+#: umbrielmod/testdrive.py:630
 msgid "{build} is being built – cancel the build first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:598
+#: umbrielmod/testdrive.py:635
 msgid "UmbrielMod is editing for {build} – switch back to the system Umbriel first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:749
+#: umbrielmod/testdrive.py:891
 msgid "This test session's build cannot be read: {path}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:751
+#: umbrielmod/testdrive.py:893
 msgid "{build} is not built or its configuration copy is missing: {path}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:911
+#: umbrielmod/testdrive.py:1053
 msgid "The pull request was closed without merging."
 msgstr ""
 
-#: umbrielmod/testdrive.py:117
+#: umbrielmod/testdrive.py:133
 msgid "“{text}” is not a valid branch name."
 msgstr ""
 
-#: umbrielmod/testdrive.py:167
+#: umbrielmod/testdrive.py:183
 msgid "Pull request #{number} does not exist upstream."
 msgstr ""
 
-#: umbrielmod/testdrive.py:173
+#: umbrielmod/testdrive.py:189
 msgid "Branch “{name}” does not exist upstream."
 msgstr ""
 
-#: umbrielmod/testdrive.py:596
+#: umbrielmod/testdrive.py:633
 msgid "This test session runs {build}; remove it from your normal session."
 msgstr ""
 
-#: umbrielmod/testdrive.py:553
+#: umbrielmod/testdrive.py:590
 msgid "{build} is already built – remove it first to build it again."
 msgstr ""
 
-#: umbrielmod/testdrive.py:555
+#: umbrielmod/testdrive.py:592
 msgid "{build} is being built already."
 msgstr ""
 
-#: umbrielmod/testdrive.py:580
+#: umbrielmod/testdrive.py:617
 msgid "{build} is not built."
 msgstr ""
 
-#: umbrielmod/testdrive.py:583
+#: umbrielmod/testdrive.py:620
 msgid "Cannot write {path}."
 msgstr ""
 
-#: umbrielmod/testdrive.py:905
+#: umbrielmod/testdrive.py:1047
 msgid "The pull request has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:907
+#: umbrielmod/testdrive.py:1049
 msgid "The branch has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:809
+#: umbrielmod/testdrive.py:951
 msgid "Could not start nix: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:841
+#: umbrielmod/testdrive.py:983
 msgid "Cancelled."
 msgstr ""
 
-#: umbrielmod/umbriel.py:331
+#: umbrielmod/umbriel.py:332
 msgid "current"
 msgstr ""
 
-#: umbrielmod/umbriel.py:331
+#: umbrielmod/umbriel.py:332
 msgid "preferred"
 msgstr ""
 
