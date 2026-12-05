@@ -14,7 +14,7 @@
 # commit, and makepkg refuses a tag whose name was changed.
 
 pkgname=umbrielmod
-pkgver=0.6.1
+pkgver=0.7.0
 pkgrel=1
 pkgdesc='GTK4/libadwaita configuration editor for the Umbriel Wayland compositor'
 arch=('any')

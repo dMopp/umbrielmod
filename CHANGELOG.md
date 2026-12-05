@@ -10,6 +10,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-05
+
 ### Added
 
 - AppStream metadata (`io.github.umbrielmod.metainfo.xml`), so software
@@ -458,7 +460,8 @@ that section into the next version.
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/dMopp/umbrielmod/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/dMopp/umbrielmod/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/dMopp/umbrielmod/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/dMopp/umbrielmod/compare/v0.5.1...v0.5.2
