@@ -1810,7 +1810,7 @@ msgstr "aktuell"
 msgid "preferred"
 msgstr "bevorzugt"
 
-#: umbrielmod/updater.py:300
+#: umbrielmod/updater.py:302
 msgid "This installation is managed by a package manager; update it there."
 msgstr "Diese Installation wird von einem Paketmanager verwaltet; aktualisiere sie dort."
 
@@ -1830,43 +1830,39 @@ msgstr "Home Manager ohne NixOS: im Ordner seiner Flake"
 msgid "Installed with nix profile"
 msgstr "Mit nix profile installiert"
 
-#: umbrielmod/updater.py:256
-msgid "With your AUR helper, for example paru"
-msgstr "Mit deinem AUR-Helper, zum Beispiel paru"
+#: umbrielmod/updater.py:258
+msgid "In packaging/aur of your umbrielmod clone: git pull, then makepkg -si"
+msgstr "In packaging/aur deines umbrielmod-Klons: git pull, dann makepkg -si"
 
-#: umbrielmod/updater.py:257
-msgid "or yay"
-msgstr "oder yay"
-
-#: umbrielmod/updater.py:263
+#: umbrielmod/updater.py:265
 msgid "Installed with pipx"
 msgstr "Mit pipx installiert"
 
-#: umbrielmod/updater.py:264
+#: umbrielmod/updater.py:266
 msgid "Installed with uv"
 msgstr "Mit uv installiert"
 
-#: umbrielmod/updater.py:265
+#: umbrielmod/updater.py:267
 msgid "Installed with pip"
 msgstr "Mit pip installiert"
 
-#: umbrielmod/updater.py:338
+#: umbrielmod/updater.py:340
 msgid "install.sh not found in the new version"
 msgstr "install.sh fehlt in der neuen Version"
 
-#: umbrielmod/updater.py:330
+#: umbrielmod/updater.py:332
 msgid "Development builds are not signed and are only installed on request."
 msgstr "Entwicklungsversionen sind nicht signiert und werden nur auf ausdrücklichen Wunsch installiert."
 
-#: umbrielmod/updater.py:305
+#: umbrielmod/updater.py:307
 msgid "Not a release tag: {tag}"
 msgstr "Kein Release-Tag: {tag}"
 
-#: umbrielmod/updater.py:311
+#: umbrielmod/updater.py:313
 msgid "This installation has no list of release signing keys ({file}), so updates cannot be verified. Reinstall UmbrielMod with install.sh."
 msgstr "Dieser Installation fehlt die Liste der Release-Signaturschlüssel ({file}), daher lassen sich Updates nicht prüfen. Installiere UmbrielMod mit install.sh neu."
 
-#: umbrielmod/updater.py:325
+#: umbrielmod/updater.py:327
 msgid "The release {tag} is not signed by a trusted key. The update was not installed."
 msgstr "Das Release {tag} ist nicht mit einem vertrauenswürdigen Schlüssel signiert. Das Update wurde nicht installiert."
 

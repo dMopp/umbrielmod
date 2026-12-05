@@ -1,4 +1,4 @@
-"""AppStream metadata, desktop entry and AUR package agree with the code and
+"""AppStream metadata, desktop entry and PKGBUILD agree with the code and
 the changelog, and tools/release.sh keeps them in step."""
 
 from __future__ import annotations
