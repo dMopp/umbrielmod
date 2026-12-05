@@ -30,6 +30,13 @@ nix develop -c ruff check
 nix flake check                    # builds the package and runs the tests
 ```
 
+Regenerate the bundled option descriptions (`umbrielmod/data/docs.json`) from
+an Umbriel checkout:
+
+```bash
+uv run python -m umbrielmod.docs /path/to/umbriel -v
+```
+
 ### Continuous integration
 
 CI runs the tests in a Debian 13 container (the oldest supported libadwaita,

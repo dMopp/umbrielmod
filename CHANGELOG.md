@@ -31,9 +31,16 @@ that section into the next version.
   says when a pull request got new commits or was merged.
 - **Edit for a test build.** *Edit for* switches schema, validation and the
   edited file to a build and its config copy, and back to the system Umbriel.
-  The schema cache now tells binaries apart, not only versions. Live previews
-  and temporary changes (`umbriel config set`) are off while editing for a
-  build: they act on the running Umbriel.
+  The schema cache now tells binaries apart, not only versions. Live previews,
+  temporary changes (`umbriel config set`) and *Keep these display settings?*
+  are off while editing for a build: they act on the running Umbriel.
+
+### Changed
+
+- The README is up to date with 0.7.0: shorter, one section on updates for
+  every kind of installation, current screenshots taken with an example
+  configuration, and new ones of the search and of *Review changes* (also in
+  the AppStream metadata).
 
 ### Fixed
 
