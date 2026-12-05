@@ -3,6 +3,15 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+  # Prebuilt packages from main and every release (.github/workflows/nix.yml).
+  # Nix asks once whether to trust these settings; see README, "NixOS".
+  nixConfig = {
+    extra-substituters = [ "https://umbrielmod.cachix.org" ];
+    extra-trusted-public-keys = [
+      "umbrielmod.cachix.org-1:WMTTmNJ7smWSSSuYC3l/J760gSsqRrAzBpF+BenWFJU="
+    ];
+  };
+
   outputs =
     { self, nixpkgs }:
     let

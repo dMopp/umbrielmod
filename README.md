@@ -209,6 +209,23 @@ inputs.umbrielmod.url = "github:dMopp/umbrielmod";
 environment.systemPackages = [ inputs.umbrielmod.packages.${pkgs.system}.default ];
 ```
 
+Builds of `main` and of every release are in the binary cache
+[umbrielmod.cachix.org](https://umbrielmod.cachix.org), so nothing has to be
+compiled or tested locally. `nix run` and `nix profile` ask once whether to
+trust the cache the flake names; answer `y`, or add it to your system (in a
+flake input, `nixConfig` of another flake is not applied):
+
+```nix
+nix.settings = {
+  extra-substituters = [ "https://umbrielmod.cachix.org" ];
+  extra-trusted-public-keys = [ "umbrielmod.cachix.org-1:WMTTmNJ7smWSSSuYC3l/J760gSsqRrAzBpF+BenWFJU=" ];
+};
+```
+
+The cache holds builds against the flake's own locked `nixpkgs`. With
+`inputs.umbrielmod.inputs.nixpkgs.follows = "nixpkgs"` the package is built
+with your `nixpkgs` instead, locally as before.
+
 An overlay is available as `umbrielmod.overlays.default`. Nix installations do
 not update themselves; they tell you about a new release and how to update (see
 [Updates by kind of installation](#updates-by-kind-of-installation)).

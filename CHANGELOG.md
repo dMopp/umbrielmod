@@ -10,6 +10,15 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **Binary cache for Nix.** Builds of `main` and of every release are pushed
+  to [umbrielmod.cachix.org](https://umbrielmod.cachix.org); the flake names
+  the cache (`nixConfig`) and the README shows how to add it to NixOS. A new
+  workflow builds the flake package on every pull request, so a change that
+  breaks the Nix build (and its sandboxed test run) is caught before it is
+  merged.
+
 ## [0.7.0] - 2026-12-05
 
 ### Added
