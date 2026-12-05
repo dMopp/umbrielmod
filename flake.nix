@@ -52,6 +52,7 @@
           postInstall = ''
             install -Dm644 data/io.github.umbrielmod.desktop -t $out/share/applications
             install -Dm644 data/io.github.umbrielmod.svg -t $out/share/icons/hicolor/scalable/apps
+            install -Dm644 data/io.github.umbrielmod.metainfo.xml -t $out/share/metainfo
           '';
 
           meta = {

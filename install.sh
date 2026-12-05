@@ -97,7 +97,8 @@ uninstall() {
   else
     rm -rf "$APP_DIR"
   fi
-  rm -f "$BIN_DIR/umbrielmod" "$DESKTOP_DIR/io.github.umbrielmod.desktop" "$ICON_DIR/io.github.umbrielmod.svg"
+  rm -f "$BIN_DIR/umbrielmod" "$DESKTOP_DIR/io.github.umbrielmod.desktop" "$ICON_DIR/io.github.umbrielmod.svg" \
+    "$PREFIX/metainfo/io.github.umbrielmod.metainfo.xml"
   if have update-desktop-database; then
     update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
   fi
@@ -349,6 +350,11 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     printf '%s\n' "$line"
   fi
 done < "$APP_DIR/data/io.github.umbrielmod.desktop" > "$DESKTOP_DIR/io.github.umbrielmod.desktop"
+# AppStream metadata (software centres); releases before 0.7.0 have none.
+if [[ -f "$APP_DIR/data/io.github.umbrielmod.metainfo.xml" ]]; then
+  mkdir -p "$PREFIX/metainfo"
+  install -m 644 "$APP_DIR/data/io.github.umbrielmod.metainfo.xml" "$PREFIX/metainfo/io.github.umbrielmod.metainfo.xml"
+fi
 if have update-desktop-database; then
   update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
 fi

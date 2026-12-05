@@ -1,0 +1,83 @@
+# Maintainer: dMopp <5166587+dMopp@users.noreply.github.com>
+#
+# Builds the signed release tag v$pkgver. tools/release.sh updates pkgver here
+# and in .SRCINFO when a release is prepared; regenerate .SRCINFO with
+# `makepkg --printsrcinfo > .SRCINFO` after any other change.
+#
+# Release tags are signed with the maintainer's SSH key. makepkg's
+# validpgpkeys and "?signed" only understand GnuPG signatures, so prepare()
+# checks the tag itself, against the key in allowed_signers (pinned by its
+# checksum below; fingerprint SHA256:UR317cJ2GpLZ+Bdd0ELiwbIkhUAIyZDPWTKYazMc0MY).
+# It is the check the README describes under "Checking the release first":
+#   git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag "v$pkgver"
+# The git source has no checksum of its own (SKIP); the signed tag pins the
+# commit, and makepkg refuses a tag whose name was changed.
+
+pkgname=umbrielmod
+pkgver=0.6.1
+pkgrel=1
+pkgdesc='GTK4/libadwaita configuration editor for the Umbriel Wayland compositor'
+arch=('any')
+url='https://github.com/dMopp/umbrielmod'
+license=('MIT')
+# git: shader catalogue and docs update; umbriel: provided by umbriel-git (AUR)
+depends=(
+  'gdk-pixbuf2'
+  'git'
+  'glib2'
+  'gtk4'
+  'hicolor-icon-theme'
+  'libadwaita'
+  'pango'
+  'python'
+  'python-cairo'
+  'python-gobject'
+  'python-tomlkit'
+  'umbriel'
+)
+# git: the source is a git tag; openssh: ssh-keygen checks the tag signature
+makedepends=(
+  'git'
+  'openssh'
+  'python-build'
+  'python-hatchling'
+  'python-installer'
+)
+checkdepends=('python-pytest')
+source=("$pkgname::git+$url.git#tag=v$pkgver"
+        'allowed_signers')
+sha256sums=('SKIP'
+            '37e1bad2e4c140c3646df39fb722190cf7dda403f8d2e42342f783e9d9051eb6')
+
+prepare() {
+  local out
+  if ! out="$(LC_ALL=C git -C "$pkgname" -c gpg.ssh.allowedSignersFile="$srcdir/allowed_signers" \
+      -c gpg.minTrustLevel=fully verify-tag "refs/tags/v$pkgver" 2>&1)" \
+    || [[ "$out" != *'Good "git" signature for '* ]]; then
+    printf '%s\n' "$out" "v$pkgver is not signed by the key in allowed_signers" >&2
+    return 1
+  fi
+  printf '%s\n' "$out"
+}
+
+build() {
+  cd "$pkgname"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "$pkgname"
+  python -m pytest -q
+}
+
+package() {
+  cd "$pkgname"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 data/io.github.umbrielmod.desktop -t "$pkgdir/usr/share/applications"
+  install -Dm644 data/io.github.umbrielmod.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+  # AppStream metadata exists from 0.7.0 on
+  if [[ -f data/io.github.umbrielmod.metainfo.xml ]]; then
+    install -Dm644 data/io.github.umbrielmod.metainfo.xml -t "$pkgdir/usr/share/metainfo"
+  fi
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+}
