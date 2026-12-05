@@ -137,49 +137,24 @@ Without Noctalia the regular libadwaita look is used.
 
 ## Umbriel Test Drive
 
-Try an Umbriel state that is not released yet – a pull request, a branch or a
-commit – next to your installed Umbriel. Turn the page on with *Menu → Show
-Umbriel Test Drive*. This first version builds with Nix (NixOS, or Nix with
-flakes); source builds for other distributions follow.
+Try an unreleased Umbriel – a pull request, branch or commit – next to your
+installed one. Turn the page on with *Menu → Show Umbriel Test Drive*; this
+first version needs Nix with flakes.
 
-1. Enter `#753`, a branch name or a commit. UmbrielMod resolves it to the full
-   commit SHA (`git ls-remote`, no account needed) and shows title, author,
-   state and a link to the changes. A pull request that gets new commits later
-   is a new build, never a silent update.
-2. *Build* asks once more – building and starting it runs that author's code
-   with your user rights – and runs
-   `nix build github:noctalia-dev/umbriel/<sha> --out-link …/result` in the
-   background, with its log and a *Cancel* button. The out-link keeps the
-   build safe from `nix-collect-garbage` until you remove it.
-3. Your whole configuration (included files too) is copied for the build.
-   *Check configuration* validates the copy with the build's own
-   `umbriel config validate`; *Edit for this build* switches UmbrielMod's
-   schema, validation and editing to the build and its copy (new options of
-   the pull request appear on their pages), *Back to System Umbriel* returns.
-   Live previews and temporary changes stay off meanwhile: they act on the
-   running Umbriel.
-4. UmbrielMod never starts a build. Switch to a free text console
-   (e.g. Ctrl+Alt+F3), log in and run the command shown for the build:
-
-   ```bash
-   env XDG_STATE_HOME=$HOME/.local/share/umbrielmod/builds/<id>/state \
-       XDG_CACHE_HOME=$HOME/.local/share/umbrielmod/builds/<id>/cache \
-       dbus-run-session $HOME/.local/share/umbrielmod/builds/<id>/result/bin/umbriel \
-       -c $HOME/.local/share/umbrielmod/builds/<id>/config/config.toml
-   ```
-
-   It runs the build directly on the copy, with its own log, state
-   (global-shortcut and input-capture grants) and D-Bus session, so your
-   configuration and the installed Umbriel's state are never touched.
-   `start-umbriel` is not used: on systemd it starts the installed Umbriel's
-   `umbriel.service` and drops `-c`. Log out to get back. For a permanent
-   entry in the login manager the page shows a NixOS snippet that pins the
-   build.
-5. *Remove* deletes the build, its copy and its log; the next garbage
-   collection frees the store path.
-
-Builds live in `~/.local/share/umbrielmod/builds/<id>/` (`pr-753-1a2b3c4`,
-`branch-<name>-1a2b3c4`, `commit-1a2b3c4`) with a `build.json` each.
+- The ref is pinned to its full commit SHA and built with `nix build
+  --out-link` in the background (log and *Cancel*). The out-link protects the
+  build from garbage collection until you remove it. Building and starting it
+  runs that author's code with your user rights.
+- Each build gets a writable copy of your whole configuration. *Check
+  configuration* validates it with the build; *Edit for this build* edits the
+  copy with the build's schema (live previews are off meanwhile).
+- UmbrielMod never starts a build. Run the command the page shows from a free
+  text console (e.g. Ctrl+Alt+F3): it starts the build's `umbriel` on the copy
+  with its own state, log and D-Bus session. `start-umbriel` is not used,
+  because on systemd it starts the installed `umbriel.service` and ignores
+  `-c`.
+- *Remove* deletes the build; the next garbage collection frees it. Builds
+  live in `~/.local/share/umbrielmod/builds/`.
 
 ## Installation
 
