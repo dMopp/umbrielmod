@@ -1,11 +1,15 @@
-"""Outputs: drag-and-drop arrangement plus per-output settings."""
+"""Outputs: drag-and-drop arrangement plus per-output settings.
+
+After a save that changed display settings the page asks whether to keep them
+and puts the previous ones back unless confirmed in time (outputs_confirm)."""
 
 from __future__ import annotations
 
 import math
 
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
+from .. import outputs_confirm as confirm
 from .. import umbriel
 from ..context import AppContext
 from ..i18n import _
@@ -14,6 +18,12 @@ from .schema_page import config_path
 
 SNAP = 40  # logical pixels
 MODE_OPTION = "output.<name>.mode"
+
+
+def mode_keyword_label(word: str) -> str:
+    """Name of a symbolic mode (``highest_refresh`` …) in the mode menu."""
+    labels = {"highest_refresh": _("Highest refresh rate"), "highest_resolution": _("Highest resolution")}
+    return labels.get(word, word)
 
 
 def connected_output_options(leaves: list) -> list:
@@ -163,6 +173,17 @@ class OutputsPage(Adw.PreferencesPage):
         super().__init__()
         self.ctx = ctx
         self._groups: list = []
+        # keep-or-revert after saving display settings
+        self._tracker = confirm.SaveTracker()
+        self._save_action: Gio.SimpleAction | None = None
+        self._hook = 0
+        self._handler = 0
+        self._changes: list[confirm.SavedChange] | None = None  # being asked about
+        self._dialog: Adw.AlertDialog | None = None
+        self._countdown: confirm.Countdown | None = None
+        self._timer = 0
+        self.connect("realize", self._attach)
+        self.connect("unrealize", self._detach)
         self.refresh()
 
     def _config_key(self, out: umbriel.Output) -> str:
@@ -229,8 +250,10 @@ class OutputsPage(Adw.PreferencesPage):
         tf = self.ctx.cfg.main
         path = ("output", key, "mode")
         current = tf.get(path)
-        values = [None] + [m.config_string() for m in out.modes]
-        labels = [_("Automatic (preferred mode)")] + [m.label() for m in out.modes]
+        keywords = list(umbriel.mode_keywords()) if out.modes else []  # nothing to pick from without modes
+        values = [None] + keywords + [m.config_string() for m in out.modes]
+        labels = ([_("Automatic (preferred mode)")] + [mode_keyword_label(w) for w in keywords]
+                  + [m.label() for m in out.modes])
         if current and current not in values:
             values.append(current)
             labels.append(_("{mode} (from config)").format(mode=current))
@@ -265,3 +288,149 @@ class OutputsPage(Adw.PreferencesPage):
     def _push(self, g):
         self.add(g)
         self._groups.append(g)
+
+    # ----------------------------------------------------------------- keep or revert
+
+    def _window(self):
+        """The main window (it has ``save(on_done)``), or None outside one."""
+        root = self.get_root()
+        return root if root is not None and hasattr(root, "save") and hasattr(root, "get_visible_dialog") else None
+
+    def _attach(self, *_args):
+        win = self._window()
+        action = win.lookup_action("save") if win is not None else None
+        if not isinstance(action, Gio.SimpleAction) or self._hook:
+            return
+        self._save_action = action
+        # The hook runs before every handler of the action, so it sees the files
+        # as they were before saving; the handler, connected after the window's
+        # own, runs once the window has saved or asked its first question.
+        self._hook = GObject.add_emission_hook(Gio.SimpleAction, "activate", self._before_save)
+        self._handler = action.connect("activate", self._after_save)
+
+    def _detach(self, *_args):
+        if self._hook:
+            GObject.remove_emission_hook(Gio.SimpleAction, "activate", self._hook)
+            self._hook = 0
+        if self._handler and self._save_action is not None:
+            self._save_action.disconnect(self._handler)
+            self._handler = 0
+        self._save_action = None
+        self._tracker.cancel()
+        self._stop_timer()
+        self._changes = None
+        if self._dialog is not None:
+            self._dialog.force_close()
+            self._dialog = None
+
+    def _before_save(self, action, *_args) -> bool:
+        if action is self._save_action and self._changes is None:
+            self._tracker.before_save(self.ctx.cfg.files)
+        return True  # keep the hook
+
+    def _after_save(self, *_args) -> None:
+        win = self._window()
+        if not self._tracker.pending or win is None:
+            return
+        dlg = win.get_visible_dialog()
+        if dlg is None:
+            self._saved()
+            return
+        # a question came first: the files now hold what is written once it is answered
+        self._tracker.saving(self.ctx.cfg.files)
+        self._wait_for(dlg)
+
+    def _wait_for(self, dlg: Adw.Dialog) -> None:
+        def closed(*_args):
+            GLib.idle_add(self._next_question)
+
+        dlg.connect("closed", closed)
+
+    def _next_question(self) -> bool:
+        win = self._window()
+        dlg = win.get_visible_dialog() if win is not None else None
+        if dlg is not None:  # the answer led to another question (warnings after a conflict …)
+            self._wait_for(dlg)
+        else:
+            self._saved()
+        return False
+
+    def _saved(self) -> None:
+        changes = self._tracker.after_save(self.ctx.cfg.files)
+        if changes:
+            self.ask_keep(changes)
+
+    def ask_keep(self, changes: list[confirm.SavedChange]) -> None:
+        """Ask whether to keep saved display settings; revert unless confirmed in time."""
+        win = self._window()
+        if win is None or self._changes is not None:
+            return
+        self._changes = changes
+        self._countdown = confirm.Countdown()
+        dlg = Adw.AlertDialog(heading=_("Keep these display settings?"))
+        dlg.add_response("revert", _("Revert"))
+        dlg.add_response("keep", _("Keep changes"))
+        dlg.set_response_appearance("keep", Adw.ResponseAppearance.SUGGESTED)
+        # Escape, closing and Enter on a screen one cannot read all mean: revert
+        dlg.set_close_response("revert")
+        dlg.set_default_response("revert")
+        dlg.connect("response", lambda _d, rid: self._decided(rid == "keep"))
+        self._dialog = dlg
+        self._update_body()
+        self._timer = GLib.timeout_add(250, self._tick)
+        dlg.present(win)
+
+    def _update_body(self) -> None:
+        if self._dialog is not None and self._countdown is not None:
+            self._dialog.set_body(_("Umbriel applied the new display settings. If the screen does not look right, "
+                                    "just wait: the previous settings return in {seconds} s.").format(
+                seconds=self._countdown.remaining()))
+
+    def _tick(self) -> bool:
+        if self._countdown is None:
+            self._timer = 0
+            return False
+        if self._countdown.expired:
+            self._timer = 0
+            dlg = self._dialog
+            self._decided(False)
+            if dlg is not None:
+                dlg.force_close()
+            return False
+        self._update_body()
+        return True
+
+    def _stop_timer(self) -> None:
+        if self._timer:
+            GLib.source_remove(self._timer)
+            self._timer = 0
+        self._countdown = None
+
+    def _decided(self, keep: bool) -> None:
+        changes, self._changes = self._changes, None
+        if changes is None:  # closing after an answer reports the close response once more
+            return
+        self._stop_timer()
+        self._dialog = None
+        if keep:
+            self.ctx.toast(_("Display settings kept"))
+        else:
+            self.revert(changes)
+
+    def revert(self, changes: list[confirm.SavedChange]) -> None:
+        """Put the previous display settings back (one undo step per file) and save."""
+        files = {f.abs_path: f for f in self.ctx.cfg.files}
+        for change in changes:
+            tf = files.get(change.path)
+            if tf is not None:
+                self.ctx.edit(tf, lambda tf=tf, change=change: confirm.apply_revert(tf, change))
+        self.refresh()
+        win = self._window()
+        if win is None:
+            return
+
+        def done(saved: bool) -> None:
+            self.ctx.toast(_("Previous display settings restored") if saved else
+                           _("Previous display settings restored, but not saved"))
+
+        win.save(done)

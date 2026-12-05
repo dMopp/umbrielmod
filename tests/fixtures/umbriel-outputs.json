@@ -1,0 +1,215 @@
+[
+    {
+        "active_workspace": "HDMI-A-1:3",
+        "adaptive_sync": false,
+        "config_name": "LG Electronics LG ULTRAGEAR+ 000000000000",
+        "description": "LG Electronics LG ULTRAGEAR+ 000000000000 (HDMI-A-1)",
+        "direct_scanout": {
+            "active": false,
+            "commit_seq": 607920,
+            "commits": 607920,
+            "reason": "composited",
+            "scanout_commits": 0,
+            "window": null
+        },
+        "enabled": true,
+        "focused": true,
+        "hdr_active": true,
+        "logical_size": {
+            "height": 1620,
+            "width": 3840
+        },
+        "make": "LG Electronics",
+        "model": "LG ULTRAGEAR+",
+        "modes": [
+            {
+                "current": false,
+                "height": 1440,
+                "preferred": true,
+                "refresh_mhz": 84964,
+                "width": 3440
+            },
+            {
+                "current": true,
+                "height": 2160,
+                "preferred": false,
+                "refresh_mhz": 165058,
+                "width": 5120
+            },
+            {
+                "current": false,
+                "height": 2160,
+                "preferred": false,
+                "refresh_mhz": 100035,
+                "width": 5120
+            },
+            {
+                "current": false,
+                "height": 2160,
+                "preferred": false,
+                "refresh_mhz": 60021,
+                "width": 5120
+            },
+            {
+                "current": false,
+                "height": 2160,
+                "preferred": false,
+                "refresh_mhz": 119880,
+                "width": 3840
+            },
+            {
+                "current": false,
+                "height": 2160,
+                "preferred": false,
+                "refresh_mhz": 59940,
+                "width": 3840
+            },
+            {
+                "current": false,
+                "height": 2160,
+                "preferred": false,
+                "refresh_mhz": 50000,
+                "width": 3840
+            },
+            {
+                "current": false,
+                "height": 2160,
+                "preferred": false,
+                "refresh_mhz": 29970,
+                "width": 3840
+            },
+            {
+                "current": false,
+                "height": 2160,
+                "preferred": false,
+                "refresh_mhz": 25000,
+                "width": 3840
+            },
+            {
+                "current": false,
+                "height": 2160,
+                "preferred": false,
+                "refresh_mhz": 23976,
+                "width": 3840
+            },
+            {
+                "current": false,
+                "height": 1440,
+                "preferred": false,
+                "refresh_mhz": 119998,
+                "width": 2560
+            },
+            {
+                "current": false,
+                "height": 1080,
+                "preferred": false,
+                "refresh_mhz": 119879,
+                "width": 1920
+            },
+            {
+                "current": false,
+                "height": 1080,
+                "preferred": false,
+                "refresh_mhz": 60000,
+                "width": 1920
+            },
+            {
+                "current": false,
+                "height": 1080,
+                "preferred": false,
+                "refresh_mhz": 59939,
+                "width": 1920
+            },
+            {
+                "current": false,
+                "height": 1080,
+                "preferred": false,
+                "refresh_mhz": 50000,
+                "width": 1920
+            },
+            {
+                "current": false,
+                "height": 1024,
+                "preferred": false,
+                "refresh_mhz": 75025,
+                "width": 1280
+            },
+            {
+                "current": false,
+                "height": 720,
+                "preferred": false,
+                "refresh_mhz": 60000,
+                "width": 1280
+            },
+            {
+                "current": false,
+                "height": 720,
+                "preferred": false,
+                "refresh_mhz": 59943,
+                "width": 1280
+            },
+            {
+                "current": false,
+                "height": 768,
+                "preferred": false,
+                "refresh_mhz": 60004,
+                "width": 1024
+            },
+            {
+                "current": false,
+                "height": 600,
+                "preferred": false,
+                "refresh_mhz": 60317,
+                "width": 800
+            },
+            {
+                "current": false,
+                "height": 576,
+                "preferred": false,
+                "refresh_mhz": 50000,
+                "width": 720
+            },
+            {
+                "current": false,
+                "height": 480,
+                "preferred": false,
+                "refresh_mhz": 59940,
+                "width": 720
+            },
+            {
+                "current": false,
+                "height": 480,
+                "preferred": false,
+                "refresh_mhz": 59940,
+                "width": 640
+            },
+            {
+                "current": false,
+                "height": 480,
+                "preferred": false,
+                "refresh_mhz": 59929,
+                "width": 640
+            }
+        ],
+        "name": "HDMI-A-1",
+        "physical_size": {
+            "height_mm": 440,
+            "width_mm": 1040
+        },
+        "position": {
+            "x": 0,
+            "y": 0
+        },
+        "powered": true,
+        "render_scale": 2.0,
+        "scale": 1.3333333730697632,
+        "serial": "000000000000",
+        "transform": "normal",
+        "usable_area": {
+            "height": 1548,
+            "width": 3840,
+            "x": 0,
+            "y": 40
+        }
+    }
+]

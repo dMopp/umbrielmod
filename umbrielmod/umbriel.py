@@ -323,8 +323,62 @@ def parse_outputs(text: str) -> list[Output]:
     return outputs
 
 
-def outputs() -> list[Output]:
+def _whole(value, default: int = 0) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else default
+
+
+def _real(value, default: float) -> float:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else default
+
+
+def _text(value) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def parse_outputs_json(text: str) -> list[Output] | None:
+    """Outputs from `umbriel outputs --json`; None if ``text`` is not that output.
+
+    Also takes the IPC reply itself (``{"ok": [...]}``)."""
     try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if isinstance(data, dict) and "ok" in data:
+        data = data["ok"]
+    if not isinstance(data, list):
+        return None
+    outputs: list[Output] = []
+    for item in data:
+        if not isinstance(item, dict) or not _text(item.get("name")):
+            continue
+        pos = item.get("position") if isinstance(item.get("position"), dict) else {}
+        modes = [
+            Mode(_whole(m.get("width")), _whole(m.get("height")), _whole(m.get("refresh_mhz")) / 1000,
+                 m.get("preferred") is True, m.get("current") is True)
+            for m in item.get("modes") or [] if isinstance(m, dict)
+        ] if isinstance(item.get("modes"), list) else []
+        scale = _real(item.get("scale"), 1.0)
+        outputs.append(Output(
+            name=item["name"],
+            description=_text(item.get("description")),
+            config_name=_text(item.get("config_name")),
+            enabled=item.get("enabled") is not False,
+            position=(_whole(pos.get("x")), _whole(pos.get("y"))),
+            scale=scale if scale > 0 else 1.0,
+            transform=_text(item.get("transform")) or "normal",
+            modes=[m for m in modes if m.width > 0 and m.height > 0],
+        ))
+    return outputs
+
+
+def outputs() -> list[Output]:
+    """Connected outputs: `umbriel outputs --json`, or the text of versions without it."""
+    try:
+        proc = _run("outputs", "--json")
+        if proc.returncode == 0:
+            parsed = parse_outputs_json(proc.stdout)
+            if parsed is not None:
+                return parsed
         proc = _run("outputs")
     except UmbrielError:
         return []
@@ -334,6 +388,52 @@ def outputs() -> list[Output]:
         return parse_outputs(proc.stdout)
     except ValueError:  # output format of another Umbriel version
         return []
+
+
+# Symbolic values of `output.<name>.mode` besides WIDTHxHEIGHT[@HZ], newest Umbriel first.
+MODE_KEYWORDS = ("highest_refresh", "highest_resolution")
+
+
+def known_mode_keywords(validation: Validation, lines: dict[str, int]) -> tuple[str, ...]:
+    """The keywords a probe config accepted. ``lines`` maps each keyword to the
+    line of its ``mode =`` in that config (table ``output.umbrielmod-probe-<keyword>``)."""
+    if validation.failed or validation.errors:  # no answer (no binary, a crash): offer none
+        return ()
+    rejected = set()
+    for word, line in lines.items():
+        for d in validation.diagnostics:
+            if f"output.umbrielmod-probe-{word}." in d.message or (d.line == line and d.file):
+                rejected.add(word)
+    return tuple(w for w in lines if w not in rejected)
+
+
+def mode_probe(words: tuple[str, ...] = MODE_KEYWORDS) -> tuple[str, dict[str, int]]:
+    """(config text, line of each keyword) that sets every keyword on an output of its own."""
+    text, lines = "", {}
+    for word in words:
+        text += f'[output.umbrielmod-probe-{word}]\n'
+        lines[word] = text.count("\n") + 1
+        text += f'mode = "{word}"\n\n'
+    return text, lines
+
+
+_mode_keywords: tuple[str, ...] | None = None
+
+
+def mode_keywords() -> tuple[str, ...]:
+    """The symbolic modes the installed Umbriel accepts (asked once: a config with
+    each of them is validated; Umbriel warns about values it does not know)."""
+    global _mode_keywords
+    if _mode_keywords is None:
+        import tempfile
+
+        text, lines = mode_probe()
+        with tempfile.TemporaryDirectory(prefix="umbrielmod-") as tmp:
+            path = os.path.join(tmp, "config.toml")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            _mode_keywords = known_mode_keywords(check(path), lines)
+    return _mode_keywords
 
 
 # --------------------------------------------------------------------------- windows

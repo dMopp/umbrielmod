@@ -197,6 +197,135 @@ def check_main_window(work: Path) -> None:
     assert not (cfg_path.parent / ".umbrielmod-preview.toml").exists()
 
 
+OUTPUTS = '[general]\nautostart = ["kitty"]\n\n[output.HDMI-A-1]\nscale = 1.25\n'
+
+
+def check_outputs_confirm(work: Path) -> None:
+    """5f: symbolic modes in the mode menu; saved display settings are kept only when confirmed."""
+    if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary
+        sys.exit(SKIP)
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    fixture = Path(__file__).resolve().parent / "fixtures" / "umbriel-outputs.json"
+    connected = umbriel.parse_outputs_json(fixture.read_text())
+    umbriel.outputs = lambda: connected  # never the session's outputs
+    umbriel._mode_keywords = umbriel.MODE_KEYWORDS
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(OUTPUTS)
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    schema = Schema.load()
+    ctx = AppContext(Config(cfg_path), schema, Docs.load(schema.revision))
+    toasts: list[str] = []
+    win = MainWindow(app, ctx)
+    win.toast = toasts.append
+    ctx.toast = toasts.append
+    win.present()
+    spin(400)
+    win.sidebar.select_row(win._row_of("outputs"))
+    spin()
+    page = win._pages["outputs"]
+    assert page._hook and page._handler, "not watching the save action"
+
+    def mode_row() -> Adw.ComboRow:
+        stack = [page._groups[1]]  # the group of the connected output; its mode row comes first
+        while stack:
+            w = stack.pop(0)
+            if isinstance(w, Adw.ComboRow):
+                return w
+            child = w.get_first_child()
+            while child is not None:
+                stack.append(child)
+                child = child.get_next_sibling()
+        raise AssertionError("no mode row")
+
+    def save() -> None:
+        win.lookup_action("save").activate(None)
+        spin()
+
+    def asked() -> Adw.AlertDialog:
+        dlg = win.get_visible_dialog()
+        assert isinstance(dlg, Adw.AlertDialog), dlg
+        return dlg
+
+    def answer(response: str) -> None:
+        dlg = asked()
+        dlg.emit("response", response)
+        dlg.force_close()
+        spin()
+
+    row = mode_row()
+    labels = [row.get_model().get_string(i) for i in range(row.get_model().get_n_items())]
+    assert labels[:3] == ["Automatic (preferred mode)", "Highest refresh rate", "Highest resolution"], labels
+    assert labels[3].startswith("3440×1440 @ 84.964 Hz") and len(labels) == 3 + 24, labels
+
+    # a saved mode change asks, "Keep" keeps it
+    row.set_selected(1)
+    save()
+    assert 'mode = "highest_refresh"' in cfg_path.read_text()
+    dlg = asked()
+    assert dlg.get_heading() == "Keep these display settings?" and "15 s" in dlg.get_body(), dlg.get_body()
+    assert page._timer
+    answer("keep")
+    assert page._timer == 0 and win.get_visible_dialog() is None and toasts[-1] == "Display settings kept"
+    kept = cfg_path.read_text()
+    assert 'mode = "highest_refresh"' in kept
+
+    # changes outside the display settings do not ask
+    ctx.set(ctx.cfg.main, ("general", "autostart"), ["foot"])
+    save()
+    assert win.get_visible_dialog() is None
+    kept = cfg_path.read_text()
+
+    # no answer in time: the previous file comes back and is saved
+    ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 2.0)
+    save()
+    assert "scale = 2.0" in cfg_path.read_text()
+    page._countdown.deadline = 0  # the 15 seconds are over
+    spin(600)
+    assert win.get_visible_dialog() is None and page._timer == 0
+    assert cfg_path.read_text() == kept, cfg_path.read_text()
+    assert toasts[-1] == "Previous display settings restored" and not ctx.cfg.dirty
+    # undo brings the reverted value back as an unsaved edit
+    win.undo()
+    assert ctx.cfg.main.get(("output", "HDMI-A-1", "scale")) == 2.0 and ctx.cfg.dirty
+    win.redo()
+    assert ctx.cfg.main.get(("output", "HDMI-A-1", "scale")) == 1.25 and not ctx.cfg.dirty
+
+    # a question first (changed on disk): asked once it is answered; "Revert" reverts
+    ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "transform"), "90")
+    cfg_path.write_text(kept + "# elsewhere\n")
+    save()
+    assert asked().get_heading() == "Changed outside UmbrielMod"
+    answer("overwrite")
+    spin()
+    assert 'transform = "90"' in cfg_path.read_text()
+    answer("revert")
+    assert "transform" not in cfg_path.read_text() and "# elsewhere" not in cfg_path.read_text()
+
+    # "Reload" instead: nothing was saved, nothing to confirm
+    ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 3.0)
+    cfg_path.write_text(kept.replace("1.25", "1.5"))
+    save()
+    answer("reload")
+    spin()
+    assert win.get_visible_dialog() is None and "scale = 1.5" in cfg_path.read_text()
+
+    # closing the window during the countdown removes the timer and the hook
+    ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 1.0)
+    save()
+    assert page._timer and isinstance(win.get_visible_dialog(), Adw.AlertDialog)
+    win.destroy()
+    spin()
+    assert page._timer == 0 and page._hook == 0 and page._handler == 0
+
+
 def check_broken_start(work: Path) -> None:
     """B14: a main config that is not valid TOML opens in the raw editor instead of a dead end."""
     if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary
