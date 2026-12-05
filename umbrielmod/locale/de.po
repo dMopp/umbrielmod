@@ -1748,11 +1748,11 @@ msgstr "UmbrielMod wurde aktualisiert ({version}). Zum Verwenden neu starten."
 
 #: umbrielmod/window.py:925
 msgid "Unset override"
-msgstr "Override aufheben"
+msgstr "Vorübergehenden Wert aufheben"
 
 #: umbrielmod/window.py:925
 msgid "Unset overrides"
-msgstr "Overrides aufheben"
+msgstr "Vorübergehende Werte aufheben"
 
 #: umbrielmod/window.py:439
 msgid "Saved – some changes take effect only after restarting Umbriel"
