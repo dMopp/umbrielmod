@@ -33,6 +33,13 @@ that section into the next version.
   in the AUR (yet). It now says what the README says – `git pull` in the clone,
   then `makepkg -si` in `packaging/aur` – and names the installation
   "makepkg (PKGBUILD)" instead of "pacman (AUR)".
+- **Rule lists split by other tables keep their place.** A configuration with
+  a `[[window_rule]]` (or any other `[[…]]` list) after other tables counted
+  as unsaved right after loading, and saving an edit moved those entries up to
+  the first entry of the list, away from their comments. tomlkit renders such
+  a list as one block; UmbrielMod now makes the edit on the file's own text
+  instead, so only the changed lines differ, and falls back to tomlkit's text
+  only when that would give a different configuration.
 
 ## [0.7.0] - 2026-12-05
 
