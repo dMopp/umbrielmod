@@ -231,7 +231,8 @@ def check_outputs_confirm(work: Path) -> None:
     win.sidebar.select_row(win._row_of("outputs"))
     spin()
     page = win._pages["outputs"]
-    assert page._hook and page._handler, "not watching the save action"
+    saves: list = []
+    ctx.on_saved(saves.append)  # the window reports each successful save once
 
     def mode_row() -> Adw.ComboRow:
         stack = [page._groups[1]]  # the group of the connected output; its mode row comes first
@@ -268,7 +269,7 @@ def check_outputs_confirm(work: Path) -> None:
     # a saved mode change asks, "Keep" keeps it
     row.set_selected(1)
     save()
-    assert 'mode = "highest_refresh"' in cfg_path.read_text()
+    assert 'mode = "highest_refresh"' in cfg_path.read_text() and len(saves) == 1 and saves[0].ok
     dlg = asked()
     assert dlg.get_heading() == "Keep these display settings?" and "15 s" in dlg.get_body(), dlg.get_body()
     assert page._timer
@@ -277,11 +278,26 @@ def check_outputs_confirm(work: Path) -> None:
     kept = cfg_path.read_text()
     assert 'mode = "highest_refresh"' in kept
 
+    # saved while another page is shown: still asked
+    win.sidebar.select_row(win._row_of("layout"))
+    spin()
+    ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "transform"), "180")
+    save()
+    assert len(saves) == 2 and asked().get_heading() == "Keep these display settings?"
+    answer("revert")
+    assert "transform" not in cfg_path.read_text() and len(saves) == 3
+    win.sidebar.select_row(win._row_of("outputs"))
+    spin()
+    saves.clear()
+    saves.append(None)
+
     # changes outside the display settings do not ask
     ctx.set(ctx.cfg.main, ("general", "autostart"), ["foot"])
     save()
-    assert win.get_visible_dialog() is None
+    assert win.get_visible_dialog() is None and len(saves) == 2
     kept = cfg_path.read_text()
+    save()  # nothing to save: no event
+    assert len(saves) == 2
 
     # no answer in time: the previous file comes back and is saved
     ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 2.0)
@@ -292,6 +308,7 @@ def check_outputs_confirm(work: Path) -> None:
     assert win.get_visible_dialog() is None and page._timer == 0
     assert cfg_path.read_text() == kept, cfg_path.read_text()
     assert toasts[-1] == "Previous display settings restored" and not ctx.cfg.dirty
+    assert len(saves) == 4  # the change and its revert; the revert asks nothing more
     # undo brings the reverted value back as an unsaved edit
     win.undo()
     assert ctx.cfg.main.get(("output", "HDMI-A-1", "scale")) == 2.0 and ctx.cfg.dirty
@@ -310,20 +327,36 @@ def check_outputs_confirm(work: Path) -> None:
     assert "transform" not in cfg_path.read_text() and "# elsewhere" not in cfg_path.read_text()
 
     # "Reload" instead: nothing was saved, nothing to confirm
+    count = len(saves)
     ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 3.0)
     cfg_path.write_text(kept.replace("1.25", "1.5"))
     save()
     answer("reload")
     spin()
-    assert win.get_visible_dialog() is None and "scale = 1.5" in cfg_path.read_text()
+    assert win.get_visible_dialog() is None and "scale = 1.5" in cfg_path.read_text() and len(saves) == count
 
-    # closing the window during the countdown removes the timer and the hook
+    # warnings ask (a cancelled save reports nothing); accept_warnings=True does not ask (the revert uses it)
+    ctx.set(ctx.cfg.main, ("general", "umbrielmod_unknown_key"), 1)
+    outcome: list[bool] = []
+    assert not win.save(outcome.append)
+    assert asked().get_heading() == "Umbriel reports warnings"
+    answer("cancel")
+    assert outcome == [False] and len(saves) == count
+    assert win.save(outcome.append, accept_warnings=True) and outcome == [False, True]
+    assert win.get_visible_dialog() is None and "umbrielmod_unknown_key" in cfg_path.read_text()
+    assert len(saves) == count + 1
+    ctx.delete(ctx.cfg.main, ("general", "umbrielmod_unknown_key"))
+    save()
+    assert win.get_visible_dialog() is None and len(saves) == count + 2
+
+    # closing the window during the countdown removes the timer and the listeners
     ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 1.0)
     save()
     assert page._timer and isinstance(win.get_visible_dialog(), Adw.AlertDialog)
     win.destroy()
     spin()
-    assert page._timer == 0 and page._hook == 0 and page._handler == 0
+    assert page._timer == 0 and page._on_saved not in ctx._saved_listeners
+    assert page._remember not in ctx._listeners
 
 
 def check_broken_start(work: Path) -> None:

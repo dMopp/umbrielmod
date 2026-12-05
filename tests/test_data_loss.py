@@ -94,7 +94,7 @@ def test_release_survives_editing_a_bind_in_the_file(cfg):
 
 def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
     w = SimpleNamespace(_pages=pages, _stale=set(), errors=[], toasts=[], closed_previews=0,
-                        ctx=SimpleNamespace(cfg=cfg), _ignore_monitor_until=0)
+                        ctx=SimpleNamespace(cfg=cfg, saved=lambda result: None), _ignore_monitor_until=0)
     w.current_page_id = lambda: current
     w._mark_others_stale = lambda: MainWindow._mark_others_stale(w)
     w._raw_pending = lambda: MainWindow._raw_pending(w)

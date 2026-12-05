@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 
-from gi.repository import Adw, Gio, GLib, GObject, Gtk
+from gi.repository import Adw, GLib, Gtk
 
 from .. import outputs_confirm as confirm
 from .. import umbriel
@@ -175,13 +175,13 @@ class OutputsPage(Adw.PreferencesPage):
         self._groups: list = []
         # keep-or-revert after saving display settings
         self._tracker = confirm.SaveTracker()
-        self._save_action: Gio.SimpleAction | None = None
-        self._hook = 0
-        self._handler = 0
+        self._reverting = False  # the revert's own save asks nothing more
         self._changes: list[confirm.SavedChange] | None = None  # being asked about
         self._dialog: Adw.AlertDialog | None = None
         self._countdown: confirm.Countdown | None = None
         self._timer = 0
+        # while it is part of a shown window (switching pages keeps it realized;
+        # closing the window unrealizes it)
         self.connect("realize", self._attach)
         self.connect("unrealize", self._detach)
         self.refresh()
@@ -238,6 +238,7 @@ class OutputsPage(Adw.PreferencesPage):
                 g.add(option_row(self.ctx, opt, config_path("output.<name>", ("output", key), opt)))
             self._push(g)
 
+        self._remember()
         for key in (tf.get(("output",)) or {}):
             if key in handled:
                 continue
@@ -294,71 +295,32 @@ class OutputsPage(Adw.PreferencesPage):
     def _window(self):
         """The main window (it has ``save(on_done)``), or None outside one."""
         root = self.get_root()
-        return root if root is not None and hasattr(root, "save") and hasattr(root, "get_visible_dialog") else None
+        return root if root is not None and hasattr(root, "save") else None
+
+    def _remember(self) -> None:
+        if self._changes is None:
+            self._tracker.remember(self.ctx.cfg.files)
 
     def _attach(self, *_args):
-        win = self._window()
-        action = win.lookup_action("save") if win is not None else None
-        if not isinstance(action, Gio.SimpleAction) or self._hook:
-            return
-        self._save_action = action
-        # The hook runs before every handler of the action, so it sees the files
-        # as they were before saving; the handler, connected after the window's
-        # own, runs once the window has saved or asked its first question.
-        self._hook = GObject.add_emission_hook(Gio.SimpleAction, "activate", self._before_save)
-        self._handler = action.connect("activate", self._after_save)
+        self._detach()
+        self.ctx.on_changed(self._remember)
+        self.ctx.on_saved(self._on_saved)
+        self._remember()
 
     def _detach(self, *_args):
-        if self._hook:
-            GObject.remove_emission_hook(Gio.SimpleAction, "activate", self._hook)
-            self._hook = 0
-        if self._handler and self._save_action is not None:
-            self._save_action.disconnect(self._handler)
-            self._handler = 0
-        self._save_action = None
-        self._tracker.cancel()
+        self.ctx.off_saved(self._on_saved)
+        self.ctx.off_changed(self._remember)
         self._stop_timer()
         self._changes = None
         if self._dialog is not None:
-            self._dialog.force_close()
-            self._dialog = None
+            dlg, self._dialog = self._dialog, None
+            dlg.force_close()
 
-    def _before_save(self, action, *_args) -> bool:
-        if action is self._save_action and self._changes is None:
-            self._tracker.before_save(self.ctx.cfg.files)
-        return True  # keep the hook
-
-    def _after_save(self, *_args) -> None:
-        win = self._window()
-        if not self._tracker.pending or win is None:
-            return
-        dlg = win.get_visible_dialog()
-        if dlg is None:
-            self._saved()
-            return
-        # a question came first: the files now hold what is written once it is answered
-        self._tracker.saving(self.ctx.cfg.files)
-        self._wait_for(dlg)
-
-    def _wait_for(self, dlg: Adw.Dialog) -> None:
-        def closed(*_args):
-            GLib.idle_add(self._next_question)
-
-        dlg.connect("closed", closed)
-
-    def _next_question(self) -> bool:
-        win = self._window()
-        dlg = win.get_visible_dialog() if win is not None else None
-        if dlg is not None:  # the answer led to another question (warnings after a conflict …)
-            self._wait_for(dlg)
-        else:
-            self._saved()
-        return False
-
-    def _saved(self) -> None:
-        changes = self._tracker.after_save(self.ctx.cfg.files)
-        if changes:
-            self.ask_keep(changes)
+    def _on_saved(self, _result) -> None:
+        changes = self._tracker.saved(self.ctx.cfg.files)
+        if changes and not self._reverting:
+            # after the window's own handling of the save (toast, file monitors)
+            GLib.idle_add(lambda: self.ask_keep(changes) and False)
 
     def ask_keep(self, changes: list[confirm.SavedChange]) -> None:
         """Ask whether to keep saved display settings; revert unless confirmed in time."""
@@ -430,7 +392,11 @@ class OutputsPage(Adw.PreferencesPage):
             return
 
         def done(saved: bool) -> None:
+            self._reverting = False
             self.ctx.toast(_("Previous display settings restored") if saved else
                            _("Previous display settings restored, but not saved"))
 
-        win.save(done)
+        self._reverting = True
+        # warnings were accepted with the settings now reverted; asking again on a
+        # screen nobody can read would keep it black. A conflict still asks.
+        win.save(done, accept_warnings=True)

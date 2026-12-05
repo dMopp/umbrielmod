@@ -171,9 +171,9 @@ def config(tmp_path, text=BEFORE) -> Config:
 
 
 def save(cfg: Config, tracker: confirm.SaveTracker) -> list[confirm.SavedChange]:
-    tracker.before_save(cfg.files)
+    tracker.remember(cfg.files)  # what the page does after every edit
     assert cfg.save(accept_warnings=True).ok
-    return tracker.after_save(cfg.files)
+    return tracker.saved(cfg.files)
 
 
 @pytest.fixture(autouse=True)
@@ -188,7 +188,7 @@ def test_a_saved_mode_change_is_noticed_and_restored_exactly(tmp_path):
     cfg.main.set(("output", "DP-1", "mode"), "highest_refresh")
     (change,) = save(cfg, tracker)
     assert change.paths == [("output", "DP-1", "mode")] and change.previous == BEFORE
-    assert not tracker.pending
+    assert tracker.saved(cfg.files) == []  # reported once
     cfg.checkpoint(cfg.main)
     confirm.apply_revert(cfg.main, change)
     assert cfg.main.as_string() == BEFORE  # the file as it was, comments and all
@@ -240,27 +240,24 @@ def test_saves_without_display_changes_are_not_reported(tmp_path):
 
 
 def test_a_file_reloaded_instead_of_saved_does_not_count(tmp_path):
-    cfg, tracker = config(tmp_path), confirm.SaveTracker()
-    cfg.main.set(("output", "DP-1", "mode"), "highest_refresh")
-    tracker.before_save(cfg.files)
-    tracker.saving(cfg.files)  # a question came first …
-    (tmp_path / "config.toml").write_text(BEFORE.replace("1.25", "3"))  # … changed elsewhere, "Reload" chosen
-    cfg.reload()
-    assert tracker.after_save(cfg.files) == []
-    # without a question (saved at once) the same check is not needed: nothing can reload in between
-    cfg.main.set(("output", "DP-1", "mode"), "highest_refresh")
-    tracker.before_save(cfg.files)
-    tracker.saving(cfg.files)
-    assert cfg.save(overwrite_external=True).ok
-    assert [c.paths for c in tracker.after_save(cfg.files)] == [[("output", "DP-1", "mode")]]
+    (tmp_path / "outputs.toml").write_text('[output.DP-1]\nmode = "1920x1080@60"\n')
+    cfg, tracker = config(tmp_path, '[include]\nfiles = ["outputs.toml"]\n'), confirm.SaveTracker()
+    cfg.main.set(("general", "autostart"), ["foot"])
+    tracker.remember(cfg.files)
+    # another program changes the include (no edits here): UmbrielMod takes it over
+    (tmp_path / "outputs.toml").write_text('[output.DP-1]\nmode = "highest_refresh"\n')
+    cfg.refresh_from_disk()
+    assert cfg.save(accept_warnings=True).ok
+    assert tracker.saved(cfg.files) == []  # not written by this save: nothing to confirm or revert
 
 
-def test_a_cancelled_save_does_not_count(tmp_path):
+def test_a_failed_save_does_not_count(tmp_path):
     cfg, tracker = config(tmp_path), confirm.SaveTracker()
     cfg.main.set(("output", "DP-1", "mode"), "highest_refresh")
-    tracker.before_save(cfg.files)
-    tracker.saving(cfg.files)
-    assert tracker.after_save(cfg.files) == []  # "Cancel": nothing written
+    tracker.remember(cfg.files)
+    assert tracker.saved(cfg.files) == []  # still unsaved edits: nothing written
+    tracker.remember(cfg.files)
+    assert [c.paths for c in save(cfg, tracker)] == [[("output", "DP-1", "mode")]]
 
 
 # ------------------------------------------------------------------ countdown
@@ -284,3 +281,28 @@ def test_countdown_with_simulated_time():
     assert sorted(set(shown), reverse=True) == list(range(confirm.CONFIRM_SECONDS, 0, -1))
     assert countdown.remaining() == 0 and clock.now == 1000.0 + confirm.CONFIRM_SECONDS
     assert confirm.Countdown(3, clock).remaining() == 3 and not confirm.Countdown(3, clock).expired
+
+
+# ------------------------------------------------------------------ save events
+
+
+def test_saved_listeners():
+    from umbrielmod.context import AppContext
+
+    ctx = AppContext(None, None, None)
+    calls: list = []
+
+    def listener(result):
+        calls.append(result)
+
+    ctx.on_saved(listener)
+    ctx.saved("r1")
+    ctx.off_saved(listener)
+    ctx.off_saved(listener)  # twice is fine
+    ctx.saved("r2")
+    assert calls == ["r1"]
+    changed: list = []
+    ctx.on_changed(lambda: changed.append(1))
+    ctx.off_changed(print)  # not registered: nothing happens
+    ctx.changed()
+    assert changed == [1]

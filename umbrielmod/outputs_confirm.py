@@ -100,46 +100,33 @@ class SavedChange:
 class SaveTracker:
     """Notices which files a save changed in their display settings.
 
-    ``before_save`` records what each file held on disk. Saving may first ask a
-    question (files changed on disk, warnings …); then ``saving`` records what
-    is to be written once it is answered, and only files that end up holding
-    exactly that count (not one reloaded from disk instead). ``after_save``
-    reports the files whose display keys the save changed."""
+    ``remember`` keeps what each file holds on disk and whether it has unsaved
+    edits; call it whenever the files may have changed (an edit, a page
+    refresh, after a save). ``saved`` (right after a successful save) reports
+    the files that had edits then and now hold different text on disk: those
+    the save wrote. Files without edits are never written by a save, so one
+    reloaded from disk meanwhile does not count."""
 
     def __init__(self) -> None:
-        self._on_disk: dict[Path, str] | None = None
-        self._to_write: dict[Path, str] | None = None
+        self._known: dict[Path, tuple[str, bool]] = {}  # abs_path -> (on disk, has edits)
 
-    @property
-    def pending(self) -> bool:
-        return self._on_disk is not None
+    def remember(self, files: Iterable) -> None:
+        """``files``: TomlFile-like objects (``abs_path``, ``text``, ``dirty``)."""
+        self._known = {f.abs_path: (f.text, f.dirty) for f in files}
 
-    def before_save(self, files: Iterable) -> None:
-        """``files``: TomlFile-like objects (``abs_path``, ``text``, ``as_string()``)."""
-        self._on_disk = {f.abs_path: f.text for f in files}
-        self._to_write = None
-
-    def saving(self, files: Iterable) -> None:
-        if self._on_disk is not None:
-            self._to_write = {f.abs_path: f.as_string() for f in files}
-
-    def after_save(self, files: Iterable) -> list[SavedChange]:
-        on_disk, to_write = self._on_disk or {}, self._to_write
-        self.cancel()
+    def saved(self, files: Iterable) -> list[SavedChange]:
+        files = list(files)
+        known = self._known
         out = []
         for f in files:
-            previous = on_disk.get(f.abs_path)
-            if previous is None or f.text == previous:
-                continue  # new to the config, or not written
-            if to_write is not None and f.text != to_write.get(f.abs_path):
-                continue  # replaced by something else (reloaded from disk)
+            previous, had_edits = known.get(f.abs_path, (None, False))
+            if not had_edits or previous is None or f.text == previous or f.dirty:
+                continue
             paths = changed_display_paths(previous, f.text)
             if paths:
                 out.append(SavedChange(f.abs_path, previous, f.text, paths))
+        self.remember(files)
         return out
-
-    def cancel(self) -> None:
-        self._on_disk = self._to_write = None
 
 
 def apply_revert(tf, change: SavedChange) -> None:
