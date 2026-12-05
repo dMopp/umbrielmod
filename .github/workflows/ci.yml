@@ -21,11 +21,12 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            ca-certificates git python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
+            ca-certificates git python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+            libgtk-4-bin  # gtk4-broadwayd: headless display for tests/test_gtk_smoke.py
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Environment
         run: |
           uv venv --system-site-packages --python /usr/bin/python3
@@ -38,7 +39,9 @@ jobs:
           assert version_problem() is None, version_problem()
           '
       - name: Tests
-        run: uv run --locked pytest -q
+        env:
+          UMBRIELMOD_REQUIRE_GTK_SMOKE: "1"  # the GTK smoke checks must run here, not be skipped
+        run: uv run --locked pytest -q -rs  # -rs lists every skipped test with its reason
 
   lint:
     runs-on: ubuntu-24.04
@@ -46,7 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Environment
         run: uv sync --locked
       - name: ruff
@@ -63,7 +66,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Known vulnerabilities in uv.lock (pip-audit)
         run: |
           uv export --locked --all-groups --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"

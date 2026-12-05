@@ -3,7 +3,10 @@
 Each check runs in a child process (``tests/_gtk_smoke_child.py``) with its own
 ``gtk4-broadwayd``, its own runtime directory and no ``WAYLAND_DISPLAY`` or
 ``DISPLAY``, so it can never reach the desktop session of the person running
-the tests. Without ``gtk4-broadwayd`` (part of GTK 4) the checks are skipped.
+the tests. Without ``gtk4-broadwayd`` (Debian: ``libgtk-4-bin``) the checks are
+skipped, unless ``UMBRIELMOD_REQUIRE_GTK_SMOKE=1`` (set in CI) makes that a
+failure, so the checks cannot be skipped there unnoticed. The main-window check
+needs the ``umbriel`` binary and is skipped without it in any case.
 """
 
 from __future__ import annotations
@@ -23,6 +26,13 @@ pytestmark = pytest.mark.gtk
 ROOT = Path(__file__).resolve().parent.parent
 CHILD = Path(__file__).resolve().parent / "_gtk_smoke_child.py"
 SKIP = 77
+REQUIRED = os.environ.get("UMBRIELMOD_REQUIRE_GTK_SMOKE") == "1"
+
+
+def _unavailable(reason: str):
+    if REQUIRED:
+        pytest.fail(f"{reason} (UMBRIELMOD_REQUIRE_GTK_SMOKE=1)")
+    pytest.skip(reason)
 
 
 def _free_port() -> int:
@@ -36,19 +46,22 @@ def broadway(tmp_path_factory):
     """Environment for a child process on its own Broadway display."""
     daemon = shutil.which("gtk4-broadwayd")
     if daemon is None:
-        pytest.skip("gtk4-broadwayd not found")
+        _unavailable("gtk4-broadwayd not found")
     runtime = tmp_path_factory.mktemp("runtime")
     runtime.chmod(0o700)
     env = {k: v for k, v in os.environ.items()
            if k not in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "GDK_BACKEND", "BROADWAY_DISPLAY")}
     env["XDG_RUNTIME_DIR"] = str(runtime)  # not the session's: its compositor socket lives there
-    proc = subprocess.Popen([daemon, "--address", "127.0.0.1", "--port", str(_free_port()), ":5"],
-                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    log = tmp_path_factory.mktemp("broadway") / "broadwayd.log"  # a file: an unread pipe could fill up
+    with log.open("wb") as out:
+        proc = subprocess.Popen([daemon, "--address", "127.0.0.1", "--port", str(_free_port()), ":5"],
+                                env=env, stdout=out, stderr=subprocess.STDOUT)
     deadline = time.monotonic() + 10
     while not any(runtime.glob("broadway*.socket")):
         if proc.poll() is not None or time.monotonic() > deadline:
             proc.kill()
-            pytest.skip(f"gtk4-broadwayd did not start: {proc.stderr.read().decode(errors='replace')[-300:]}")
+            proc.wait(timeout=10)
+            _unavailable(f"gtk4-broadwayd did not start: {log.read_text(errors='replace')[-300:]}")
         time.sleep(0.05)
     env.update(GDK_BACKEND="broadway", BROADWAY_DISPLAY=":5", UMBRIELMOD_NO_UPDATE="1",
                PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT), env.get("PYTHONPATH")])))
