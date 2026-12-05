@@ -10,6 +10,14 @@ command finds it through ``UMBRIEL_SOCKET``, else through
 any test or child process starts, so even a test that forgets to replace an
 ``umbriel msg``/``config set``/``config-replace`` call cannot change the running
 session. Tests that need a compositor start their own.
+
+Nor do they write to the home directory: every test gets its own
+``XDG_CONFIG_HOME``, ``XDG_STATE_HOME``, ``XDG_CACHE_HOME`` and
+``XDG_DATA_HOME`` below its ``tmp_path``, so a save that makes a backup or a
+changed setting never lands in ``~/.local/state/umbrielmod`` or
+``~/.config/umbrielmod``. In the Nix build the home directory is not even
+writable (``/homeless-shelter``). Modules that need these directories at a
+known place still set them themselves.
 """
 
 from __future__ import annotations
@@ -36,6 +44,15 @@ def _gtk_available() -> bool:
 
 
 HAS_GTK = _gtk_available()
+
+XDG_DIRECTORIES = ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME")
+
+
+@pytest.fixture(autouse=True)
+def _own_xdg_directories(tmp_path, monkeypatch):
+    """Point the XDG base directories of each test (and its child processes) into ``tmp_path``."""
+    for name in XDG_DIRECTORIES:
+        monkeypatch.setenv(name, str(tmp_path / "xdg" / name.lower()))
 
 
 def pytest_collection_modifyitems(config, items):
