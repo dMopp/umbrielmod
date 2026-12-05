@@ -36,7 +36,7 @@ PAGES: list[tuple[str, str, str, object, str]] = [
      ["workspaces", "workspace", "overview", "hot_corners", "scratchpad"], "workspaces"),
     ("animation", N_("Animations"), "player-play", ["animation"], "animation"),
     ("window_rule", N_("Window rules"), "app-window", "rules", "window-rules"),
-    ("layer_rule", N_("Layer rules"), "layers-subtract", ["layer_rule"], "layer-rules"),
+    ("layer_rule", N_("Layer rules"), "layers-subtract", "layer_rules", "layer-rules"),
     ("shaders", N_("Effects & shaders"), "sparkles", "shaders", "effects"),
     ("general", N_("General"), "settings",
      ["general", "environment", "events", "screencast", "include", "drm", "security_context_rule"], "configuration"),
@@ -46,7 +46,7 @@ PAGES: list[tuple[str, str, str, object, str]] = [
 
 UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks (they only offer, never install)
 
-CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule"}
+CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule", "layer_rule"}
 
 
 def _details(text: str) -> Gtk.Widget:
@@ -205,6 +205,9 @@ class MainWindow(Adw.ApplicationWindow):
         if spec == "rules":
             from .pages.rules import WindowRulesPage
             return WindowRulesPage(ctx)
+        if spec == "layer_rules":
+            from .pages.rules import LayerRulesPage
+            return LayerRulesPage(ctx)
         if spec == "shaders":
             from .pages.shaders import ShadersPage
             return ShadersPage(ctx, self)

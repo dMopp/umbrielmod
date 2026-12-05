@@ -35,6 +35,14 @@ that section into the next version.
   Umbriel accepts them.
 - Outputs are read with `umbriel outputs --json`; the text output is still
   read for Umbriel versions without it.
+- **Layer rule from an open layer.** Layer rules have a page of their own with
+  *From open layer*: it lists the open layer surfaces (bars, docks, launchers,
+  wallpapers) by namespace with their layer and outputs, read with `umbriel
+  layers --json`, and creates a rule matching that namespace.
+- **Window rules by title.** *From open window* now asks whether the new rule
+  matches the window's app ID, its title or both, and shows the regex of each.
+  Two windows of the same app are listed separately; a window with only an app
+  ID or only a title gets its rule at once.
 
 ### Fixed
 
