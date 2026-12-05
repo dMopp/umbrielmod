@@ -65,16 +65,32 @@ uvx --from shellcheck-py shellcheck install.sh tools/release.sh
 
 ## Releases (maintainers)
 
-Versions follow [Semantic Versioning](https://semver.org/). To release:
+Versions follow [Semantic Versioning](https://semver.org/). A release takes
+two steps:
 
 ```bash
-tools/release.sh 0.3.0 --push
+tools/release.sh 0.3.0 --push   # 1. release pull request
+tools/release.sh --tag 0.3.0    # 2. after merging it: signed tag
 ```
 
-`main` only accepts pull requests, so the script works on a branch: it moves
-the Unreleased changelog entries to `0.3.0`, sets `__version__`, commits
-`Release v0.3.0` on `release-0.3.0`, pushes it and opens the pull request with
-`gh` – or prints its link, title and text. Merging the pull request (any merge
-method) is the release: the *Release* workflow tags `v0.3.0` on `main` and
-publishes the GitHub release with the changelog section as notes. Installed
-copies pick up the new release on their next start.
+`main` only accepts pull requests, so step 1 works on a branch: it moves the
+Unreleased changelog entries to `0.3.0`, sets `__version__` and the version in
+the README's install command, commits `Release v0.3.0` on `release-0.3.0`,
+pushes it and opens the pull request with `gh` – or prints its link, title and
+text. Merge it with any method.
+
+Step 2 fetches `origin/main`, checks that it carries version `0.3.0`, creates
+the annotated tag `v0.3.0` signed with your SSH key (`git tag -s`; needs
+`git config gpg.format ssh` and `user.signingkey`), verifies it against
+`data/allowed_signers` from `origin/main` and pushes it. The *Release* workflow
+verifies the signature again and publishes the GitHub release with the
+changelog section as notes; it never creates tags itself and fails on an
+unsigned or foreign-signed tag. Installed copies offer the new release on their
+next check and install it only if the tag verifies against their own
+`data/allowed_signers`.
+
+**Signing keys.** `data/allowed_signers` lists the keys allowed to sign
+releases (`<email> namespaces="git" <public key>`). Installations trust the
+list of the version they have installed, so a new or replaced key reaches users
+only through a release signed with a key they already trust: add the new key in
+a release signed with the old one, and remove the old key in a later release.

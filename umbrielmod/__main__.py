@@ -11,7 +11,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import __version__, i18n, settings, umbriel  # noqa: E402
 from .config import Config, default_config_path  # noqa: E402
@@ -94,7 +94,8 @@ class App(Adw.Application):
 
     def _fatal(self, message: str):
         win = Adw.ApplicationWindow(application=self, title="UmbrielMod", default_width=520, default_height=260)
-        status = Adw.StatusPage(icon_name="dialog-error-symbolic", title=_("UmbrielMod cannot start"), description=message)
+        status = Adw.StatusPage(icon_name="dialog-error-symbolic", title=_("UmbrielMod cannot start"),
+                                description=GLib.markup_escape_text(message))
         win.set_content(status)
         win.present()
 

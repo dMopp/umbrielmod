@@ -117,27 +117,56 @@ Without Noctalia the regular libadwaita look is used.
 ## Installation
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/dMopp/umbrielmod/main/install.sh | bash
+v=0.6.0   # the newest release: https://github.com/dMopp/umbrielmod/releases/latest
+curl -sSL "https://raw.githubusercontent.com/dMopp/umbrielmod/v$v/install.sh" | bash
 ```
 
-The installer checks for Python, PyGObject, pycairo, GTK 4, libadwaita and git
-(and offers to install them with apt, pacman, dnf, zypper, emerge or xbps),
-installs
-the **latest release** into an isolated environment made with
-[uv](https://docs.astral.sh/uv/) in `~/.local/share/umbrielmod`, and adds
-`umbrielmod` to `~/.local/bin` plus a desktop entry.
+The installer is loaded from a release tag, not from the development branch.
+It checks for Python, PyGObject, pycairo, GTK 4, libadwaita and git (and offers
+to install missing ones with apt, pacman, dnf, zypper, emerge or xbps – only
+after you agree), installs the **latest release** into an isolated environment
+made with [uv](https://docs.astral.sh/uv/) in `~/.local/share/umbrielmod`, and
+adds `umbrielmod` to `~/.local/bin` plus a desktop entry.
 
-**Updates are automatic:** on start (and every six hours) UmbrielMod checks
-GitHub in the background – one `git ls-remote`, no start-up delay. When a newer
-[release](https://github.com/dMopp/umbrielmod/releases) exists it runs that
-version's installer itself and then offers a restart. Turn this off under
-*Menu → Update automatically*, check manually with *Menu → Check for updates*,
-or set `UMBRIELMOD_NO_UPDATE=1`. Only installations made by the installer update
-themselves; source checkouts never do.
+#### Checking the release first
 
-Installer options: `--install` (non-interactive), `--uninstall`, `--skip-deps`,
-`--version X.Y.Z` (a specific release), `--branch main` (follow the development
-branch instead of releases – updates then track every commit).
+From 0.6.1 on, every release tag is signed with the maintainer's SSH key
+(fingerprint `SHA256:UR317cJ2GpLZ+Bdd0ELiwbIkhUAIyZDPWTKYazMc0MY`, also listed
+as signing key on [GitHub](https://api.github.com/users/dMopp/ssh_signing_keys);
+GitHub shows such tags as *Verified*). To check a tag before running anything
+from it:
+
+```bash
+v=0.6.0   # the newest release (signed from 0.6.1 on)
+git clone --quiet --depth 1 --branch "v$v" https://github.com/dMopp/umbrielmod.git "umbrielmod-v$v"
+cd "umbrielmod-v$v"
+git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag "v$v"
+# → Good "git" signature for … with ED25519 key SHA256:UR317cJ2GpLZ+Bdd0ELiwbIkhUAIyZDPWTKYazMc0MY
+bash install.sh --version "$v"
+```
+
+Compare the fingerprint in the output with the one above – `data/allowed_signers`
+comes from the tag itself, so only the fingerprint tells you who signed it.
+
+#### Updates
+
+On start (and every six hours) UmbrielMod checks GitHub in the background – one
+`git ls-remote`, no start-up delay. When a newer
+[release](https://github.com/dMopp/umbrielmod/releases) exists it shows
+*Update vX.Y.Z available*; nothing is installed until you click **Install**.
+UmbrielMod then verifies the release tag's signature against the keys of the
+version you have installed and refuses unsigned or foreign-signed releases;
+only then does it run the new version's installer and offer a restart. Turn the
+checks off under *Menu → Check for updates automatically*, check manually with
+*Menu → Check for updates*, or set `UMBRIELMOD_NO_UPDATE=1`. Only installations
+made by the installer update themselves; source checkouts never do.
+
+Installer options: `--install` (non-interactive: asks nothing and answers
+"no"), `--yes` (agree to installing system packages with sudo and uv from
+astral.sh), `--uninstall`, `--skip-deps`, `--version X.Y.Z` (a specific
+release), `--branch main` (follow the development branch instead of releases –
+these builds are **not signed**; UmbrielMod offers every new commit but installs
+one only after a warning).
 
 What changed between versions: [CHANGELOG.md](CHANGELOG.md).
 
