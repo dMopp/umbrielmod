@@ -1423,7 +1423,7 @@ msgstr ""
 msgid "preferred"
 msgstr ""
 
-#: umbrielmod/updater.py:300
+#: umbrielmod/updater.py:302
 msgid "This installation is managed by a package manager; update it there."
 msgstr ""
 
@@ -1443,43 +1443,39 @@ msgstr ""
 msgid "Installed with nix profile"
 msgstr ""
 
-#: umbrielmod/updater.py:256
-msgid "With your AUR helper, for example paru"
-msgstr ""
-
-#: umbrielmod/updater.py:257
-msgid "or yay"
-msgstr ""
-
-#: umbrielmod/updater.py:263
-msgid "Installed with pipx"
-msgstr ""
-
-#: umbrielmod/updater.py:264
-msgid "Installed with uv"
+#: umbrielmod/updater.py:258
+msgid "In packaging/aur of your umbrielmod clone: git pull, then makepkg -si"
 msgstr ""
 
 #: umbrielmod/updater.py:265
+msgid "Installed with pipx"
+msgstr ""
+
+#: umbrielmod/updater.py:266
+msgid "Installed with uv"
+msgstr ""
+
+#: umbrielmod/updater.py:267
 msgid "Installed with pip"
 msgstr ""
 
-#: umbrielmod/updater.py:338
+#: umbrielmod/updater.py:340
 msgid "install.sh not found in the new version"
 msgstr ""
 
-#: umbrielmod/updater.py:330
+#: umbrielmod/updater.py:332
 msgid "Development builds are not signed and are only installed on request."
 msgstr ""
 
-#: umbrielmod/updater.py:305
+#: umbrielmod/updater.py:307
 msgid "Not a release tag: {tag}"
 msgstr ""
 
-#: umbrielmod/updater.py:311
+#: umbrielmod/updater.py:313
 msgid "This installation has no list of release signing keys ({file}), so updates cannot be verified. Reinstall UmbrielMod with install.sh."
 msgstr ""
 
-#: umbrielmod/updater.py:325
+#: umbrielmod/updater.py:327
 msgid "The release {tag} is not signed by a trusted key. The update was not installed."
 msgstr ""
 

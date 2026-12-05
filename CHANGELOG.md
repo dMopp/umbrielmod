@@ -19,6 +19,14 @@ that section into the next version.
   breaks the Nix build (and its sandboxed test run) is caught before it is
   merged.
 
+### Fixed
+
+- **How to update?** for an installation built with the PKGBUILD no longer
+  suggests `paru -Syu umbrielmod` / `yay -Syu umbrielmod`: the package is not
+  in the AUR (yet). It now says what the README says – `git pull` in the clone,
+  then `makepkg -si` in `packaging/aur` – and names the installation
+  "makepkg (PKGBUILD)" instead of "pacman (AUR)".
+
 ## [0.7.0] - 2026-12-05
 
 ### Added
