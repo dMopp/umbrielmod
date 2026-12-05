@@ -1760,7 +1760,7 @@ def test_drive_setup(work: Path):
     cfg_path = work / "cfg" / "config.toml"
     cfg_path.parent.mkdir()
     cfg_path.write_text('[layout]\ngap = 3\n\n[include]\nfiles = ["extra.toml"]\n')
-    (cfg_path.parent / "extra.toml").write_text('[general]\nxwayland = false\n')
+    (cfg_path.parent / "extra.toml").write_text('[general]\nxwayland = false\nautostart = ["waybar", "mako"]\n')
     meta = testdrive.Meta(title="Add layout.new_option", author="alice", state="open", base="main",
                           url=f"{testdrive.REPO_URL}/pull/753", diff_url=f"{testdrive.REPO_URL}/pull/753/files")
     ok = testdrive.new_build(testdrive.Ref("pr", "753"), TD_SHA, meta)
@@ -1828,7 +1828,18 @@ def check_test_drive(work: Path) -> None:
     assert ok.start_script.is_file() and ok.start_path() in texts, texts
     command = ok.start_command()
     assert f"It runs: {command}" in texts, texts
-    assert "dbus-run-session" in command and f"-c {ok.config}" in command
+    assert "dbus-run-session" in command and f"-c {ok.session_config}" in command and " -s " in command
+    # autostart: a switch per program of the configuration, all off; the choice goes to build.json
+    # and the session file, the copy keeps its list
+    switches = [r for r in descendants(built) if isinstance(r, Adw.SwitchRow)]
+    assert [(r.get_title(), r.get_active()) for r in switches] == [("waybar", False), ("mako", False)]
+    switches[1].set_active(True)
+    assert testdrive.get_build(ok.id).autostart == ["mako"]
+    assert 'autostart = ["mako"]' in ok.session_config.read_text()
+    switches[1].set_active(False)
+    switches[0].set_active(True)
+    assert testdrive.get_build(ok.id).autostart == ["waybar"]
+    assert 'autostart = ["waybar", "mako"]' in (ok.config_dir / "extra.toml").read_text()
     wait_for(lambda: any("new commits (now fedcba9)" in t for t in
                          [w.get_label() for w in descendants(built) if isinstance(w, Gtk.Label)]))
     titles = [r.get_title() for r in descendants(built) if isinstance(r, Adw.ButtonRow)]
@@ -1882,6 +1893,7 @@ def check_test_drive(work: Path) -> None:
     new.ctx.set(new.ctx.cfg.main, ("layout", "gap"), 11)
     assert new.save()
     assert "gap = 11" in ok.config.read_text() and cfg_path.read_text() == real_text
+    assert 'autostart = ["waybar"]' in ok.session_config.read_text()  # rewritten on save, choice kept
     with_remove = []
     new._ask = lambda heading, body, responses, on_response, **kw: with_remove.append(heading) or \
         on_response(responses[-1][0])
@@ -1903,6 +1915,74 @@ def check_test_drive(work: Path) -> None:
     assert (work / "store" / "abc-umbriel-0.1.0" / "bin" / "umbriel").exists()  # the link went, not the store
     assert cfg_path.read_text() == real_text
     back.close()
+    spin()
+
+
+def check_test_session(work: Path) -> None:
+    """UmbrielMod started by a build's start script: it edits for that build, live on it, and cannot leave."""
+    import os
+
+    from umbrielmod import __main__ as app_mod
+    from umbrielmod import preview, testdrive, umbriel
+    from umbrielmod.window import MainWindow
+
+    cfg_path, ok, _failed = test_drive_setup(work)
+    real_text = cfg_path.read_text()
+    msgs = work / "msgs"
+    # the build answers `msg`, `outputs` and `config-replace` itself: it is this session's compositor
+    store = work / "store" / "abc-umbriel-0.1.0"
+    fake_umbriel(store / "bin" / "umbriel", {"options": RESTART_SCHEMA["options"] + [
+        {"path": "layout.new_option", "type": "int", "default": 2}]})
+    script = (store / "bin" / "umbriel").read_text()
+    (store / "bin" / "umbriel").write_text(script.replace(
+        "import json, sys", f"import json, sys\nopen({str(msgs)!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')", 1))
+
+    # a variable that names no build: an error, never the real configuration
+    os.environ[testdrive.SESSION_ENV] = str(work / "nothing")
+    app = app_mod.App(cfg_path)
+    app._lang_set = True  # as with --lang: English, whatever the system language
+    app.register(None)
+    app.activate()
+    spin(300)
+    status = next(w for w in descendants(app.get_active_window()) if isinstance(w, Adw.StatusPage))
+    assert status.get_title() == "UmbrielMod cannot start" and "cannot be read" in status.get_description(), \
+        (status.get_title(), status.get_description())
+    assert not umbriel.in_test_session()
+    app.get_active_window().close()
+    spin()
+
+    os.environ[testdrive.SESSION_ENV] = str(ok.path)
+    app.activate()  # started again, now in the build's test session
+    spin(400)
+    win = MainWindow._current
+    ctx = win.ctx
+    assert umbriel.in_test_session() and umbriel.session_binary() == str(ok.binary)
+    assert ctx.build.id == ok.id and ctx.cfg.main.path == ok.config and ctx.live
+    assert "layout.new_option" in ctx.schema.options
+    assert umbriel.running_config() == str(ok.session_config) and preview.is_active(ctx.cfg)
+    assert win.build_banner.get_revealed() and win.build_banner.get_title().startswith("Test session of PR #753")
+    assert not win.build_banner.get_button_label()
+    umbriel.msg("focus-left")
+    assert "msg focus-left" in msgs.read_text()  # talks to the build, the compositor of this session
+    # no way back from here
+    errors = []
+    win.error_dialog = lambda heading, body, **kw: errors.append(heading)
+    win.edit_for(None)
+    assert errors == ["Cannot switch in a test session"] and MainWindow._current is win
+    win.activate_action("win.show-test-drive", None) if not win._row_of("testdrive").get_visible() else None
+    win.sidebar.select_row(win._row_of("testdrive"))
+    spin()
+    page = win._pages["testdrive"]
+    assert not page.edit_for.get_sensitive() and page.edit_for.get_selected() == 1
+    built = next(r for r in page._build_rows if isinstance(r, Adw.ExpanderRow) and r.get_title().startswith("PR"))
+    titles = [r.get_title() for r in descendants(built) if isinstance(r, Adw.ButtonRow)]
+    assert "Edit for this build" not in titles, titles
+    # saving writes the copy, which this session's compositor loads through the session file
+    ctx.set(ctx.cfg.main, ("layout", "gap"), 12)
+    assert win.save()
+    assert "gap = 12" in ok.config.read_text() and cfg_path.read_text() == real_text
+    assert ok.session_config.is_file()
+    win.close()
     spin()
 
 

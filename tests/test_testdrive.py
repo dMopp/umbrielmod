@@ -25,9 +25,9 @@ SHA2 = "fedcba9876543210fedcba9876543210fedcba98"
 @pytest.fixture(autouse=True)
 def _system_binary():
     """Every test starts and ends with the system Umbriel selected."""
-    umbriel.use_binary(None)
+    umbriel.leave_test_session()
     yield
-    umbriel.use_binary(None)
+    umbriel.leave_test_session()
 
 
 # --------------------------------------------------------------------------- refs
@@ -187,9 +187,10 @@ def test_build_json_round_trip():
 def test_start_command_and_snippet():
     build = Build(id="pr-753-0123456", kind="pr", ref="753", sha=SHA)
     cmd = build.start_command()
-    assert cmd.startswith("env XDG_STATE_HOME=")
+    assert cmd.startswith(f"env UMBRIELMOD_TEST_BUILD={build.path} XDG_STATE_HOME=")
     assert f"XDG_CACHE_HOME={build.path / 'cache'}" in cmd
-    assert f"dbus-run-session {build.result}/bin/umbriel -c {build.config}" in cmd
+    assert f"dbus-run-session {build.result}/bin/umbriel -c {build.session_config} -s " in cmd
+    assert build.session_config.parent == build.config_dir  # relative includes resolve as in the copy
     assert "start-umbriel" not in cmd  # it would start the installed Umbriel's systemd unit
     snippet = build.nixos_snippet()
     assert f"github:noctalia-dev/umbriel/{SHA}" in snippet and "providedSessions" in snippet
@@ -368,7 +369,9 @@ def test_check_config_uses_the_builds_binary(tmp_path):
     build.config.write_text("gap = 1\n")
     result = testdrive.check_config(build)
     assert [d.message for d in result.errors] == ["unknown key 'gap'"]
-    assert (store / "bin" / "umbriel.validated").read_text().split() == [str(build.config)]
+    # what the test session starts with: the session file over the copy
+    assert (store / "bin" / "umbriel.validated").read_text().split() == [str(build.session_config)]
+    assert 'files = ["config.toml"]' in build.session_config.read_text()
     assert not umbriel.using_build()  # checking a build does not switch to it
 
 
@@ -442,22 +445,154 @@ def test_start_script(fake_nix, tmp_path, monkeypatch):
     bindir = tmp_path / "fakebin"
     bindir.mkdir()
     (bindir / "dbus-run-session").write_text(
-        '#!/bin/sh\nprintf "%s\\n" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$@"\n')
+        '#!/bin/sh\nprintf "%s\\n" "$UMBRIELMOD_TEST_BUILD" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$@"\n')
     (bindir / "dbus-run-session").chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}:{os.environ['PATH']}")
     out = subprocess.run([str(script)], capture_output=True, text=True, timeout=30, check=True).stdout
-    assert out.splitlines() == [str(build.path / "state"), str(build.path / "cache"),
-                                str(build.binary), "-c", str(build.config)]
+    assert out.splitlines() == [str(build.path), str(build.path / "state"), str(build.path / "cache"),
+                                str(build.binary), "-c", str(build.session_config),
+                                "-s", testdrive.umbrielmod_command()]
     # the path to type, with ~ for the home directory
     monkeypatch.setenv("HOME", str(build.path.parent.parent))
     assert build.start_path() == f"~/{build.path.parent.name}/{build.id}/start"
     monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
     assert build.start_path() == str(script)
-    # builds made before there was a script get one
+    # builds made before there was a script (or before this version of it) get one
     script.unlink()
     assert testdrive.list_builds()[0].start_script.is_file()
+    script.write_text("#!/bin/sh\nexec old\n")
+    assert testdrive.list_builds()[0].start_script.read_text() == text
     testdrive.remove_build(build)
     assert not script.exists() and not build.path.exists()
+
+
+def _with_copy(tmp_path, main: str, **files: str) -> Build:
+    """A built build (fake store path) with a config copy of ``main`` and ``files``."""
+    build = started()
+    store = tmp_path / "store" / "abc-umbriel"
+    (store / "bin").mkdir(parents=True)
+    (store / "bin" / "umbriel").write_text("#!/bin/sh\n")
+    (store / "bin" / "umbriel").chmod(0o755)
+    build.result.symlink_to(store)
+    build.config_dir.mkdir()
+    build.config.write_text(main)
+    for name, text in files.items():
+        (build.config_dir / name).write_text(text)
+    build.status = "ok"
+    build.save()
+    return build
+
+
+def _session_autostart(build: Build) -> list:
+    import tomllib
+
+    data = tomllib.loads(build.session_config.read_text())
+    assert data["include"]["files"] == ["config.toml"]
+    return data["general"]["autostart"]
+
+
+def test_autostart_chosen_per_program_and_never_lost(tmp_path):
+    main = '[include]\nfiles = ["apps.toml"]\n\n[general]\nfocus_on_activate = true\n'
+    build = _with_copy(tmp_path, main, **{"apps.toml": '[general]\nautostart = ["waybar", "mako", "nm-applet"]\n'})
+    before = {p.name: p.read_text() for p in build.config_dir.iterdir()}
+    assert testdrive.autostart_entries(build) == [("general.autostart", c) for c in ("waybar", "mako", "nm-applet")]
+    build.write_start_script()
+    assert _session_autostart(build) == []  # all off by default
+    testdrive.set_autostart(build, ["nm-applet", "waybar"])
+    assert _session_autostart(build) == ["waybar", "nm-applet"]  # in the order of the configuration
+    assert testdrive.get_build(build.id).autostart == ["nm-applet", "waybar"]  # kept in build.json
+    testdrive.set_autostart(build, ["waybar"])
+    testdrive.set_autostart(build, ["waybar", "nm-applet", "mako"])  # switched on again: back
+    assert _session_autostart(build) == ["waybar", "mako", "nm-applet"]
+    # the copy itself keeps its full list
+    assert {p.name: p.read_text() for p in build.config_dir.iterdir() if p.name != testdrive.SESSION_FILE} == before
+    # an entry removed from the copy is not started even when it was chosen
+    (build.config_dir / "apps.toml").write_text('[general]\nautostart = ["waybar"]\n')
+    testdrive.write_session_config(build)
+    assert _session_autostart(build) == ["waybar"]
+    # set in the main file instead: the main file wins over its include, as in Umbriel
+    build.config.write_text(main.replace("focus_on_activate = true", 'autostart = ["mako"]'))
+    assert testdrive.autostart_entries(build) == [("general.autostart", "mako")]
+
+
+@pytest.mark.parametrize("command, shown", [
+    ("/nix/store/cs50r5h-noctalia-wrapped-5.6.0/bin/noctalia", ("noctalia", "")),
+    ("/nix/store/adc65-brave-1.100.59/bin/brave --enable-features=X,Y", ("brave", "--enable-features=X,Y")),
+    ("waybar", ("waybar", "")),
+    ("env GDK_BACKEND=wayland FOO=1 /usr/bin/foot --server", ("foot", "--server")),
+    ("sh -c 'sleep 2 && mako'", ("sh", "-c 'sleep 2 && mako'")),
+    ("broken 'quote", ("broken", "'quote")),
+])
+def test_autostart_label_shows_the_program_not_its_path(command, shown):
+    assert testdrive.autostart_label(command) == shown
+
+
+def test_autostart_keys_come_from_the_schema(tmp_path):
+    from umbrielmod.schema import Schema
+
+    schema = Schema({"version": "1", "revision": "x", "options": [
+        {"path": "general", "type": "table"},
+        {"path": "general.autostart", "type": "string_array", "default": []},
+        {"path": "session.autostart", "type": "string_array", "default": []},
+        {"path": "events.lid_close", "type": "string", "default": ""},
+        {"path": "workspace[].autostart", "type": "string_array"},
+        {"path": "general.autostart_delay", "type": "int"},
+    ]})
+    assert testdrive.autostart_keys(schema) == ["general.autostart", "session.autostart"]
+    build = _with_copy(tmp_path, '[general]\nautostart = ["a"]\n[session]\nautostart = ["b"]\n')
+    testdrive.set_autostart_keys(build, testdrive.autostart_keys(schema))
+    assert testdrive.get_build(build.id).autostart_keys == ["general.autostart", "session.autostart"]
+    assert testdrive.autostart_entries(build) == [("general.autostart", "a"), ("session.autostart", "b")]
+    testdrive.set_autostart(build, ["b"])
+    import tomllib
+    data = tomllib.loads(build.session_config.read_text())
+    assert data["general"]["autostart"] == [] and data["session"]["autostart"] == ["b"]
+
+
+def test_the_test_session_finds_its_build_by_path(tmp_path, monkeypatch):
+    assert testdrive.session_build() is None
+    build = _with_copy(tmp_path, "")
+    where, config = build.path, build.config
+    # the session may have another XDG_DATA_HOME: the path, not the id, names the build
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "elsewhere"))
+    monkeypatch.setenv(testdrive.SESSION_ENV, str(where))
+    found = testdrive.session_build()
+    assert found.id == build.id and found.path == where and found.config == config
+    for bad in ("relative/path", str(tmp_path / "nothing")):
+        monkeypatch.setenv(testdrive.SESSION_ENV, bad)
+        with pytest.raises(TestDriveError, match="cannot be read"):
+            testdrive.session_build()
+    monkeypatch.setenv(testdrive.SESSION_ENV, str(where))
+    config.unlink()
+    with pytest.raises(TestDriveError, match="not built"):
+        testdrive.session_build()
+
+
+def test_inside_a_test_session_the_build_is_the_compositor(tmp_path):
+    build = _with_copy(tmp_path, "")
+    assert umbriel.session_binary() == umbriel.BINARY
+    umbriel.use_binary(str(build.binary))  # editing for a build from the normal session
+    assert umbriel.session_binary() == umbriel.BINARY and not umbriel.in_test_session()
+    umbriel.enter_test_session(str(build.binary), str(build.session_config))
+    assert umbriel.in_test_session() and umbriel.using_build()
+    assert umbriel.session_binary() == str(build.binary) == umbriel.binary()
+    assert umbriel.running_config() == str(build.session_config)
+    with pytest.raises(TestDriveError, match="This test session runs"):
+        testdrive.remove_build(build)
+    umbriel.leave_test_session()
+    assert not umbriel.in_test_session() and umbriel.session_binary() == umbriel.BINARY
+
+
+def test_umbrielmod_command(monkeypatch, tmp_path):
+    exe = tmp_path / "bin" / "umbrielmod"
+    exe.parent.mkdir()
+    exe.write_text("#!/bin/sh\n")
+    exe.chmod(0o755)
+    monkeypatch.setenv("PATH", str(exe.parent))
+    assert testdrive.umbrielmod_command() == str(exe)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    cmd = testdrive.umbrielmod_command()  # a source checkout: this Python with this package
+    assert cmd.startswith("env PYTHONPATH=") and cmd.endswith(" -m umbrielmod")
 
 
 def test_no_start_script_for_a_failed_build(fake_nix, monkeypatch):

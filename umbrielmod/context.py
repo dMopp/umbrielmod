@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from . import runtime_overrides, umbriel
+from . import runtime_overrides, testdrive, umbriel
 from .config import Config, TomlFile, toml_literal
 from .diagnostics import Diagnostics, Located
 from .docs import Docs
@@ -44,9 +44,10 @@ class AppContext:
     @property
     def live(self) -> bool:
         """Edits can be tried on the running compositor (previews, `config set`):
-        not while editing a test build's config copy, which the running system
-        Umbriel never reads."""
-        return not umbriel.using_build()
+        not while editing a test build's config copy from the normal session,
+        which the running system Umbriel never reads; but in the test session of
+        a build, whose compositor is that build running on the copy."""
+        return not umbriel.using_build() or umbriel.in_test_session()
 
     # ----------------------------------------------------------------- lazy data
 
@@ -78,6 +79,8 @@ class AppContext:
             self._saved_listeners.remove(callback)
 
     def saved(self, result) -> None:
+        if self.build is not None:  # its session file takes the copy's autostart list as it is now
+            testdrive.write_session_config(self.build)
         for cb in list(self._saved_listeners):
             cb(result)
 

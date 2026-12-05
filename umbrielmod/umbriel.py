@@ -13,13 +13,17 @@ import time
 from dataclasses import dataclass, field
 
 # The installed ("system") Umbriel: the running compositor and everything that
-# talks to it (IPC, `msg`, outputs, previews) always uses this one.
+# talks to it (IPC, `msg`, outputs, previews) uses this one – except in the
+# test session of a build, where the build itself is the compositor.
 BINARY = "umbriel"
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 # An Umbriel build (Umbriel Test Drive) whose schema and validation are used
 # instead of the system Umbriel's; None for the system Umbriel.
 _build_binary: str | None = None
+# Inside the test session of a build (UmbrielMod started by its start script):
+# the config file that compositor was started with; None everywhere else.
+_session_config: str | None = None
 
 
 class UmbrielError(RuntimeError):
@@ -44,15 +48,40 @@ def using_build() -> bool:
     return _build_binary is not None
 
 
+def enter_test_session(path: str, config: str) -> None:
+    """This process runs in the test session of the build at ``path`` (its
+    ``umbriel``), whose compositor was started with ``config``: the build is
+    used for everything, talking to the running compositor included."""
+    global _session_config
+    use_binary(path)
+    _session_config = str(config)
+
+
+def in_test_session() -> bool:
+    return _session_config is not None
+
+
+def leave_test_session() -> None:
+    """The system Umbriel again (for tests: a real test session lasts as long as the process)."""
+    global _session_config
+    _session_config = None
+    use_binary(None)
+
+
+def session_binary() -> str:
+    """The Umbriel of the running compositor this process talks to."""
+    return _build_binary if _session_config is not None and _build_binary else BINARY
+
+
 def available() -> bool:
     return shutil.which(binary()) is not None
 
 
 def _run(*args: str, timeout: float = 10.0, system: bool = False,
          program: str | None = None) -> subprocess.CompletedProcess[str]:
-    """Run Umbriel's CLI: the selected binary, the system one with ``system``
-    (to talk to the running compositor), or ``program``."""
-    cmd = program or (BINARY if system else binary())
+    """Run Umbriel's CLI: the selected binary, the running compositor's with
+    ``system`` (to talk to it), or ``program``."""
+    cmd = program or (session_binary() if system else binary())
     try:
         return subprocess.run(
             [cmd, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
@@ -483,7 +512,7 @@ def mode_keywords() -> tuple[str, ...]:
 def windows() -> list[dict]:
     """Snapshot of open windows (first event of `umbriel subscribe windows`)."""
     try:
-        proc = subprocess.Popen([BINARY, "subscribe", "windows"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen([session_binary(), "subscribe", "windows"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:
         return []
     line = b""
@@ -601,7 +630,11 @@ def running_config() -> str | None:
     """The config file the running compositor (of this user) was started with.
 
     Umbriel cannot be asked which file it has loaded, so this reads its command
-    line. None when there is no compositor or more than one."""
+    line. None when there is no compositor or more than one. In a test session
+    (where the system Umbriel keeps running beside the build) it is the file
+    the build was started with."""
+    if _session_config is not None:
+        return _session_config
     found: dict[str, str] = {}  # real path -> path as given (a link keeps its includes' base)
     uid = os.getuid()
     try:

@@ -34,6 +34,7 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -41,6 +42,8 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
+
+import tomlkit
 
 from . import paths, umbriel
 from .i18n import _
@@ -50,6 +53,11 @@ REPO_URL = f"https://github.com/{OWNER_REPO}"
 API_URL = f"https://api.github.com/repos/{OWNER_REPO}"
 FLAKE = f"github:{OWNER_REPO}"
 SETTING = "show_test_drive"  # settings.json: the page is shown (hidden by default)
+# set by a build's start script: UmbrielMod started in that test session edits for it
+SESSION_ENV = "UMBRIELMOD_TEST_BUILD"
+# what the test session loads: the config copy with only the chosen autostart entries
+SESSION_FILE = ".umbrielmod-test-session.toml"
+DEFAULT_AUTOSTART_KEYS = ("general.autostart",)
 
 _ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
 _SHA = re.compile(r"[0-9a-f]{7,40}")
@@ -266,13 +274,19 @@ class Build:
     pid: int = 0  # of the `nix build` process while building
     store_path: str = ""  # what the out-link points to
     log: str = "build.log"  # relative to the build directory
+    # autostart entries of the config copy started in the test session (all others are not)
+    autostart: list = field(default_factory=list)
+    # config keys that hold autostart commands (from the schema; string arrays)
+    autostart_keys: list = field(default_factory=lambda: list(DEFAULT_AUTOSTART_KEYS))
     extra: dict = field(default_factory=dict)  # keys of a newer build.json, kept as they are
+    # where it was loaded from (not stored): a test session may have another XDG_DATA_HOME
+    location: Path | None = field(default=None, compare=False, repr=False)
 
     # ----------------------------------------------------------------- places
 
     @property
     def path(self) -> Path:
-        return builds_dir() / self.id
+        return self.location or builds_dir() / self.id
 
     @property
     def result(self) -> Path:
@@ -289,6 +303,12 @@ class Build:
     @property
     def config(self) -> Path:
         return self.config_dir / "config.toml"
+
+    @property
+    def session_config(self) -> Path:
+        """The file the test session is started with: it includes the config copy
+        and sets only the autostart entries chosen for the session."""
+        return self.config_dir / SESSION_FILE
 
     @property
     def log_path(self) -> Path:
@@ -311,15 +331,20 @@ class Build:
     def to_json(self) -> dict:
         data = asdict(self)
         extra = data.pop("extra")
+        data.pop("location")
         return {**extra, **data}
 
     @classmethod
     def from_json(cls, data: dict) -> Build:
-        known = {f.name for f in fields(cls)} - {"extra"}
+        known = {f.name for f in fields(cls)} - {"extra", "location"}
         values = {k: v for k, v in data.items() if k in known}
         for key in list(values):  # a value of the wrong type: the default
-            want = int if key == "pid" else str
-            if not isinstance(values[key], want) or isinstance(values[key], bool):
+            value = values[key]
+            if key in ("autostart", "autostart_keys"):
+                ok = isinstance(value, list) and all(isinstance(v, str) for v in value)
+            else:
+                ok = isinstance(value, int if key == "pid" else str) and not isinstance(value, bool)
+            if not ok:
                 values.pop(key)
         if not all(isinstance(values.get(k), str) and values.get(k) for k in ("id", "kind", "ref", "sha")):
             raise ValueError("build.json without id, kind, ref or sha")
@@ -347,8 +372,8 @@ class Build:
     def refresh(self) -> bool:
         """Settle the status of a build whose process is gone (it finished while
         UmbrielMod was closed, or the computer was restarted). True when it changed."""
-        if self.status == "ok" and not self.start_script.exists():
-            self.write_start_script()  # built before builds had one
+        if self.status == "ok":
+            self.write_start_script()  # builds made before the script (or this version of it) get it
         if self.status != "building" or self.running():
             return False
         self._finish(0 if _store_path(self.result) else 1)
@@ -369,21 +394,21 @@ class Build:
         return self.path / "start"
 
     def write_start_script(self) -> bool:
-        """Write ``start``: a short path to type on a TTY instead of the long command
-        (no clipboard there). False when it cannot be written."""
+        """Write ``start`` (a short path to type on a TTY instead of the long
+        command: no clipboard there) and the session file it starts with. An
+        unchanged script is left alone. False when it cannot be written."""
+        write_session_config(self)
         text = (f"#!/bin/sh\n"
                 f"# Umbriel Test Drive: starts build {self.id} (commit {self.sha}) on its configuration copy,\n"
-                f"# with its own state, log and D-Bus session. Run it from a free text console.\n"
+                f"# with its own state, log and D-Bus session, the autostart entries chosen for it\n"
+                f"# and UmbrielMod editing for it. Run it from a free text console.\n"
                 f"exec {self.start_command()}\n")
-        tmp = self.path / ".start.tmp"
         try:
-            tmp.write_text(text, encoding="utf-8")
-            tmp.chmod(0o755)
-            os.replace(tmp, self.start_script)
-        except OSError:
-            tmp.unlink(missing_ok=True)
-            return False
-        return True
+            if self.start_script.read_text(encoding="utf-8") == text and os.access(self.start_script, os.X_OK):
+                return True
+        except (OSError, UnicodeDecodeError):
+            pass
+        return _write_file(self.start_script, text, 0o755)
 
     def start_path(self) -> str:
         """The start script's path to type, with ``~`` for the home directory."""
@@ -400,8 +425,10 @@ class Build:
 
     def start_command(self) -> str:
         """The command to start this build from a TTY (see the module docstring)."""
-        env = [f"XDG_STATE_HOME={self.path / 'state'}", f"XDG_CACHE_HOME={self.path / 'cache'}"]
-        argv = ["env", *env, "dbus-run-session", str(self.binary), "-c", str(self.config)]
+        env = [f"{SESSION_ENV}={self.path}", f"XDG_STATE_HOME={self.path / 'state'}",
+               f"XDG_CACHE_HOME={self.path / 'cache'}"]
+        argv = ["env", *env, "dbus-run-session", str(self.binary), "-c", str(self.session_config),
+                "-s", umbrielmod_command()]
         return shlex.join(argv)
 
     def nixos_snippet(self) -> str:
@@ -493,6 +520,7 @@ def load_build(build_dir: Path) -> Build | None:
         return None
     if build is None or build.id != build_dir.name:
         return None
+    build.location = build_dir
     return build
 
 
@@ -546,23 +574,183 @@ def copy_config(build: Build, cfg) -> Path:
 
 
 def check_config(build: Build) -> umbriel.Validation:
-    """`umbriel config validate` of the build's config copy, with the build's own binary."""
+    """`umbriel config validate`, with the build's own binary, of exactly what its
+    test session starts with: the session file over the config copy."""
     if not os.access(build.binary, os.X_OK):
         return umbriel.Validation([umbriel.Diagnostic("error", _("{build} is not built.").format(
             build=build.label()))], failed=True)
-    return umbriel.check(str(build.config), program=str(build.binary))
+    if not write_session_config(build):
+        return umbriel.Validation([umbriel.Diagnostic("error", _("Cannot write {path}.").format(
+            path=build.session_config))], failed=True)
+    return umbriel.check(str(build.session_config), program=str(build.binary))
 
 
 def remove_build(build: Build) -> None:
     """Delete the build's directory: the out-link (its garbage-collector root),
-    the config copy, the log. The store path is freed by the next garbage
-    collection. Refuses while it is being built or edited for."""
+    the config copy, the start script, the log. The store path is freed by the
+    next garbage collection. Refuses while it is being built or edited for."""
     if build.running():
         raise TestDriveError(_("{build} is being built – cancel the build first.").format(build=build.label()))
     if umbriel.using_build() and os.path.realpath(umbriel.binary()) == os.path.realpath(build.binary):
+        if umbriel.in_test_session():
+            raise TestDriveError(_("This test session runs {build}; remove it from your normal session.")
+                                 .format(build=build.label()))
         raise TestDriveError(_("UmbrielMod is editing for {build} – switch back to the system Umbriel first.")
                              .format(build=build.label()))
     _remove_tree(build.path)
+
+
+# --------------------------------------------------------------------------- test session
+
+
+def umbrielmod_command() -> str:
+    """How the test session starts UmbrielMod (``umbriel -s``, run by ``/bin/sh``):
+    the installed ``umbrielmod`` by its absolute path, else this Python with this
+    package (a source checkout)."""
+    found = shutil.which("umbrielmod")
+    if found:
+        return shlex.quote(os.path.abspath(found))
+    root = Path(__file__).resolve().parent.parent
+    return shlex.join(["env", f"PYTHONPATH={root}", sys.executable, "-m", "umbrielmod"])
+
+
+def autostart_keys(schema) -> list[str]:
+    """Config keys holding commands started with the session: string arrays
+    named ``autostart`` (``general.autostart``)."""
+    return sorted(p for p, opt in schema.options.items()
+                  if p.rsplit(".", 1)[-1] == "autostart" and opt.type == "string_array"
+                  and "<" not in p and "[]" not in p)
+
+
+def autostart_entries(build: Build) -> list[tuple[str, str]]:
+    """``(key, command)`` of every autostart entry in the config copy, as Umbriel
+    merges it (includes first, the main file last)."""
+    from .config import Config  # tomlkit only; keeps this module light to import
+
+    if not build.config.is_file():
+        return []
+    cfg = Config(build.config)
+    out = []
+    for key in build.autostart_keys:
+        value = cfg.effective(tuple(key.split(".")))
+        if isinstance(value, list):
+            out += [(key, v) for v in value if isinstance(v, str)]
+    return out
+
+
+def autostart_label(command: str) -> tuple[str, str]:
+    """``(program, arguments)`` to show for an autostart command: the program's
+    name without its directory (a Nix store path says nothing), leading
+    ``env``/``VAR=value`` skipped."""
+    try:
+        words, join = shlex.split(command), shlex.join
+    except ValueError:  # unbalanced quotes: as written
+        words, join = command.split(), " ".join
+    i = 0
+    while i < len(words) and (words[i] == "env" or ("=" in words[i] and not words[i].startswith("-"))):
+        i += 1
+    if i >= len(words):
+        return command, ""
+    return os.path.basename(words[i]) or words[i], join(words[i + 1:])
+
+
+def set_autostart(build: Build, commands: list[str]) -> None:
+    """Start ``commands`` (of the copy's autostart entries) in the test session,
+    no others. The copy keeps its full list, so an entry switched off can be
+    switched on again."""
+    build.autostart = list(dict.fromkeys(commands))
+    build.save()
+    write_session_config(build)
+
+
+def set_autostart_keys(build: Build, keys: list[str]) -> None:
+    """Remember which keys hold autostart commands (from the schema of the
+    Umbriel UmbrielMod runs with)."""
+    if keys and list(keys) != build.autostart_keys:
+        build.autostart_keys = list(keys)
+        build.save()
+        write_session_config(build)
+
+
+def session_config_text(build: Build) -> str:
+    """The session file: the config copy as include (the including file wins,
+    and a string array replaces what the include sets) with only the chosen
+    autostart entries."""
+    doc = tomlkit.document()
+    doc.add(tomlkit.comment(f"Written by UmbrielMod for the test session of {build.id}: the configuration copy"))
+    doc.add(tomlkit.comment("with only the autostart entries chosen for the session. Edit config.toml instead."))
+    doc.add(tomlkit.nl())
+    include = tomlkit.table()
+    include["files"] = [build.config.name]
+    doc["include"] = include
+    chosen = set(build.autostart)
+    for key in build.autostart_keys:
+        *parents, last = key.split(".")
+        table = doc
+        for name in parents:
+            if name not in table:
+                table[name] = tomlkit.table()
+            table = table[name]
+        started = []
+        cfg_value = _effective_list(build, key)
+        for command in cfg_value:
+            if command in chosen:
+                started.append(command)
+        table[last] = started
+    return tomlkit.dumps(doc)
+
+
+def _effective_list(build: Build, key: str) -> list[str]:
+    return [c for k, c in autostart_entries(build) if k == key]
+
+
+def write_session_config(build: Build) -> bool:
+    """Write the session file (when the config copy exists). False when it
+    cannot be written."""
+    if not build.config_dir.is_dir():
+        return False
+    text = session_config_text(build)
+    try:
+        if build.session_config.read_text(encoding="utf-8") == text:
+            return True
+    except (OSError, UnicodeDecodeError):
+        pass
+    return _write_file(build.session_config, text, 0o644)
+
+
+def _write_file(path: Path, text: str, mode: int) -> bool:
+    """Write ``path`` atomically (a link there is replaced, never followed)."""
+    tmp = path.with_name(f".{path.name}.tmp")
+    try:
+        tmp.unlink(missing_ok=True)
+        tmp.write_text(text, encoding="utf-8")
+        tmp.chmod(mode)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return False
+    return True
+
+
+def session_build() -> Build | None:
+    """The build whose test session this process runs in ($UMBRIELMOD_TEST_BUILD,
+    set by its start script), None outside one. Raises TestDriveError when the
+    variable names no build that can be edited for: UmbrielMod must then not
+    fall back to the real configuration, which the running build does not use."""
+    value = os.environ.get(SESSION_ENV)
+    if not value:
+        return None
+    path = Path(value)
+    build = load_build(path) if path.is_absolute() and not path.is_symlink() else None
+    if build is None:
+        raise TestDriveError(_("This test session's build cannot be read: {path}").format(path=value))
+    if build.status != "ok" or not os.access(build.binary, os.X_OK) or not build.config.is_file():
+        raise TestDriveError(_("{build} is not built or its configuration copy is missing: {path}").format(
+            build=build.label(), path=value))
+    return build
 
 
 def _remove_tree(path: Path) -> None:

@@ -28,9 +28,16 @@ that section into the next version.
   gets a start script, so a TTY only needs its short path
   (`~/.local/share/umbrielmod/builds/<id>/start`); it starts the build on
   that copy with its own state, log and D-Bus session (nothing is ever started
-  by UmbrielMod). The page validates the
-  copy with the build, offers a NixOS snippet for a pinned session entry and
-  says when a pull request got new commits or was merged.
+  by UmbrielMod). The programs the configuration autostarts each get a switch
+  (all off at first, kept in `build.json`); the test session loads a small
+  session file that includes the copy and sets only the chosen ones, so the
+  copy keeps its full list. The session also opens UmbrielMod, which then
+  edits the copy with the build's schema and treats the build as the running
+  compositor: previews, *Try*, temporary changes and *Keep these display
+  settings?* act on it, and switching back is only possible by logging out.
+  The page validates exactly what the session starts with the build, offers a
+  NixOS snippet for a pinned session entry and says when a pull request got
+  new commits or was merged.
 - **Edit for a test build.** *Edit for* switches schema, validation and the
   edited file to a build and its config copy, and back to the system Umbriel.
   The schema cache now tells binaries apart, not only versions. Live previews,

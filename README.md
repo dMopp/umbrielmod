@@ -142,6 +142,13 @@ first version needs Nix with flakes.
   build's `umbriel` on the copy with its own state, log and D-Bus session.
   `start-umbriel` is not used: on systemd it starts the installed
   `umbriel.service` and ignores `-c`.
+- **Quiet autostart.** The programs your configuration autostarts each get a
+  switch on the build, all off at first, so the session you left keeps running
+  undisturbed. The copy keeps the full list; the choice only changes what the
+  test session starts.
+- **UmbrielMod comes along.** The test session opens UmbrielMod on the copy
+  with the build's options. There, previews, *Try* and the display-settings
+  check act on the build itself; log out to get back.
 - **Removed cleanly.** *Remove* deletes the build; the next garbage collection
   frees it. Builds live in `~/.local/share/umbrielmod/builds/`.
 

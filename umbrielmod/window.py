@@ -197,7 +197,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.toasts.set_child(split)
         self.set_content(self.toasts)
         self._install_actions(app)
-        # a preview survived a crash: back to the real config (previews only ever ran on the system Umbriel)
+        # a preview survived a crash: back to the config the compositor runs (the system Umbriel's,
+        # or the session file in a test session)
         recovered = preview.recover(ctx.cfg) if ctx.live else None
         if recovered is not None:
             ok, msg = recovered
@@ -1157,6 +1158,16 @@ class MainWindow(Adw.ApplicationWindow):
             self.build_banner.set_revealed(False)
             self.save_btn.set_tooltip_text(_("Validate and save (Ctrl+S) – Umbriel reloads automatically"))
             return
+        if umbriel.in_test_session():
+            self.build_banner.set_title(esc(_(
+                "Test session of {build}: UmbrielMod edits its config copy, and previews and temporary "
+                "changes act on this session. To get back to the system Umbriel, log out.").format(
+                build=build.label())))
+            self.build_banner.set_button_label(None)  # no switching back from here
+            self.build_banner.set_revealed(True)
+            self.save_btn.set_tooltip_text(_("Validate with the test build and save its config copy; "
+                                             "this session reloads it (Ctrl+S)"))
+            return
         self.build_banner.set_title(esc(_("Editing for test build {build}: its config copy, schema and "
                                           "validation. Your configuration is not touched.").format(
             build=build.label())))
@@ -1167,6 +1178,11 @@ class MainWindow(Adw.ApplicationWindow):
         """Switch schema, validation and the edited configuration to a test build
         (its config copy) or back to the system Umbriel (None). Unsaved changes
         are saved or discarded first; the running compositor is not touched."""
+        if umbriel.in_test_session():
+            self.error_dialog(_("Cannot switch in a test session"), _(
+                "This session runs {build}, so UmbrielMod edits for it. Log out of the session to get "
+                "back to the system Umbriel.").format(build=self.ctx.build.label() if self.ctx.build else ""))
+            return
         raw = self._raw_pending()
         if raw is not None:
             raw.confirm_pending(lambda: self.edit_for(build))

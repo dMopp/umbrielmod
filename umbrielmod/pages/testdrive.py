@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, GLib, Gtk, Pango
 
-from .. import testdrive
+from .. import testdrive, umbriel
 from ..config import Config
 from ..i18n import _
 from ..testdrive import Build, BuildProcess, Meta, Ref, TestDriveError
@@ -169,6 +169,17 @@ class TestDrivePage(Adw.PreferencesPage):
         self._sync_edit_for(builds)
 
     def _sync_edit_for(self, builds: list[Build]) -> None:
+        if umbriel.in_test_session() and self.ctx.build is not None:
+            # this session runs the build: UmbrielMod edits for it until the session ends
+            self._edit_builds = [self.ctx.build]
+            self._syncing = True
+            self.edit_for.set_model(Gtk.StringList.new([_("System Umbriel"), self.ctx.build.label()]))
+            self.edit_for.set_selected(1)
+            self._syncing = False
+            self.edit_for.set_sensitive(False)
+            self.edit_for.set_subtitle(esc(_("This test session runs this build. To edit for the system "
+                                             "Umbriel, log out and use UmbrielMod in your normal session.")))
+            return
         self._edit_builds = [b for b in builds if b.status == "ok"]
         labels = [_("System Umbriel")] + [b.label() for b in self._edit_builds]
         current = self.ctx.build
@@ -246,8 +257,9 @@ class TestDrivePage(Adw.PreferencesPage):
                 runs.set_attributes(small)
                 box.append(runs)
             row.add_row(Gtk.ListBoxRow(activatable=False, child=box))
+            self._autostart_rows(row, build)
             self._button_row(row, _("Check configuration"), "emblem-ok-symbolic", lambda: self.check(build))
-            if not (self.ctx.build and self.ctx.build.id == build.id):
+            if not umbriel.in_test_session() and not (self.ctx.build and self.ctx.build.id == build.id):
                 self._button_row(row, _("Edit for this build"), "document-edit-symbolic",
                                  lambda: self.window.edit_for(build))
             self._button_row(row, _("Session entry for NixOS"), "list-add-symbolic", lambda: self.show_snippet(build))
@@ -263,6 +275,31 @@ class TestDrivePage(Adw.PreferencesPage):
             self._news_asked.add(build.id)
             _in_thread(lambda: testdrive.news(build), lambda found: self._show_news(news, build, found))
         return row
+
+    def _autostart_rows(self, row: Adw.ExpanderRow, build: Build) -> None:
+        """A switch per autostart entry of the config copy: started in the test
+        session or not (all off at first; UmbrielMod always starts)."""
+        testdrive.set_autostart_keys(build, testdrive.autostart_keys(self.ctx.schema))
+        commands = list(dict.fromkeys(c for _k, c in testdrive.autostart_entries(build)))
+        head = Adw.ActionRow(title=_("Autostart in the test session"), use_markup=False, subtitle=_(
+            "Programs your configuration starts with the session. Only those switched on start in the test "
+            "session, so the session you left keeps running undisturbed; UmbrielMod always starts. The "
+            "configuration copy keeps all of them.") if commands else _(
+            "Your configuration starts no programs with the session. UmbrielMod always starts."))
+        row.add_row(head)
+        switches: list[tuple[str, Adw.SwitchRow]] = []
+
+        def changed(*_a) -> None:
+            testdrive.set_autostart(build, [c for c, sw in switches if sw.get_active()])
+
+        for command in commands:
+            program, args = testdrive.autostart_label(command)
+            sw = Adw.SwitchRow(title=program, subtitle=args, use_markup=False, active=command in build.autostart,
+                               tooltip_text=command, subtitle_lines=1)
+            sw.update_property([Gtk.AccessibleProperty.DESCRIPTION], [_("Start in the test session")])
+            sw.connect("notify::active", changed)
+            switches.append((command, sw))
+            row.add_row(sw)
 
     def _button_row(self, row: Adw.ExpanderRow, title: str, icon: str, action: Callable[[], None]) -> Adw.ButtonRow:
         button = Adw.ButtonRow(title=title, start_icon_name=icon)
