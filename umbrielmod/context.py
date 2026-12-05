@@ -5,10 +5,11 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from . import umbriel
-from .config import Config, TomlFile
+from . import runtime_overrides, umbriel
+from .config import Config, TomlFile, toml_literal
 from .diagnostics import Diagnostics, Located
 from .docs import Docs
+from .i18n import _
 from .schema import Schema
 
 
@@ -29,6 +30,9 @@ class AppContext:
         self._diagnostics_listeners: list[Callable[[], None]] = []
         self.request_check: Callable[[], None] = lambda: None  # validate soon (debounced)
         self.show_diagnostic: Callable[[Located], None] = lambda item: None  # go to its option or line
+        # runtime overrides of the running compositor (`umbriel config set`): config path -> active value
+        self.overrides: dict[tuple[str, ...], object] = {}
+        self._overrides_listeners: list[Callable[[], None]] = []
 
     # ----------------------------------------------------------------- lazy data
 
@@ -82,6 +86,62 @@ class AppContext:
         for cb in list(self._diagnostics_listeners):
             cb()
         return True
+
+    # ----------------------------------------------------------------- runtime overrides
+
+    def on_overrides(self, callback: Callable[[], None]) -> None:
+        """``callback()`` whenever ``overrides`` changed."""
+        self._overrides_listeners.append(callback)
+
+    def off_overrides(self, callback: Callable[[], None]) -> None:
+        if callback in self._overrides_listeners:
+            self._overrides_listeners.remove(callback)
+
+    def set_overrides(self, overrides: dict) -> bool:
+        """Store the overrides found; listeners hear of it only when they differ."""
+        if overrides == self.overrides:
+            return False
+        self.overrides = dict(overrides)
+        for cb in list(self._overrides_listeners):
+            cb()
+        return True
+
+    def refresh_overrides(self) -> bool:
+        """Ask the running compositor for its overrides (a few ms; none without
+        a compositor). Called on start, after saving and on request, never polled."""
+        sections = self.schema.sections() if self.schema is not None else []
+        return self.set_overrides(umbriel.overrides(sections))
+
+    def override_for(self, path: tuple) -> tuple[tuple[str, ...], object] | None:
+        return runtime_overrides.override_for(self.overrides, path)
+
+    def unset_overrides(self, keys: list[tuple] | None = None) -> bool:
+        """Drop overrides (all of them for None) so the file or default applies again."""
+        if keys is None:
+            ok, message = umbriel.unset_all_overrides()
+        else:
+            ok, message = True, ""
+            for key in keys:
+                done, why = umbriel.unset_override(key)
+                if not done and key in self.overrides:  # one that is gone already is no failure
+                    ok, message = False, why
+        self.refresh_overrides()
+        if ok:
+            self.toast(_("Temporary change removed") if keys is not None and len(keys) == 1 else
+                       _("Temporary changes removed"))
+        else:
+            self.toast(_("Could not unset: {message}").format(message=message))
+        return ok
+
+    def try_value(self, path: tuple, value) -> bool:
+        """Apply a value to the running compositor only (`umbriel config set`), without saving it."""
+        ok, message = umbriel.set_override(path, toml_literal(value))
+        self.refresh_overrides()
+        if ok:
+            self.toast(_("Applied temporarily, not saved"))
+        else:
+            self.toast(_("Umbriel refused the value: {message}").format(message=message))
+        return ok
 
     def checkpoint(self, tf: TomlFile, path: tuple = ()) -> None:
         """Record an undo step; rapid edits of the same field are coalesced."""

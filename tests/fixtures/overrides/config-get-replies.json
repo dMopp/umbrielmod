@@ -1,0 +1,1122 @@
+{
+ "replies": {
+  "animation": {
+   "ok": {
+    "override": false,
+    "value": {
+     "border": {
+      "curve": null,
+      "duration_ms": null,
+      "effect": "",
+      "enabled": true
+     },
+     "curve": null,
+     "dialogs": {
+      "curve": null,
+      "dim": 0.3,
+      "duration_ms": 250,
+      "enabled": true
+     },
+     "dim_unfocused": {
+      "curve": null,
+      "dim": 0.0,
+      "duration_ms": 250,
+      "effect": "",
+      "enabled": false
+     },
+     "duration_ms": 250,
+     "enabled": false,
+     "layers": {
+      "curve": null,
+      "duration_ms": 250,
+      "effect": "",
+      "enabled": false
+     },
+     "overview": {
+      "curve": null,
+      "duration_ms": null,
+      "effect": "",
+      "enabled": true,
+      "workspace_curve": null
+     },
+     "scratchpad": {
+      "blur": false,
+      "curve": null,
+      "dim": 0.8,
+      "duration_ms": null,
+      "effect": "",
+      "enabled": true
+     },
+     "windows_drag": {
+      "coupling": 100.0,
+      "damping": 6.5,
+      "max_displacement_px": 200.0,
+      "physics": false,
+      "pointer_response": 2.0,
+      "settle_after_pause_s": 0.25,
+      "stiffness": 36.0
+     },
+     "windows_in": {
+      "curve": null,
+      "duration_ms": null,
+      "effect": "",
+      "enabled": true,
+      "scale": 0.5,
+      "style": "popin"
+     },
+     "windows_move": {
+      "curve": null,
+      "duration_ms": null,
+      "effect": "",
+      "enabled": true
+     },
+     "windows_opacity": {
+      "curve": null,
+      "duration_ms": null,
+      "enabled": true
+     },
+     "windows_out": {
+      "curve": null,
+      "duration_ms": null,
+      "effect": "",
+      "enabled": true,
+      "scale": 0.8,
+      "style": "popin"
+     },
+     "windows_resize": {
+      "curve": null,
+      "duration_ms": null,
+      "enabled": true
+     },
+     "workspaces": {
+      "curve": null,
+      "duration_ms": null,
+      "effect": "",
+      "enabled": true,
+      "style": "slide"
+     }
+    }
+   }
+  },
+  "appearance": {
+   "ok": {
+    "override": true,
+    "value": {
+     "blur": {
+      "brightness": 0.9,
+      "client_requests": true,
+      "contrast": 0.9,
+      "enabled": true,
+      "noise": 0.02,
+      "optimized": true,
+      "passes": 2,
+      "radius": 5,
+      "saturation": 1.1
+     },
+     "border_width": 2,
+     "corner_radius": 10,
+     "drag_opacity": 0.75,
+     "opaque_fullscreen": true,
+     "outer_border_width": 0,
+     "prefer_no_csd": true,
+     "shadow": {
+      "enabled": true,
+      "offset_x": 2,
+      "offset_y": 2,
+      "softness": 10
+     },
+     "tab_bar": {
+      "corner_radius": -1,
+      "font": "sans 10",
+      "gap": -1,
+      "height": 24,
+      "hide_when_single": false,
+      "max_tabs": 0,
+      "overflow": "scroll",
+      "padding": 8,
+      "position": "top",
+      "style": "titles",
+      "tab_gap": 2,
+      "title_align": "center",
+      "title_format": "{title}",
+      "visible": true
+     },
+     "title_bar": {
+      "button_background": true,
+      "button_corner_radius": -1,
+      "button_gap": 8,
+      "button_glyph": "hover",
+      "button_glyph_size": -1,
+      "button_glyph_stroke": -1.0,
+      "button_padding": -1,
+      "button_position": "right",
+      "button_size": -1,
+      "buttons": [
+       "minimize",
+       "maximize",
+       "close"
+      ],
+      "font": "Inter 10",
+      "height": 28,
+      "mode": "off",
+      "title_align": "left"
+     }
+    }
+   }
+  },
+  "appearance.blur": {
+   "ok": {
+    "override": false,
+    "value": {
+     "brightness": 0.9,
+     "client_requests": true,
+     "contrast": 0.9,
+     "enabled": true,
+     "noise": 0.02,
+     "optimized": true,
+     "passes": 2,
+     "radius": 5,
+     "saturation": 1.1
+    }
+   }
+  },
+  "appearance.border_width": {
+   "ok": {
+    "override": false,
+    "value": 2
+   }
+  },
+  "appearance.corner_radius": {
+   "ok": {
+    "override": false,
+    "value": 10
+   }
+  },
+  "appearance.drag_opacity": {
+   "ok": {
+    "override": false,
+    "value": 0.75
+   }
+  },
+  "appearance.opaque_fullscreen": {
+   "ok": {
+    "override": false,
+    "value": true
+   }
+  },
+  "appearance.outer_border_width": {
+   "ok": {
+    "override": false,
+    "value": 0
+   }
+  },
+  "appearance.prefer_no_csd": {
+   "ok": {
+    "override": false,
+    "value": true
+   }
+  },
+  "appearance.shadow": {
+   "ok": {
+    "override": false,
+    "value": {
+     "enabled": true,
+     "offset_x": 2,
+     "offset_y": 2,
+     "softness": 10
+    }
+   }
+  },
+  "appearance.tab_bar": {
+   "ok": {
+    "override": false,
+    "value": {
+     "corner_radius": -1,
+     "font": "sans 10",
+     "gap": -1,
+     "height": 24,
+     "hide_when_single": false,
+     "max_tabs": 0,
+     "overflow": "scroll",
+     "padding": 8,
+     "position": "top",
+     "style": "titles",
+     "tab_gap": 2,
+     "title_align": "center",
+     "title_format": "{title}",
+     "visible": true
+    }
+   }
+  },
+  "appearance.title_bar": {
+   "ok": {
+    "override": true,
+    "value": {
+     "button_background": true,
+     "button_corner_radius": -1,
+     "button_gap": 8,
+     "button_glyph": "hover",
+     "button_glyph_size": -1,
+     "button_glyph_stroke": -1.0,
+     "button_padding": -1,
+     "button_position": "right",
+     "button_size": -1,
+     "buttons": [
+      "minimize",
+      "maximize",
+      "close"
+     ],
+     "font": "Inter 10",
+     "height": 28,
+     "mode": "off",
+     "title_align": "left"
+    }
+   }
+  },
+  "appearance.title_bar.button_background": {
+   "ok": {
+    "override": false,
+    "value": true
+   }
+  },
+  "appearance.title_bar.button_corner_radius": {
+   "ok": {
+    "override": false,
+    "value": -1
+   }
+  },
+  "appearance.title_bar.button_gap": {
+   "ok": {
+    "override": false,
+    "value": 8
+   }
+  },
+  "appearance.title_bar.button_glyph": {
+   "ok": {
+    "override": false,
+    "value": "hover"
+   }
+  },
+  "appearance.title_bar.button_glyph_size": {
+   "ok": {
+    "override": false,
+    "value": -1
+   }
+  },
+  "appearance.title_bar.button_glyph_stroke": {
+   "ok": {
+    "override": false,
+    "value": -1.0
+   }
+  },
+  "appearance.title_bar.button_padding": {
+   "ok": {
+    "override": false,
+    "value": -1
+   }
+  },
+  "appearance.title_bar.button_position": {
+   "ok": {
+    "override": false,
+    "value": "right"
+   }
+  },
+  "appearance.title_bar.button_size": {
+   "ok": {
+    "override": false,
+    "value": -1
+   }
+  },
+  "appearance.title_bar.buttons": {
+   "ok": {
+    "override": false,
+    "value": [
+     "minimize",
+     "maximize",
+     "close"
+    ]
+   }
+  },
+  "appearance.title_bar.font": {
+   "ok": {
+    "override": true,
+    "value": "Inter 10"
+   }
+  },
+  "appearance.title_bar.height": {
+   "ok": {
+    "override": false,
+    "value": 28
+   }
+  },
+  "appearance.title_bar.mode": {
+   "ok": {
+    "override": false,
+    "value": "off"
+   }
+  },
+  "appearance.title_bar.title_align": {
+   "ok": {
+    "override": false,
+    "value": "left"
+   }
+  },
+  "colors": {
+   "ok": {
+    "override": false,
+    "value": {
+     "accent_primary": "#7aa3ffff",
+     "accent_secondary": "#f5c96bff",
+     "backdrop": "#000000ff",
+     "background": "#141419ff",
+     "border": {
+      "focused": "#7aa3ffff",
+      "outer": "#1a1a1fff",
+      "unfocused": "#292933ff"
+     },
+     "error": "#ff6b6bff",
+     "insert_hint": "#7fc8ff80",
+     "overview": {
+      "background_tint": "#10101430",
+      "badge": "#7aa3ffff",
+      "workspace_background": "#00000044"
+     },
+     "shadow": "#0000007f",
+     "tab_bar": {
+      "active": "#7aa3ffff",
+      "active_text": "#141419ff",
+      "active_unfocused": "#292933ff",
+      "active_unfocused_text": "#e8e8eaff",
+      "background": "#1a1a1fff",
+      "text": "#8a8a92ff",
+      "urgent": "#ff6b6bff",
+      "urgent_text": "#141419ff"
+     },
+     "text_muted": "#8a8a92ff",
+     "text_primary": "#e8e8eaff",
+     "title_bar": {
+      "background": "#292933ff",
+      "background_unfocused": "#1a1a1fff",
+      "close": "#ff6b6bff",
+      "close_glyph": "#141419ff",
+      "close_glyph_hover": "#141419ff",
+      "maximize": "#7aa3ffff",
+      "maximize_glyph": "#141419ff",
+      "maximize_glyph_hover": "#141419ff",
+      "minimize": "#ffd166ff",
+      "minimize_glyph": "#141419ff",
+      "minimize_glyph_hover": "#141419ff",
+      "text": "#e8e8eaff",
+      "text_unfocused": "#8a8a92ff"
+     },
+     "warning": "#f5c96bff"
+    }
+   }
+  },
+  "drm": {
+   "ok": {
+    "override": false,
+    "value": {
+     "ignored_devices": null,
+     "ignored_pci_addresses": null
+    }
+   }
+  },
+  "effects": {
+   "ok": {
+    "override": false,
+    "value": {
+     "border": "",
+     "border_unfocused": false,
+     "cursor": "",
+     "in_capture": false,
+     "max_fps": 0,
+     "screen": "",
+     "screen_cast": "",
+     "window": ""
+    }
+   }
+  },
+  "environment": {
+   "err": "unknown config key: environment"
+  },
+  "events": {
+   "ok": {
+    "override": false,
+    "value": {
+     "lid_close": "",
+     "lid_open": ""
+    }
+   }
+  },
+  "general": {
+   "ok": {
+    "override": false,
+    "value": {
+     "attach_modal_dialogs": true,
+     "autostart": [],
+     "focus_on_activate": false,
+     "honor_restored_maximize": false,
+     "mod_key": null,
+     "nvidia_sync_workaround": true,
+     "show_cheatsheet": false,
+     "xwayland": false,
+     "xwayland_native_resolution": false,
+     "xwayland_primary_output": "",
+     "xwayland_xsettings": true
+    }
+   }
+  },
+  "global_shortcuts": {
+   "err": "unknown config key: global_shortcuts"
+  },
+  "hot_corners": {
+   "ok": {
+    "override": false,
+    "value": {
+     "bottom_left": {
+      "action": null,
+      "delay_ms": 500,
+      "enabled": false
+     },
+     "bottom_right": {
+      "action": null,
+      "delay_ms": 500,
+      "enabled": false
+     },
+     "top_left": {
+      "action": null,
+      "delay_ms": 500,
+      "enabled": false
+     },
+     "top_right": {
+      "action": null,
+      "delay_ms": 500,
+      "enabled": false
+     }
+    }
+   }
+  },
+  "include": {
+   "err": "unknown config key: include"
+  },
+  "input": {
+   "ok": {
+    "override": true,
+    "value": {
+     "client_window_drag": true,
+     "cursor": {
+      "follows_focus": false,
+      "hardware_cursor": true,
+      "hide_on_touch": true,
+      "hide_timeout_ms": 0,
+      "hide_when_typing": false,
+      "size": 24,
+      "theme": ""
+     },
+     "drag_edge_scroll": {
+      "delay_ms": 100,
+      "enabled": true,
+      "max_speed": 1500.0,
+      "trigger_zone": 30
+     },
+     "focus": {
+      "follows_mouse": "off",
+      "follows_mouse_max_scroll": null,
+      "hover_raises": true,
+      "refocus_raises": true
+     },
+     "keyboard": {
+      "layout": "",
+      "model": "",
+      "numlock_toggle": false,
+      "options": "",
+      "repeat_delay": 600,
+      "repeat_rate": 25,
+      "track_layout": "global",
+      "variant": ""
+     },
+     "middle_click_paste": true,
+     "mod_right_double_click": "none",
+     "mouse": {
+      "accel_profile": null,
+      "left_handed": null,
+      "natural_scroll": null,
+      "scroll_button": null,
+      "scroll_button_lock": null,
+      "scroll_factor": {
+       "horizontal": null,
+       "vertical": null
+      },
+      "sensitivity": 0.0
+     },
+     "tablet": {
+      "calibration_matrix": null,
+      "enabled": true,
+      "left_handed": false,
+      "map_to_focused_output": false,
+      "map_to_focused_window": false,
+      "map_to_output": ""
+     },
+     "touch": {
+      "enabled": true,
+      "map_to_output": ""
+     },
+     "touchpad": {
+      "accel_profile": null,
+      "click_method": null,
+      "disable_on_external_mouse": null,
+      "disable_while_typing": null,
+      "drag_lock": null,
+      "enabled": false,
+      "gestures": {
+       "four_finger": {
+        "down": "none",
+        "left": "none",
+        "right": "none",
+        "up": "overview"
+       },
+       "three_finger": {
+        "down": "workspaces",
+        "left": "workspaces",
+        "right": "workspaces",
+        "up": "workspaces"
+       }
+      },
+      "left_handed": null,
+      "natural_scroll": null,
+      "scroll_factor": {
+       "horizontal": null,
+       "vertical": null
+      },
+      "scroll_method": null,
+      "sensitivity": null,
+      "tap": true,
+      "tap_and_drag": null,
+      "tap_button_map": null
+     },
+     "window_drag_toggle": "none"
+    }
+   }
+  },
+  "input.client_window_drag": {
+   "ok": {
+    "override": false,
+    "value": true
+   }
+  },
+  "input.cursor": {
+   "ok": {
+    "override": false,
+    "value": {
+     "follows_focus": false,
+     "hardware_cursor": true,
+     "hide_on_touch": true,
+     "hide_timeout_ms": 0,
+     "hide_when_typing": false,
+     "size": 24,
+     "theme": ""
+    }
+   }
+  },
+  "input.drag_edge_scroll": {
+   "ok": {
+    "override": false,
+    "value": {
+     "delay_ms": 100,
+     "enabled": true,
+     "max_speed": 1500.0,
+     "trigger_zone": 30
+    }
+   }
+  },
+  "input.focus": {
+   "ok": {
+    "override": false,
+    "value": {
+     "follows_mouse": "off",
+     "follows_mouse_max_scroll": null,
+     "hover_raises": true,
+     "refocus_raises": true
+    }
+   }
+  },
+  "input.keyboard": {
+   "ok": {
+    "override": false,
+    "value": {
+     "layout": "",
+     "model": "",
+     "numlock_toggle": false,
+     "options": "",
+     "repeat_delay": 600,
+     "repeat_rate": 25,
+     "track_layout": "global",
+     "variant": ""
+    }
+   }
+  },
+  "input.middle_click_paste": {
+   "ok": {
+    "override": false,
+    "value": true
+   }
+  },
+  "input.mod_right_double_click": {
+   "ok": {
+    "override": false,
+    "value": "none"
+   }
+  },
+  "input.mouse": {
+   "ok": {
+    "override": false,
+    "value": {
+     "accel_profile": null,
+     "left_handed": null,
+     "natural_scroll": null,
+     "scroll_button": null,
+     "scroll_button_lock": null,
+     "scroll_factor": {
+      "horizontal": null,
+      "vertical": null
+     },
+     "sensitivity": 0.0
+    }
+   }
+  },
+  "input.tablet": {
+   "ok": {
+    "override": false,
+    "value": {
+     "calibration_matrix": null,
+     "enabled": true,
+     "left_handed": false,
+     "map_to_focused_output": false,
+     "map_to_focused_window": false,
+     "map_to_output": ""
+    }
+   }
+  },
+  "input.touch": {
+   "ok": {
+    "override": false,
+    "value": {
+     "enabled": true,
+     "map_to_output": ""
+    }
+   }
+  },
+  "input.touchpad": {
+   "ok": {
+    "override": true,
+    "value": {
+     "accel_profile": null,
+     "click_method": null,
+     "disable_on_external_mouse": null,
+     "disable_while_typing": null,
+     "drag_lock": null,
+     "enabled": false,
+     "gestures": {
+      "four_finger": {
+       "down": "none",
+       "left": "none",
+       "right": "none",
+       "up": "overview"
+      },
+      "three_finger": {
+       "down": "workspaces",
+       "left": "workspaces",
+       "right": "workspaces",
+       "up": "workspaces"
+      }
+     },
+     "left_handed": null,
+     "natural_scroll": null,
+     "scroll_factor": {
+      "horizontal": null,
+      "vertical": null
+     },
+     "scroll_method": null,
+     "sensitivity": null,
+     "tap": true,
+     "tap_and_drag": null,
+     "tap_button_map": null
+    }
+   }
+  },
+  "input.touchpad.accel_profile": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.click_method": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.disable_on_external_mouse": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.disable_while_typing": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.drag_lock": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.enabled": {
+   "ok": {
+    "override": true,
+    "value": false
+   }
+  },
+  "input.touchpad.gestures": {
+   "ok": {
+    "override": false,
+    "value": {
+     "four_finger": {
+      "down": "none",
+      "left": "none",
+      "right": "none",
+      "up": "overview"
+     },
+     "three_finger": {
+      "down": "workspaces",
+      "left": "workspaces",
+      "right": "workspaces",
+      "up": "workspaces"
+     }
+    }
+   }
+  },
+  "input.touchpad.left_handed": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.natural_scroll": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.scroll_factor": {
+   "ok": {
+    "override": false,
+    "value": {
+     "horizontal": null,
+     "vertical": null
+    }
+   }
+  },
+  "input.touchpad.scroll_method": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.sensitivity": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.tap": {
+   "ok": {
+    "override": false,
+    "value": true
+   }
+  },
+  "input.touchpad.tap_and_drag": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.touchpad.tap_button_map": {
+   "ok": {
+    "override": false,
+    "value": null
+   }
+  },
+  "input.window_drag_toggle": {
+   "ok": {
+    "override": false,
+    "value": "none"
+   }
+  },
+  "keybinds": {
+   "err": "unknown config key: keybinds"
+  },
+  "layer_rule": {
+   "err": "unknown config key: layer_rule"
+  },
+  "layout": {
+   "ok": {
+    "override": true,
+    "value": {
+     "client_maximize": "column",
+     "dwindle": {
+      "new_toward_cursor": false,
+      "preserve_split": false
+     },
+     "extent_presets": [
+      0.3333333333333333,
+      0.5,
+      0.6666666666666666
+     ],
+     "gap": 12,
+     "master": {
+      "default_width_fraction": 0.55,
+      "new_becomes_master": false,
+      "new_on_top": true,
+      "position": "left"
+     },
+     "mode": "scrolling",
+     "new_exits_fullscreen": [],
+     "scrolling": {
+      "center_focused": "never",
+      "center_on_overview_select": false,
+      "center_underfull_strip": true,
+      "default_extent_fraction": null,
+      "scroll_step": 60
+     },
+     "stacking": {
+      "drop_zones": true
+     },
+     "struts": {
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "top": 0
+     },
+     "tabs": {
+      "default_display": "normal",
+      "middle_click_closes": false,
+      "new_tab_position": "end",
+      "scroll_switches_tabs": true,
+      "wrap_focus": true
+     }
+    }
+   }
+  },
+  "layout.client_maximize": {
+   "ok": {
+    "override": false,
+    "value": "column"
+   }
+  },
+  "layout.dwindle": {
+   "ok": {
+    "override": false,
+    "value": {
+     "new_toward_cursor": false,
+     "preserve_split": false
+    }
+   }
+  },
+  "layout.extent_presets": {
+   "ok": {
+    "override": false,
+    "value": [
+     0.3333333333333333,
+     0.5,
+     0.6666666666666666
+    ]
+   }
+  },
+  "layout.gap": {
+   "ok": {
+    "override": true,
+    "value": 12
+   }
+  },
+  "layout.master": {
+   "ok": {
+    "override": false,
+    "value": {
+     "default_width_fraction": 0.55,
+     "new_becomes_master": false,
+     "new_on_top": true,
+     "position": "left"
+    }
+   }
+  },
+  "layout.mode": {
+   "ok": {
+    "override": false,
+    "value": "scrolling"
+   }
+  },
+  "layout.new_exits_fullscreen": {
+   "ok": {
+    "override": false,
+    "value": []
+   }
+  },
+  "layout.scrolling": {
+   "ok": {
+    "override": false,
+    "value": {
+     "center_focused": "never",
+     "center_on_overview_select": false,
+     "center_underfull_strip": true,
+     "default_extent_fraction": null,
+     "scroll_step": 60
+    }
+   }
+  },
+  "layout.stacking": {
+   "ok": {
+    "override": false,
+    "value": {
+     "drop_zones": true
+    }
+   }
+  },
+  "layout.struts": {
+   "ok": {
+    "override": false,
+    "value": {
+     "bottom": 0,
+     "left": 0,
+     "right": 0,
+     "top": 0
+    }
+   }
+  },
+  "layout.tabs": {
+   "ok": {
+    "override": false,
+    "value": {
+     "default_display": "normal",
+     "middle_click_closes": false,
+     "new_tab_position": "end",
+     "scroll_switches_tabs": true,
+     "wrap_focus": true
+    }
+   }
+  },
+  "output": {
+   "ok": {
+    "override": true,
+    "value": {
+     "HEADLESS-1": {
+      "scale": 1.5
+     }
+    }
+   }
+  },
+  "output.HEADLESS-1": {
+   "ok": {
+    "override": true,
+    "value": {
+     "scale": 1.5
+    }
+   }
+  },
+  "output.HEADLESS-1.scale": {
+   "ok": {
+    "override": true,
+    "value": 1.5
+   }
+  },
+  "overview": {
+   "ok": {
+    "override": false,
+    "value": {
+     "background_blur": true,
+     "close_buttons": true,
+     "scroll_factor_horizontal": 1.0,
+     "scroll_factor_vertical": 1.0,
+     "shortcut_keys": "1234567890",
+     "shortcuts": true,
+     "spread": {
+      "all_outputs": true,
+      "all_workspaces": true
+     },
+     "titles": true,
+     "workspace_wallpaper": true,
+     "zoom": 0.5
+    }
+   }
+  },
+  "scratchpad": {
+   "err": "unknown config key: scratchpad"
+  },
+  "screencast": {
+   "ok": {
+    "override": false,
+    "value": {
+     "disable_dynamic_confirmation": false
+    }
+   }
+  },
+  "security_context_rule": {
+   "err": "unknown config key: security_context_rule"
+  },
+  "window_rule": {
+   "ok": {
+    "override": true,
+    "value": [
+     {
+      "match": {
+       "app_id": "foot"
+      },
+      "opacity": 0.9
+     }
+    ]
+   }
+  },
+  "workspace": {
+   "err": "unknown config key: workspace"
+  },
+  "workspaces": {
+   "ok": {
+    "override": false,
+    "value": {
+     "back_and_forth": false,
+     "empty_above": false
+    }
+   }
+  }
+ },
+ "sections": [
+  "animation",
+  "appearance",
+  "colors",
+  "drm",
+  "effects",
+  "environment",
+  "events",
+  "general",
+  "global_shortcuts",
+  "hot_corners",
+  "include",
+  "input",
+  "keybinds",
+  "layer_rule",
+  "layout",
+  "output",
+  "overview",
+  "scratchpad",
+  "screencast",
+  "security_context_rule",
+  "window_rule",
+  "workspace",
+  "workspaces"
+ ],
+ "umbriel": "0.1.0 (321bddd)"
+}

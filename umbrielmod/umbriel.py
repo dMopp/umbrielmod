@@ -7,6 +7,7 @@ import os
 import re
 import select
 import shutil
+import socket
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -593,3 +594,140 @@ def config_replace(path: str) -> tuple[bool, str]:
     except UmbrielError as exc:
         return False, str(exc)
     return proc.returncode == 0, _ANSI_RE.sub("", proc.stdout + proc.stderr).strip()
+
+
+# --------------------------------------------------------------------------- runtime overrides
+#
+# `umbriel config set <key> <value>` overrides a value in the running compositor
+# until it exits (memory only, kept through reloads and config-replace). There
+# is no command that lists them, so `overrides()` asks `config-get` over the IPC
+# socket: its reply says ``override: true`` for a key and for every table that
+# holds an overridden key (src/config/overrides.cpp `contains`). Starting at the
+# top-level sections and following only those tables takes about 25 requests
+# when nothing is overridden (a few ms); a process per key would take seconds.
+
+
+def socket_path() -> str | None:
+    """The compositor's IPC socket, found as the `umbriel` CLI finds it
+    (src/cli/ipc_client.cpp): $UMBRIEL_SOCKET, else
+    $XDG_RUNTIME_DIR/umbriel-$WAYLAND_DISPLAY.sock."""
+    if path := os.environ.get("UMBRIEL_SOCKET"):
+        return path
+    runtime, display = os.environ.get("XDG_RUNTIME_DIR"), os.environ.get("WAYLAND_DISPLAY")
+    if runtime and display:
+        return os.path.join(runtime, f"umbriel-{display}.sock")
+    return None
+
+
+_MAX_REPLY = 1 << 20  # what the CLI accepts too
+
+
+def ipc(cmd: str, args: list[str] | None = None, *, timeout: float = 2.0, path: str | None = None) -> dict:
+    """Send one request to the compositor and return its reply (``{"ok": …}``
+    or ``{"err": "…"}``). Umbriel answers one request per connection and then
+    closes it. Raises UmbrielError without a compositor or a readable reply."""
+    path = path or socket_path()
+    if not path:
+        raise UmbrielError("no Umbriel socket (is the compositor running?)")
+    request = {"cmd": cmd} if args is None else {"cmd": cmd, "args": list(args)}
+    data = b""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(timeout)
+            sock.connect(path)
+            sock.sendall(json.dumps(request).encode() + b"\n")
+            while b"\n" not in data and len(data) <= _MAX_REPLY:
+                chunk = sock.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+    except OSError as exc:
+        raise UmbrielError(f"umbriel {cmd}: {exc}") from exc
+    try:
+        reply = json.loads(data.split(b"\n", 1)[0])
+    except ValueError:
+        reply = None
+    if not isinstance(reply, dict) or not ("ok" in reply or isinstance(reply.get("err"), str)):
+        raise UmbrielError(f"umbriel {cmd}: malformed reply")
+    return reply
+
+
+_BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def config_key(path) -> str:
+    """A config path such as ("output", "DP-1", "scale") as the dotted key
+    `umbriel config` takes; segments other than bare TOML keys are quoted."""
+    return ".".join(str(s) if _BARE_KEY.fullmatch(str(s)) else json.dumps(str(s), ensure_ascii=False)
+                    for s in path)
+
+
+def parse_config_get(reply: dict) -> tuple[bool, object] | None:
+    """(override, value) of a `config-get` reply; None for an error or another shape."""
+    ok = reply.get("ok") if isinstance(reply, dict) else None
+    if not isinstance(ok, dict) or not isinstance(ok.get("override"), bool):
+        return None
+    return ok["override"], ok.get("value")
+
+
+def overrides(sections, *, timeout: float = 2.0, path: str | None = None) -> dict[tuple[str, ...], object]:
+    """The runtime overrides of the running compositor: config path -> active value.
+
+    ``sections`` are the top-level keys to look at (the schema's sections).
+    Overridden tables are reported key by key; an overridden array (a rule
+    list) is one entry. Empty without a compositor, with an Umbriel that has no
+    `config-get`, or when it does not answer within ``timeout`` seconds."""
+    path = path or socket_path()
+    if not path:
+        return {}
+    deadline = time.monotonic() + timeout
+    found: dict[tuple[str, ...], object] = {}
+    todo = [(str(s),) for s in dict.fromkeys(sections)]
+    try:
+        while todo:
+            key = todo.pop(0)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return {}
+            answer = parse_config_get(ipc("config-get", [config_key(key)], timeout=left, path=path))
+            if answer is None or not answer[0]:  # unknown key (not in this version), or nothing overridden
+                continue
+            value = answer[1]
+            if isinstance(value, dict) and value:
+                todo.extend(key + (str(k),) for k in value)
+            else:
+                found[key] = value
+    except UmbrielError:  # no compositor (any more), or it stalled
+        return {}
+    return found
+
+
+def _reply_result(reply: dict) -> tuple[bool, str]:
+    if "err" in reply:
+        return False, reply["err"]
+    return True, ""
+
+
+def set_override(path, literal: str) -> tuple[bool, str]:
+    """`umbriel config set <key> <literal>`: ``literal`` is a TOML value. Umbriel
+    refuses values that cause any new error or warning and says why."""
+    try:
+        return _reply_result(ipc("config-set", [config_key(path), literal]))
+    except UmbrielError as exc:
+        return False, str(exc)
+
+
+def unset_override(path) -> tuple[bool, str]:
+    """`umbriel config unset <key>`: the file's value or the default applies again."""
+    try:
+        return _reply_result(ipc("config-unset", [config_key(path)]))
+    except UmbrielError as exc:
+        return False, str(exc)
+
+
+def unset_all_overrides() -> tuple[bool, str]:
+    """`umbriel config unset --all`."""
+    try:
+        return _reply_result(ipc("config-unset", ["--all"]))
+    except UmbrielError as exc:
+        return False, str(exc)

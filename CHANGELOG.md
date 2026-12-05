@@ -63,6 +63,13 @@ that section into the next version.
   one on click; TOML parse errors put the cursor on their line and column.
   When saving reports warnings or errors, the dialog lists them as
   "file:line" with a *Show* button that goes to the option or line.
+- **Runtime overrides.** Values set with `umbriel config set` win over the
+  file until Umbriel exits. Their option row shows "Temporary: 12" with
+  *Unset*, a banner counts them with *Unset all*, and saving such a key offers
+  to unset it. *Try temporarily* (right click or Shift+F10 on an option)
+  applies a value without saving it. They are read over Umbriel's socket in a
+  few milliseconds on start, after saving, when the window becomes active and
+  from the menu – never by polling.
 
 ### Fixed
 

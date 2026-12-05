@@ -16,9 +16,9 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Graphene, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
-from . import restart, shaders  # noqa: E402
+from . import restart, runtime_overrides, shaders  # noqa: E402
 from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .diagnostics import Located, count_label, short_location  # noqa: E402
@@ -215,11 +215,13 @@ class OptionBinding:
 
 
 class RowHint(NamedTuple):
-    """A note on an option row: a line in the subtitle and an icon next to the controls."""
+    """A note on an option row: a line in the subtitle and an icon next to the controls,
+    optionally with a button (``action``: label, tooltip, callback)."""
 
     icon: str
     text: str
     css: str = "dim-label"
+    action: tuple[str, str, Callable[[], None]] | None = None
 
 
 DIAGNOSTIC_ICONS = {"error": "dialog-error-symbolic", "warning": "dialog-warning-symbolic"}
@@ -241,10 +243,27 @@ def diagnostic_hint(item: Located, row_file: str | None = None) -> RowHint:
     return RowHint(DIAGNOSTIC_ICONS[kind], diagnostic_text(item, row_file), kind)
 
 
+OVERRIDE_ICON = "appointment-soon-symbolic"
+
+
+def override_hint(ctx: AppContext, path: tuple, key: tuple, value) -> RowHint:
+    """A runtime override (`umbriel config set`) that wins over the row's value, with "Unset"."""
+    if tuple(str(s) for s in path) == key:
+        text = _("Temporary: {value}").format(value=runtime_overrides.display_value(value))
+    else:  # an overridden rule list covers the options of its entries
+        text = _("Temporary ({key})").format(key=runtime_overrides.dotted(key))
+    return RowHint(OVERRIDE_ICON, text, "accent",
+                   (_("Unset"), _("Set with “umbriel config set”, applies until Umbriel exits. Click to unset."),
+                    lambda: ctx.unset_overrides([key])))
+
+
 def row_hints(ctx: AppContext, b: OptionBinding) -> list[RowHint]:
-    """Notes shown on an option row: Umbriel's findings for its key, then the restart note."""
+    """Notes shown on an option row: Umbriel's findings for its key, a runtime
+    override, then the restart note."""
     row_file = str(b.tf.real_path)
     hints = [diagnostic_hint(it, row_file) for it in ctx.diagnostics.for_option(b.path, row_file)]
+    if (found := ctx.override_for(b.path)) is not None:
+        hints.append(override_hint(ctx, b.path, *found))
     if restart.needs_restart(b.opt.path):
         hints.append(RowHint("view-refresh-symbolic", _("Takes effect after restarting Umbriel")))
     return hints
@@ -260,12 +279,20 @@ def _hint_icon(h: RowHint) -> Gtk.Image:
     return icon
 
 
+def _hint_button(h: RowHint) -> Gtk.Button:
+    """A hint with an action is one button: its icon and a short label (the hint text in the tooltip)."""
+    label, tooltip, callback = h.action
+    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=h.icon, label=label), valign=Gtk.Align.CENTER,
+                     tooltip_text=f"{h.text}\n{tooltip}", css_classes=["flat", h.css, "row-hint-action"])
+    btn.update_property([Gtk.AccessibleProperty.LABEL], [f"{label}: {h.text}"])
+    btn.connect("clicked", lambda *_a: callback())
+    return btn
+
+
 def _add_hint_icons(row: Adw.ActionRow | Adw.ExpanderRow, hints: list[RowHint]) -> Gtk.Box:
-    """The hint icons, in a box of their own so they can be replaced later."""
+    """The hint icons (and buttons), in a box of their own so they can be replaced later."""
     box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
-    for h in hints:
-        box.append(_hint_icon(h))
-    box.set_visible(bool(hints))
+    _set_hint_icons(box, hints)
     row.add_suffix(box)
     return box
 
@@ -274,8 +301,52 @@ def _set_hint_icons(box: Gtk.Box, hints: list[RowHint]) -> None:
     while (child := box.get_first_child()) is not None:
         box.remove(child)
     for h in hints:
-        box.append(_hint_icon(h))
+        box.append(_hint_icon(h) if h.action is None else _hint_button(h))
     box.set_visible(bool(hints))
+
+
+def add_try_menu(ctx: AppContext, row: Gtk.Widget, b: OptionBinding) -> None:
+    """Context menu (right click, long press, Shift+F10 or the Menu key) with
+    "Try temporarily": the row's value goes to the running compositor only
+    (`umbriel config set`), the file stays as it is."""
+    if b.foreign is not None or not runtime_overrides.can_try(b.path):
+        return
+    group = Gio.SimpleActionGroup()
+    act = Gio.SimpleAction.new("try", None)
+    act.connect("activate", lambda *_a: ctx.try_value(b.path, b.value()))
+    group.add_action(act)
+    row.insert_action_group("option", group)
+    menu = Gio.Menu()
+    menu.append(_("Try temporarily"), "option.try")
+
+    def popup(x: float | None = None, y: float | None = None) -> Gtk.PopoverMenu:
+        act.set_enabled(b.is_set)  # an unset key holds what the running compositor has anyway
+        pop = Gtk.PopoverMenu.new_from_model(menu)
+        pop.set_parent(row)
+        if x is not None and y is not None:
+            rect = Gdk.Rectangle()
+            rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+            pop.set_pointing_to(rect)
+        # a popover is no child a row expects; it leaves the row once it is closed
+        pop.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() or False))
+        pop.popup()
+        return pop
+
+    def clicked(gesture, _n, x, y) -> None:
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        popup(x, y)
+
+    click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
+    click.connect("pressed", clicked)
+    row.add_controller(click)
+    press = Gtk.GestureLongPress(touch_only=True)
+    press.connect("pressed", lambda _g, x, y: popup(x, y))
+    row.add_controller(press)
+    keys = Gtk.ShortcutController()
+    keys.add_shortcut(Gtk.Shortcut.new(Gtk.ShortcutTrigger.parse_string("<Shift>F10|Menu"),
+                                       Gtk.CallbackAction.new(lambda *_a: popup() is not None)))
+    row.add_controller(keys)
+    row.try_menu, row.try_action = popup, act  # (also for tests)
 
 
 def _bind_row(row: Gtk.Widget, b: OptionBinding, update: Callable[[], None]) -> None:
@@ -447,6 +518,8 @@ def _tooltip(ctx: AppContext, b: OptionBinding) -> str:
     info = ctx.docs.options.get(b.opt.path, {})
     if info.get("inherited"):
         lines.append("<i>" + esc(_("Description taken from {path}").format(path=info["inherited"])) + "</i>")
+    if b.foreign is None and runtime_overrides.can_try(b.path):
+        lines.append("<small>" + esc(_("Right-click: try temporarily")) + "</small>")
     return "\n".join(lines)
 
 
@@ -476,6 +549,7 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
         _bind_row(row, b, update)
         row.add_suffix(reset)
         row.add_suffix(docs)
+    add_try_menu(ctx, row, b)
     if b.foreign is not None:
         row.set_sensitive(False)
     return reset
@@ -673,6 +747,7 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
     _bind_row(row, b, update)
     row.add_suffix(reset)
     row.add_suffix(doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key))
+    add_try_menu(ctx, row, b)
     if b.foreign is not None:
         row.set_sensitive(False)
     sugg = suggestions(ctx, b.opt)

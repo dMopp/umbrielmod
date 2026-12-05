@@ -98,6 +98,9 @@ Without Noctalia the regular libadwaita look is used.
     temporary copy of your saved config, which is restored when the preview
     closes.
 - **Raw editor** for any loaded file with search (Ctrl+F), **undo/redo**, and a backup browser.
+- **Runtime overrides** – values set with `umbriel config set` show at their
+  option with *Unset*; *Try temporarily* (right click) applies a value without
+  saving it.
 
 ## Configuration safety
 

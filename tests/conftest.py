@@ -25,6 +25,14 @@ def _gtk_available() -> bool:
 HAS_GTK = _gtk_available()
 
 
+@pytest.fixture(autouse=True)
+def _no_session_compositor(monkeypatch):
+    """No test reaches the IPC socket of the compositor running the desktop session
+    (``umbriel.socket_path()`` finds it through these variables)."""
+    for var in ("UMBRIEL_SOCKET", "WAYLAND_DISPLAY"):
+        monkeypatch.delenv(var, raising=False)
+
+
 def pytest_collection_modifyitems(config, items):
     if HAS_GTK:
         return

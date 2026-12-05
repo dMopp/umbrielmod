@@ -91,21 +91,32 @@ def _leaves(value, prefix: tuple = ()) -> dict[tuple, object]:
     return {prefix: value}
 
 
-def changed(before: list[dict], after: list[dict]) -> list[str]:
-    """Options from RESTART whose effective value differs between two file sets.
+def changed_paths(before: list[dict], after: list[dict]) -> set[tuple]:
+    """Config paths whose effective value differs between two file sets.
 
     ``before`` and ``after`` hold the parsed files in the order Umbriel applies
-    them. The result names the changed keys as dotted config paths, e.g.
-    ``general.xwayland`` or ``environment.SDL_VIDEODRIVER``, sorted."""
+    them. Tables are compared key by key; lists and other values as a whole."""
     old, new = {}, {}
     for layer in before:
         _merge(old, layer)
     for layer in after:
         _merge(new, layer)
     old_leaves, new_leaves = _leaves(old), _leaves(new)
-    out = {".".join(map(str, path)) for path in old_leaves.keys() | new_leaves.keys()
-           if restart_option(path) and old_leaves.get(path, _MISSING) != new_leaves.get(path, _MISSING)}
-    return sorted(out)
+    return {path for path in old_leaves.keys() | new_leaves.keys()
+            if old_leaves.get(path, _MISSING) != new_leaves.get(path, _MISSING)}
+
+
+def restart_keys(paths) -> list[str]:
+    """The paths of RESTART among ``paths``, as sorted dotted config paths."""
+    return sorted({".".join(map(str, path)) for path in paths if restart_option(path)})
+
+
+def changed(before: list[dict], after: list[dict]) -> list[str]:
+    """Options from RESTART whose effective value differs between two file sets.
+
+    The result names the changed keys as dotted config paths, e.g.
+    ``general.xwayland`` or ``environment.SDL_VIDEODRIVER``, sorted."""
+    return restart_keys(changed_paths(before, after))
 
 
 def apply_order(cfg: Config) -> list[TomlFile]:
@@ -137,12 +148,17 @@ def _on_disk(path: Path) -> dict:
         return {}
 
 
-def pending(cfg: Config) -> list[str]:
-    """Restart-only options that saving ``cfg`` now would change.
+def edits(cfg: Config) -> set[tuple]:
+    """Config paths whose effective value saving ``cfg`` now would change.
 
     Compares what is on disk (what Umbriel reads) with what would be on disk
     after the save. Call it before ``Config.save()``."""
     files = apply_order(cfg)
     before = [_on_disk(f.real_path) for f in files]
     after = [plain(f.doc) if f.dirty else b for f, b in zip(files, before, strict=True)]
-    return changed(before, after)
+    return changed_paths(before, after)
+
+
+def pending(cfg: Config) -> list[str]:
+    """Restart-only options that saving ``cfg`` now would change (call it before ``Config.save()``)."""
+    return restart_keys(edits(cfg))

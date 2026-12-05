@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
-from . import __version__, i18n, preview, restart, settings, theme, updater
+from . import __version__, i18n, preview, restart, runtime_overrides, settings, theme, updater
 from . import docs as docsmod
 from .context import AppContext
 from .diagnostics import Located, count_label
@@ -87,6 +87,18 @@ def _unselect_on_first_focus(label: Gtk.Label) -> Gtk.Label:
     return label
 
 
+SHORT_LIST = 5  # up to this many "key = value" lines go into a dialog's text instead of a details box
+
+
+def _with_list(body: str, listed: str) -> str:
+    """A dialog text with a short list below it (longer lists go to the details box)."""
+    return f"{body}\n\n{listed}" if listed and listed.count("\n") < SHORT_LIST else body
+
+
+def _list_details(listed: str) -> str:
+    return listed if listed.count("\n") >= SHORT_LIST else ""
+
+
 def _details(text: str) -> Gtk.Widget:
     """Monospace, selectable text that breaks long paths and keys, scrollable when long."""
     label = _unselect_on_first_focus(Gtk.Label(label=text, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
@@ -115,6 +127,11 @@ class MainWindow(Adw.ApplicationWindow):
         ctx.request_check = self._live.schedule
         ctx.show_diagnostic = self.show_diagnostic
         ctx.on_diagnostics(self._on_diagnostics)
+        # runtime overrides (`umbriel config set`): asked on start, after saving, when the window
+        # becomes active and from the menu – never polled
+        ctx.on_overrides(self._on_overrides)
+        ctx.on_saved(self._refresh_overrides_after_save)
+        self.connect("notify::is-active", lambda *_a: self.is_active() and self.ctx.refresh_overrides())
         self.connect("destroy", lambda *_a: self._stop_live())
         self._pages: dict[str, Gtk.Widget] = {}
         self._stale: set[str] = set()
@@ -153,6 +170,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._update_state()
         self._on_diagnostics()  # findings kept in ctx (a window rebuilt for another language)
+        if not ctx.refresh_overrides():
+            self._on_overrides()  # none, or the ones kept in ctx (a window rebuilt for another language)
         self._live.schedule(0)  # validate what was loaded right away
         if MainWindow._update_installed:
             self._show_update_banner(MainWindow._update_installed)
@@ -184,6 +203,7 @@ class MainWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         menu = Gio.Menu()
         menu.append(_("Reload"), "win.reload")
+        menu.append(_("Refresh temporary changes"), "win.refresh-overrides")
         menu.append(_("Update schema and descriptions"), "win.refresh-docs")
         langs = Gio.Menu()
         langs.append(_("System default"), "win.language('')")
@@ -226,6 +246,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.update_banner = Adw.Banner()
         self.update_banner.connect("button-clicked", lambda *_: self._on_update_banner())
         tv.add_top_bar(self.update_banner)
+        self.overrides_banner = Adw.Banner(button_label=_("Unset all"))
+        self.overrides_banner.connect("button-clicked", lambda *_: self.unset_all_overrides())
+        tv.add_top_bar(self.overrides_banner)
         tv.set_content(self.stack)
         self.content_page = Adw.NavigationPage(title="", child=tv)
         return self.content_page
@@ -341,6 +364,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.act_redo = add("redo", self.redo, ["<Control><Shift>z", "<Control>y"])
         add("reload", lambda: self.reload(force=False), ["<Control>r"])
         add("refresh-docs", self.refresh_docs)
+        add("refresh-overrides", self.refresh_overrides)
         add("about", self.about)
         add("check-updates", lambda: self.check_updates(quiet=False))
         # the setting keeps its old name; it now only controls the checks
@@ -403,7 +427,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _save(self, done: Callable[[bool], None], *, accept_warnings: bool, overwrite: bool) -> bool:
         cfg = self.ctx.cfg
         self._ignore_monitor_until = GLib.get_monotonic_time() + 2_000_000
-        needs_restart = restart.pending(cfg)  # what is on disk is compared, so before saving
+        edited = restart.edits(cfg)  # what is on disk is compared, so before saving
+        needs_restart = restart.restart_keys(edited)
         result = cfg.save(accept_warnings=accept_warnings, overwrite_external=overwrite)
         found = list(self._live.apply(result.validation)) if result.validation is not None else []
         self._update_state()
@@ -421,6 +446,7 @@ class MainWindow(Adw.ApplicationWindow):
             else:
                 self.toast(_("Saved – Umbriel applies the changes automatically"))
             self._watch_files()
+            self._warn_overrides(edited)
             done(True)
             return True
 
@@ -529,6 +555,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.banner.set_revealed(False)
         self._watch_files()
         self.refresh_all()
+        self.ctx.refresh_overrides()
 
     def refresh_docs(self):
         self.toast(_("Fetching the Umbriel documentation for the installed version…"))
@@ -841,6 +868,63 @@ class MainWindow(Adw.ApplicationWindow):
     def _stop_live(self) -> None:
         self._live.stop()
         self.ctx.off_diagnostics(self._on_diagnostics)
+        self.ctx.off_overrides(self._on_overrides)
+        self.ctx.off_saved(self._refresh_overrides_after_save)
+
+    def _update_row_hints(self) -> None:
+        """Hints on the rows of every built page (findings, overrides)."""
+        for page in self._pages.values():
+            if hasattr(page, "update_diagnostics"):
+                page.update_diagnostics()
+            else:
+                update_diagnostics(self.ctx, page)
+
+    # ----------------------------------------------------------------- runtime overrides
+
+    def refresh_overrides(self) -> None:
+        """Menu "Refresh temporary changes": ask the running compositor again."""
+        self.ctx.refresh_overrides()
+        if not self.ctx.overrides:
+            self.toast(_("No temporary changes"))
+
+    def _refresh_overrides_after_save(self, _result) -> None:
+        self.ctx.refresh_overrides()
+
+    def _on_overrides(self) -> None:
+        """New overrides: the banner, and hints with "Unset" on the rows of every built page."""
+        found = self.ctx.overrides
+        n = len(found)
+        self.overrides_banner.set_title(esc(_("1 temporary change") if n == 1 else
+                                            _("{n} temporary changes").format(n=n)))
+        self.overrides_banner.set_tooltip_text(runtime_overrides.summary(found) or None)
+        self.overrides_banner.set_revealed(bool(found))
+        self._update_row_hints()
+
+    def unset_all_overrides(self) -> None:
+        """Banner "Unset all": asks first, the values set at runtime are gone afterwards."""
+        found = dict(self.ctx.overrides)
+        if not found:
+            return
+        self._ask(_("Unset all temporary changes?"),
+                  _with_list(_("The file and the defaults apply again."), runtime_overrides.summary(found)),
+                  [("cancel", _("Cancel")), ("unset", _("Unset all"))],
+                  lambda r: r == "unset" and self.ctx.unset_overrides(None),
+                  details=_list_details(runtime_overrides.summary(found)), destructive=("unset",))
+
+    def _warn_overrides(self, edited: set[tuple]) -> None:
+        """After saving: a runtime override of a saved key keeps winning over the file."""
+        keys = runtime_overrides.touched(self.ctx.overrides, edited)
+        if not keys:
+            return
+        listed = runtime_overrides.summary(self.ctx.overrides, keys)
+        self._ask(_("Temporary value still applies") if len(keys) == 1 else _("Temporary values still apply"),
+                  _with_list(_("Set with “umbriel config set”, it wins over the file until Umbriel exits.")
+                             if len(keys) == 1 else
+                             _("Set with “umbriel config set”, they win over the file until Umbriel exits."),
+                             listed),
+                  [("keep", _("Keep")), ("unset", _("Unset override") if len(keys) == 1 else _("Unset overrides"))],
+                  lambda r: r == "unset" and self.ctx.unset_overrides(keys),
+                  details=_list_details(listed), suggested="unset")
 
     def _on_diagnostics(self) -> None:
         """New findings: badges in the sidebar, hints on the rows of every built page."""
@@ -861,11 +945,7 @@ class MainWindow(Adw.ApplicationWindow):
             lines = [it.diag.message for it in items[:8]] + (["…"] if len(items) > 8 else [])
             row.set_tooltip_text("\n".join([text, *lines]) if items else None)
             badge.update_property([Gtk.AccessibleProperty.LABEL], [text])
-        for page in self._pages.values():
-            if hasattr(page, "update_diagnostics"):
-                page.update_diagnostics()
-            else:
-                update_diagnostics(self.ctx, page)
+        self._update_row_hints()
 
     def show_diagnostic(self, item: Located) -> None:
         """Go to the option a finding belongs to, else to its line in the raw editor."""

@@ -1,0 +1,210 @@
+{
+ "set-ok": {
+  "request": {
+   "cmd": "config-set",
+   "args": [
+    "layout.gap",
+    "14"
+   ]
+  },
+  "reply": {
+   "ok": null
+  }
+ },
+ "set-out-of-range": {
+  "request": {
+   "cmd": "config-set",
+   "args": [
+    "layout.gap",
+    "99999"
+   ]
+  },
+  "reply": {
+   "err": "layout.gap = 99999 out of range, clamped to 500"
+  }
+ },
+ "set-bad-toml": {
+  "request": {
+   "cmd": "config-set",
+   "args": [
+    "layout.gap",
+    "oops"
+   ]
+  },
+  "reply": {
+   "err": "invalid TOML value: oops: Error while parsing value: could not determine value type"
+  }
+ },
+ "set-include": {
+  "request": {
+   "cmd": "config-set",
+   "args": [
+    "include.files",
+    "[]"
+   ]
+  },
+  "reply": {
+   "err": "include cannot be set at runtime"
+  }
+ },
+ "unset-ok": {
+  "request": {
+   "cmd": "config-unset",
+   "args": [
+    "layout.gap"
+   ]
+  },
+  "reply": {
+   "ok": null
+  }
+ },
+ "unset-missing": {
+  "request": {
+   "cmd": "config-unset",
+   "args": [
+    "layout.gap"
+   ]
+  },
+  "reply": {
+   "err": "no runtime override at layout.gap"
+  }
+ },
+ "get-unknown": {
+  "request": {
+   "cmd": "config-get",
+   "args": [
+    "nope"
+   ]
+  },
+  "reply": {
+   "err": "unknown config key: nope"
+  }
+ },
+ "unknown-command": {
+  "request": {
+   "cmd": "config-list",
+   "args": null
+  },
+  "reply": {
+   "err": "unknown command: config-list"
+  }
+ },
+ "unset-all": {
+  "request": {
+   "cmd": "config-unset",
+   "args": [
+    "--all"
+   ]
+  },
+  "reply": {
+   "ok": null
+  }
+ },
+ "get-after-unset-all": {
+  "request": {
+   "cmd": "config-get",
+   "args": [
+    "input"
+   ]
+  },
+  "reply": {
+   "ok": {
+    "override": false,
+    "value": {
+     "client_window_drag": true,
+     "cursor": {
+      "follows_focus": false,
+      "hardware_cursor": true,
+      "hide_on_touch": true,
+      "hide_timeout_ms": 0,
+      "hide_when_typing": false,
+      "size": 24,
+      "theme": ""
+     },
+     "drag_edge_scroll": {
+      "delay_ms": 100,
+      "enabled": true,
+      "max_speed": 1500.0,
+      "trigger_zone": 30
+     },
+     "focus": {
+      "follows_mouse": "off",
+      "follows_mouse_max_scroll": null,
+      "hover_raises": true,
+      "refocus_raises": true
+     },
+     "keyboard": {
+      "layout": "",
+      "model": "",
+      "numlock_toggle": false,
+      "options": "",
+      "repeat_delay": 600,
+      "repeat_rate": 25,
+      "track_layout": "global",
+      "variant": ""
+     },
+     "middle_click_paste": true,
+     "mod_right_double_click": "none",
+     "mouse": {
+      "accel_profile": null,
+      "left_handed": null,
+      "natural_scroll": null,
+      "scroll_button": null,
+      "scroll_button_lock": null,
+      "scroll_factor": {
+       "horizontal": null,
+       "vertical": null
+      },
+      "sensitivity": 0.0
+     },
+     "tablet": {
+      "calibration_matrix": null,
+      "enabled": true,
+      "left_handed": false,
+      "map_to_focused_output": false,
+      "map_to_focused_window": false,
+      "map_to_output": ""
+     },
+     "touch": {
+      "enabled": true,
+      "map_to_output": ""
+     },
+     "touchpad": {
+      "accel_profile": null,
+      "click_method": null,
+      "disable_on_external_mouse": null,
+      "disable_while_typing": null,
+      "drag_lock": null,
+      "enabled": true,
+      "gestures": {
+       "four_finger": {
+        "down": "none",
+        "left": "none",
+        "right": "none",
+        "up": "overview"
+       },
+       "three_finger": {
+        "down": "workspaces",
+        "left": "workspaces",
+        "right": "workspaces",
+        "up": "workspaces"
+       }
+      },
+      "left_handed": null,
+      "natural_scroll": null,
+      "scroll_factor": {
+       "horizontal": null,
+       "vertical": null
+      },
+      "scroll_method": null,
+      "sensitivity": null,
+      "tap": true,
+      "tap_and_drag": null,
+      "tap_button_map": null
+     },
+     "window_drag_toggle": "none"
+    }
+   }
+  }
+ }
+}
