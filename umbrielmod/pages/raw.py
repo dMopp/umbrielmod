@@ -10,7 +10,7 @@ import tomlkit
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from .. import config as cfgmod
-from .. import sourceview
+from .. import diff_dialog, diffview, sourceview
 from ..context import AppContext
 from ..diagnostics import Located, short_location
 from ..i18n import _
@@ -496,10 +496,12 @@ class BackupsPage(Adw.PreferencesPage):
         self._rows.clear()
         backups = cfgmod.list_backups()
         for when, path, original in backups[:200]:
-            row = Adw.ActionRow(title=when.strftime("%d.%m.%Y %H:%M:%S"),
-                                subtitle=esc(str(original).replace(str(cfgmod.config_dir()) + "/", "")))
+            shown = str(original).replace(str(cfgmod.config_dir()) + "/", "")
+            row = Adw.ActionRow(title=when.strftime("%d.%m.%Y %H:%M:%S"), subtitle=esc(shown))
             btn = Gtk.Button(label=_("Restore"), valign=Gtk.Align.CENTER)
-            btn.connect("clicked", lambda *_, p=path, o=original: self.restore(p, o))
+            btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Restore the backup of {file} from {time}").format(
+                file=shown, time=row.get_title())])
+            btn.connect("clicked", lambda *_, p=path, o=original, w=when: self.restore(p, o, w))
             row.add_suffix(btn)
             self.group.add(row)
             self._rows.append(row)
@@ -508,7 +510,8 @@ class BackupsPage(Adw.PreferencesPage):
             self.group.add(row)
             self._rows.append(row)
 
-    def restore(self, backup, original):
+    def restore(self, backup, original, when=None):
+        """Show what loading the backup changes in the editor; "Restore" loads it (not saved yet)."""
         tf = self.ctx.cfg.file_for(original)
         if tf is None:
             self.ctx.toast(_("This file is no longer part of the configuration"))
@@ -518,6 +521,22 @@ class BackupsPage(Adw.PreferencesPage):
             tomlkit.parse(text)
         except Exception as exc:
             self.ctx.toast(_("Error: {message}").format(message=exc))
+            return
+        changes = diffview.restore(self.ctx.cfg, tf, text)
+        if changes.empty:
+            self.ctx.toast(_("This backup matches the current state – nothing to restore"))
+            return
+        stamp = when.strftime("%d.%m.%Y %H:%M:%S") if when is not None else backup.name
+        self._confirm(changes, _("“−” lines are the current state in the editor, “+” lines come from the backup "
+                                 "of {time}. Nothing is written until you save.").format(time=stamp),
+                      lambda: self._load(tf, text))
+
+    def _confirm(self, changes: diffview.Changes, body: str, on_restore: Callable[[], None]) -> None:
+        diff_dialog.DiffDialog(changes, "restore", lambda accepted: accepted and on_restore(), body=body).present(self)
+
+    def _load(self, tf: cfgmod.TomlFile, text: str) -> None:
+        if tf not in self.ctx.cfg.files:  # the includes changed while the dialog was open
+            self.ctx.toast(_("This file is no longer part of the configuration"))
             return
         self.ctx.cfg.checkpoint(tf)
         tf.set_text(text)

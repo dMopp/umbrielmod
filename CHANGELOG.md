@@ -78,6 +78,17 @@ that section into the next version.
   applies a value without saving it. They are read over Umbriel's socket in a
   few milliseconds on start, after saving, when the window becomes active and
   from the menu – never by polling.
+- **Review changes before saving.** Saving shows what will be written, as a
+  diff per file with "+n −m", new files, included files and files skipped
+  because they are not valid TOML. It is the last question before writing:
+  after a conflict with changes on disk, Umbriel's warnings and the offer to
+  make an own copy of a read-only link, so it only appears when the save can
+  go through. *Don't show this before saving again* in the dialog, or *Show
+  changes before saving* in the menu, turns it off. *Show changes* in the menu
+  (Ctrl+Shift+D) shows the same diff without saving. Restoring a backup first
+  shows what it changes in the editor, with *Restore* and *Cancel*. The diff
+  is highlighted with GtkSourceView when installed; the "+" and "−" at the
+  start of each line stay, so colour is never the only hint.
 
 ### Fixed
 

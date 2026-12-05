@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
-from . import __version__, i18n, preview, restart, runtime_overrides, settings, theme, updater
+from . import __version__, diff_dialog, diffview, i18n, preview, restart, runtime_overrides, settings, theme, updater
 from . import docs as docsmod
 from .context import AppContext
 from .diagnostics import Located, count_label
@@ -203,8 +203,12 @@ class MainWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         menu = Gio.Menu()
         menu.append(_("Reload"), "win.reload")
+        menu.append(_("Show changes"), "win.show-changes")
         menu.append(_("Refresh temporary changes"), "win.refresh-overrides")
         menu.append(_("Update schema and descriptions"), "win.refresh-docs")
+        prefs = Gio.Menu()
+        prefs.append(_("Show changes before saving"), "win.review-changes")
+        menu.append_section(None, prefs)
         langs = Gio.Menu()
         langs.append(_("System default"), "win.language('')")
         for code, name in i18n.available_languages().items():
@@ -365,6 +369,7 @@ class MainWindow(Adw.ApplicationWindow):
         add("reload", lambda: self.reload(force=False), ["<Control>r"])
         add("refresh-docs", self.refresh_docs)
         add("refresh-overrides", self.refresh_overrides)
+        self.act_show_changes = add("show-changes", self.show_changes, ["<Control><Shift>d"])
         add("about", self.about)
         add("check-updates", lambda: self.check_updates(quiet=False))
         # the setting keeps its old name; it now only controls the checks
@@ -377,6 +382,16 @@ class MainWindow(Adw.ApplicationWindow):
 
         auto.connect("activate", toggle_auto)
         self.add_action(auto)
+        self.act_review = Gio.SimpleAction.new_stateful("review-changes", None,
+                                                        GLib.Variant("b", diff_dialog.review_enabled()))
+
+        def toggle_review(action, _param):
+            value = not action.get_state().get_boolean()
+            action.set_state(GLib.Variant("b", value))
+            settings.set(diff_dialog.SETTING, None if value else False)  # on is the default
+
+        self.act_review.connect("activate", toggle_review)
+        self.add_action(self.act_review)
         lang = Gio.SimpleAction.new_stateful("language", GLib.VariantType.new("s"),
                                              GLib.Variant("s", settings.get("language", "") or ""))
         lang.connect("activate", lambda a, v: self.set_language(a, v.get_string()))
@@ -386,6 +401,7 @@ class MainWindow(Adw.ApplicationWindow):
         dirty = self._dirty()
         self.act_save.set_enabled(dirty)
         self.act_discard.set_enabled(dirty)
+        self.act_show_changes.set_enabled(dirty)
         self.act_undo.set_enabled(bool(self.ctx.cfg.undo_stack))
         self.act_redo.set_enabled(bool(self.ctx.cfg.redo_stack))
         files = [f.path.name for f in self.ctx.cfg.dirty_files()] + [p.name for p in self.ctx.cfg.dirty_raw()]
@@ -411,6 +427,9 @@ class MainWindow(Adw.ApplicationWindow):
         is called exactly once, whatever happens. ``accept_warnings`` saves
         despite warnings without asking (errors and conflicts still stop it)."""
         done = on_done or (lambda saved: None)
+        if self._review_dialog is not None:  # Ctrl+S while the changes are shown: that dialog decides
+            done(False)
+            return False
         raw = self._raw_pending()
         if raw is not None:  # typed text is part of what the user wants to save
             ok, error = raw.apply()
@@ -424,12 +443,24 @@ class MainWindow(Adw.ApplicationWindow):
             return True
         return self._save(done, accept_warnings=accept_warnings, overwrite=False)
 
-    def _save(self, done: Callable[[bool], None], *, accept_warnings: bool, overwrite: bool) -> bool:
+    def _save(self, done: Callable[[bool], None], *, accept_warnings: bool, overwrite: bool,
+              reviewed: bool = False) -> bool:
+        """One attempt; each question answered with yes tries again with that answer.
+
+        The questions come in this order, each at most once: files changed on
+        disk (overwrite?), Umbriel's warnings (save anyway?), read-only links
+        (own copy?), then the changes themselves (review), and after writing a
+        runtime override of a saved key. The review is last before writing so
+        it is only asked when the save can go through, and so that it shows
+        what overwriting changed files really does. Only if a file changes on
+        disk while the changes are shown is the review asked again (after
+        "Overwrite"): what it showed is out of date then."""
         cfg = self.ctx.cfg
         self._ignore_monitor_until = GLib.get_monotonic_time() + 2_000_000
         edited = restart.edits(cfg)  # what is on disk is compared, so before saving
         needs_restart = restart.restart_keys(edited)
-        result = cfg.save(accept_warnings=accept_warnings, overwrite_external=overwrite)
+        result = cfg.save(accept_warnings=accept_warnings, overwrite_external=overwrite,
+                          review=not reviewed and self._review_enabled())
         found = list(self._live.apply(result.validation)) if result.validation is not None else []
         self._update_state()
         if result.ok:
@@ -451,15 +482,22 @@ class MainWindow(Adw.ApplicationWindow):
             return True
 
         def again(**changes) -> None:
-            self._save(done, **{"accept_warnings": accept_warnings, "overwrite": overwrite, **changes})
+            self._save(done, **{"accept_warnings": accept_warnings, "overwrite": overwrite, "reviewed": reviewed,
+                                **changes})
 
         def cancelled() -> None:
             done(False)
 
-        if result.reason == "conflict":
+        if result.reason == "review":
+            changes = diffview.pending(cfg)
+            if changes.empty:  # e.g. the disk already holds what would be written
+                again(reviewed=True)
+            else:
+                self._review_changes(changes, lambda r: again(reviewed=True) if r == "save" else cancelled())
+        elif result.reason == "conflict":
             def conflict(response: str) -> None:
                 if response == "overwrite":
-                    again(overwrite=True)
+                    again(overwrite=True, reviewed=False)
                     return
                 if response == "reload":
                     self.reload(force=True)
@@ -505,6 +543,35 @@ class MainWindow(Adw.ApplicationWindow):
             self.error_dialog(heading, result.message, diagnostics=found if result.reason == "invalid" else None)
             cancelled()
         return False
+
+    # ----------------------------------------------------------------- changes (diff)
+
+    _review_dialog: diff_dialog.DiffDialog | None = None
+
+    @staticmethod
+    def _review_enabled() -> bool:
+        return diff_dialog.review_enabled()
+
+    def _review_changes(self, changes: diffview.Changes, on_response: Callable[[str], None]) -> None:
+        """Before writing: the changes, with "Save" and "Cancel"; ``on_response("save"|"cancel")`` runs once."""
+        def answered(accepted: bool) -> None:
+            self._review_dialog = None
+            if not diff_dialog.review_enabled() and self.act_review.get_state().get_boolean():
+                self.act_review.set_state(GLib.Variant("b", False))
+                self.toast(_("Changes are no longer shown before saving – turn it back on in the menu"))
+            on_response("save" if accepted else "cancel")
+
+        self._review_dialog = diff_dialog.DiffDialog(
+            changes, "save", answered, body=_("Saving writes these changes. A backup of each file is made first."))
+        self._review_dialog.present(self)
+
+    def show_changes(self) -> None:
+        """Menu "Show changes": what saving would write, typed text in the raw editor included."""
+        changes = diffview.pending(self.ctx.cfg, self._raw_overrides())
+        if changes.empty:
+            self.toast(_("No unsaved changes"))
+            return
+        diff_dialog.DiffDialog(changes, "view").present(self)
 
     def _ask(self, heading: str, body: str, responses: list[tuple[str, str]], on_response: Callable[[str], None],
              *, details: str = "", suggested: str | None = None, destructive: tuple[str, ...] = (),
