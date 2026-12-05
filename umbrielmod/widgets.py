@@ -227,7 +227,7 @@ class RowHint(NamedTuple):
 
     Without ``action_icon`` the action button carries the hint's icon; with it
     the hint's icon stands on its own and the button shows ``action_icon``
-    (a lock is a state, not what "Open" does)."""
+    (a lock is a state, not what "Edit" does)."""
 
     icon: str
     text: str
@@ -271,11 +271,12 @@ def override_hint(ctx: AppContext, path: tuple, key: tuple, value) -> RowHint:
 
 
 LOCKED_ICON = "changes-prevent-symbolic"
-OPEN_ICON = "document-open-symbolic"
+EDIT_ICON = "document-edit-symbolic"
+SET_HERE_ICON = "edit-copy-symbolic"  # it copies the value into the main file
 
 
 def origin_hint(ctx: AppContext, b: OptionBinding, on_override: Callable[[], None] | None = None) -> RowHint | None:
-    """Where a value the row cannot change comes from: "Set in noctalia.toml" with "Open"
+    """Where a value the row cannot change comes from: "Set in noctalia.toml" with "Edit"
     (its line in the raw editor) and, for a locked row, "Set here" (copy the value
     into the main file, which Umbriel applies last)."""
     if b.foreign is not None:
@@ -287,15 +288,15 @@ def origin_hint(ctx: AppContext, b: OptionBinding, on_override: Callable[[], Non
         why = _("Umbriel uses the value from that file, which is applied later.")
     else:
         return None
-    tooltip = f"{tf.path}\n{why}"
+    tooltip = _("Edit {file} in the raw editor").format(file=tf.path) + f"\n{why}"
     more = ()
     if b.foreign is not None and on_override is not None:
-        more = (("document-edit-symbolic", _("Set here"),
+        more = ((SET_HERE_ICON, _("Set here"),
                  _("Copy the value into {file} and edit it there; the include stays as it is.").format(
                      file=ctx.cfg.main.path.name), on_override),)
     return RowHint(LOCKED_ICON if b.foreign is not None else "dialog-information-symbolic", text, "origin-hint",
-                   (_("Open"), tooltip, lambda: ctx.show_location(str(tf.real_path), b.path)), more,
-                   action_icon=OPEN_ICON)
+                   (_("Edit"), tooltip, lambda: ctx.show_location(str(tf.real_path), b.path)), more,
+                   action_icon=EDIT_ICON)
 
 
 def override_in_main(ctx: AppContext, b: OptionBinding) -> None:

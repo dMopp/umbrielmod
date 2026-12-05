@@ -10,8 +10,8 @@ from ..context import AppContext
 from ..i18n import N_, _
 from ..schema import Option, humanize
 from ..widgets import (
+    EDIT_ICON,
     LOCKED_ICON,
-    OPEN_ICON,
     add_option_button,
     descendants,
     diagnostic_row,
@@ -111,11 +111,11 @@ def leaf_groups(ctx: AppContext, schema_prefix: str, config_prefix: tuple, *,
 
 
 def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path: tuple) -> Adw.ActionRow:
-    """A read-only entry from an included file, with "Open" (its line in the raw editor)."""
+    """A read-only entry from an included file, with "Edit" (its line in the raw editor)."""
     row = Adw.ActionRow(title=title, subtitle=esc(subtitle), css_classes=["locked-row"])
     row.add_prefix(Gtk.Image(icon_name=LOCKED_ICON, css_classes=["dim-label"], tooltip_text=_("Read-only")))
-    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=OPEN_ICON, label=_("Open")), valign=Gtk.Align.CENTER,
-                     css_classes=["flat"], tooltip_text=_("Open {file} in the raw editor").format(file=tf.path))
+    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=EDIT_ICON, label=_("Edit")), valign=Gtk.Align.CENTER,
+                     css_classes=["flat"], tooltip_text=_("Edit {file} in the raw editor").format(file=tf.path))
     btn.connect("clicked", lambda *_a: ctx.show_location(str(tf.real_path), path))
     row.add_suffix(btn)
     row.option_path, row.option_file = tuple(path), str(tf.real_path)

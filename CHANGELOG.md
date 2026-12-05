@@ -103,9 +103,9 @@ that section into the next version.
   options next to each page. A page without any says so.
 - **Where a locked option is set.** An option set in an included file now says
   "Set in noctalia.toml" in its row, with the full path and why it cannot be
-  edited here in the tooltip. *Open* goes to the line in the raw editor;
+  edited here in the tooltip. *Edit* goes to the line in the raw editor;
   *Set here* copies the value into the main file, which then wins and can be
-  edited. Read-only list and map entries from included files have *Open* too,
+  edited. Read-only list and map entries from included files have *Edit* too,
   and an option of an included file that a later file sets again says
   "Overridden by …".
 

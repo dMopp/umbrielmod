@@ -125,10 +125,10 @@ Without Noctalia the regular libadwaita look is used.
   keeps your defaults instead of replacing them with only the changed options.
 - A file with a TOML syntax error is never overwritten; fix it first.
 - Values defined in included files (for example colours managed by Noctalia in
-  `noctalia.toml`) are shown read-only with their source: *Open* shows the line
-  in the raw editor, *Set here* copies the value into the main file. As in
-  Umbriel, included files are applied first and the main file last, so a value
-  set in the main file always wins.
+  `noctalia.toml`) are shown read-only with their source: *Edit* opens the file
+  at that line in the raw editor, *Set here* copies the value into the main
+  file. As in Umbriel, included files are applied first and the main file
+  last, so a value set in the main file always wins.
 - External edits (scripts, your editor) are detected and reloaded.
 - Umbriel watches its config, so saved changes apply immediately.
 
