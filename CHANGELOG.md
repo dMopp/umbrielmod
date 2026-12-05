@@ -18,6 +18,11 @@ that section into the next version.
 - An Arch Linux PKGBUILD in `packaging/aur`. It builds the release tag and
   verifies the tag's SSH signature against the release key before building.
   `tools/release.sh` adds each release to the metadata and the PKGBUILD.
+- Options that Umbriel only reads when it starts – `autostart`, the Xwayland
+  options, `show_cheatsheet`, `[drm]`, `[environment]` and an output's
+  `focus_at_startup` – say "Takes effect after restarting Umbriel" in their
+  row. A test compares the list with Umbriel's documentation, so options a new
+  Umbriel version documents as restart-only are noticed.
 - **Keep or revert display settings.** After saving a change to how an output
   is driven (mode, scale, position, transform, enabled, render scale, bit
   depth, HDR, variable refresh), the Outputs page asks "Keep these display
@@ -30,6 +35,12 @@ that section into the next version.
   Umbriel accepts them.
 - Outputs are read with `umbriel outputs --json`; the text output is still
   read for Umbriel versions without it.
+
+### Fixed
+
+- Saving no longer claims "Umbriel applies the changes automatically" when one
+  of those options changed: the message then says that some changes take
+  effect only after restarting Umbriel, and *Details* lists them.
 
 ## [0.6.1] - 2026-12-05
 
