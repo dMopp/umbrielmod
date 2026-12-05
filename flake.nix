@@ -36,6 +36,7 @@
             gtk4
             libadwaita
             gdk-pixbuf
+            gtksourceview5 # optional: syntax highlighting and line numbers in the raw editor
           ];
           nativeCheckInputs = [
             pkgs.python3Packages.pytestCheckHook
@@ -88,6 +89,7 @@
             gtk4
             libadwaita
             gdk-pixbuf
+            gtksourceview5
             git
             ruff
             shellcheck

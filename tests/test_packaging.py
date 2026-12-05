@@ -98,6 +98,20 @@ def test_pkgbuild_pins_the_release_signing_key():
     assert "verify-tag" in (AUR / "PKGBUILD").read_text()
 
 
+def test_gtksourceview_is_an_optional_dependency_everywhere():
+    """The raw editor uses GtkSourceView 5 when it is there; every way of installing offers it."""
+    pkgbuild = (AUR / "PKGBUILD").read_text()
+    optional = "gtksourceview5: syntax highlighting and line numbers in the raw editor"
+    assert f"optdepends=('{optional}')" in pkgbuild
+    assert srcinfo_values((AUR / ".SRCINFO").read_text(), "optdepends") == [optional]
+    assert "gtksourceview5" not in pkgbuild.split("optdepends=")[0]  # not a hard dependency
+    assert (ROOT / "flake.nix").read_text().count("gtksourceview5") == 2  # the package and the dev shell
+    installer = (ROOT / "install.sh").read_text()
+    for package in ("gir1.2-gtksource-5", "gtksourceview5", "typelib-1_0-GtkSource-5", "gui-libs/gtksourceview:5"):
+        assert package in installer
+    assert "gir1.2-gtksource-5" in (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+
+
 # ------------------------------------------------------------------ install.sh
 
 
