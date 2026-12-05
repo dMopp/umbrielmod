@@ -135,8 +135,10 @@ first version needs Nix with flakes.
   *Check configuration* validates it with the build; *Edit for this build*
   edits the copy with the build's options (*Try* and live previews are off
   meanwhile).
-- **Started by you.** UmbrielMod never starts a build. Run the command the
-  page shows from a free text console (e.g. Ctrl+Alt+F3): it starts the
+- **Started by you.** UmbrielMod never starts a build. Each build has a
+  start script; from a free text console (e.g. Ctrl+Alt+F3) run the short
+  path the page shows, such as
+  `~/.local/share/umbrielmod/builds/pr-947-8288835/start`. It starts the
   build's `umbriel` on the copy with its own state, log and D-Bus session.
   `start-umbriel` is not used: on systemd it starts the installed
   `umbriel.service` and ignores `-c`.

@@ -268,8 +268,8 @@ msgstr "trotz Inhibit"
 #: umbrielmod/pages/shaders.py:171
 #: umbrielmod/pages/shaders.py:223
 #: umbrielmod/pages/shaders.py:499
-#: umbrielmod/pages/testdrive.py:334
-#: umbrielmod/pages/testdrive.py:460
+#: umbrielmod/pages/testdrive.py:341
+#: umbrielmod/pages/testdrive.py:467
 #: umbrielmod/window.py:1046
 #: umbrielmod/window.py:1442
 #: umbrielmod/window.py:865
@@ -1384,15 +1384,15 @@ msgstr "Zum Beispiel #753, main oder 1a2b3c4"
 msgid "Building and starting it runs that code. Only build what you trust."
 msgstr "Bauen und Starten führt diesen Code aus. Baue nur, was du für vertrauenswürdig hältst."
 
-#: umbrielmod/pages/testdrive.py:251
+#: umbrielmod/pages/testdrive.py:258
 msgid "Show log"
 msgstr "Log anzeigen"
 
-#: umbrielmod/pages/testdrive.py:320
+#: umbrielmod/pages/testdrive.py:327
 msgid "This runs code of an unknown author with your user rights."
 msgstr "Führt Code eines unbekannten Autors mit deinen Benutzerrechten aus."
 
-#: umbrielmod/pages/testdrive.py:458
+#: umbrielmod/pages/testdrive.py:465
 msgid "Deletes the build, its configuration copy and its log. Nix frees the space at its next garbage collection (nix-collect-garbage)."
 msgstr "Löscht den Build, seine Konfig-Kopie und sein Log. Den Speicherplatz gibt Nix bei der nächsten Müllsammlung frei (nix-collect-garbage)."
 
@@ -1486,7 +1486,7 @@ msgid "Build log"
 msgstr "Build-Log"
 
 #: umbrielmod/pages/testdrive.py:141
-#: umbrielmod/pages/testdrive.py:250
+#: umbrielmod/pages/testdrive.py:257
 msgid "Cancel build"
 msgstr "Build abbrechen"
 
@@ -1511,30 +1511,30 @@ msgstr "Nachsehen"
 msgid "Look up the new state for a build"
 msgstr "Den neuen Stand für einen Build nachsehen"
 
-#: umbrielmod/pages/testdrive.py:242
+#: umbrielmod/pages/testdrive.py:249
 msgid "Check configuration"
 msgstr "Konfig prüfen"
 
-#: umbrielmod/pages/testdrive.py:246
-#: umbrielmod/pages/testdrive.py:491
+#: umbrielmod/pages/testdrive.py:253
+#: umbrielmod/pages/testdrive.py:498
 msgid "Session entry for NixOS"
 msgstr "Sitzungseintrag für NixOS"
 
-#: umbrielmod/pages/testdrive.py:253
-#: umbrielmod/pages/testdrive.py:460
+#: umbrielmod/pages/testdrive.py:260
+#: umbrielmod/pages/testdrive.py:467
 #: umbrielmod/widgets.py:910
 msgid "Remove"
 msgstr "Entfernen"
 
-#: umbrielmod/pages/testdrive.py:327
+#: umbrielmod/pages/testdrive.py:334
 msgid "A build is running already – wait for it or cancel it."
 msgstr "Es läuft schon ein Build – warte ihn ab oder brich ihn ab."
 
-#: umbrielmod/pages/testdrive.py:469
+#: umbrielmod/pages/testdrive.py:476
 msgid "No log yet."
 msgstr "Noch kein Log."
 
-#: umbrielmod/pages/testdrive.py:482
+#: umbrielmod/pages/testdrive.py:489
 msgid "NixOS builds its session list from the system configuration, so UmbrielMod cannot add an entry. To pick this build in the login manager, add it to your configuration as below and rebuild. It stays pinned to this commit; remove it from the configuration when you are done."
 msgstr "NixOS erzeugt die Liste der Sitzungen aus der Systemkonfiguration, deshalb kann UmbrielMod keinen Eintrag anlegen. Damit du diesen Build im Anmeldemanager auswählen kannst, ergänze deine Konfiguration wie unten und baue das System neu. Der Eintrag bleibt auf diesen Commit festgelegt; entferne ihn aus der Konfiguration, wenn du fertig bist."
 
@@ -1550,47 +1550,47 @@ msgstr "Schema, Validierung und die Konfiguration, die UmbrielMod bearbeitet"
 msgid "No builds yet"
 msgstr "Noch keine Builds"
 
-#: umbrielmod/pages/testdrive.py:232
+#: umbrielmod/pages/testdrive.py:233
 msgid "Start from a TTY"
 msgstr "Von einem TTY starten"
 
-#: umbrielmod/pages/testdrive.py:232
+#: umbrielmod/pages/testdrive.py:233
 msgid "Switch to a free text console (for example Ctrl+Alt+F3), log in and run this command. Log out of it to get back; your normal session stays as it is."
 msgstr "Wechsle auf eine freie Textkonsole (zum Beispiel Strg+Alt+F3), melde dich an und führe diesen Befehl aus. Zurück geht es, indem du dich dort abmeldest; deine normale Sitzung bleibt, wie sie ist."
 
-#: umbrielmod/pages/testdrive.py:244
+#: umbrielmod/pages/testdrive.py:251
 msgid "Edit for this build"
 msgstr "Für diesen Build bearbeiten"
 
-#: umbrielmod/pages/testdrive.py:248
+#: umbrielmod/pages/testdrive.py:255
 msgid "Build again"
 msgstr "Erneut bauen"
 
-#: umbrielmod/pages/testdrive.py:319
+#: umbrielmod/pages/testdrive.py:326
 msgid "This runs code from {author} with your user rights."
 msgstr "Führt Code von {author} mit deinen Benutzerrechten aus."
 
-#: umbrielmod/pages/testdrive.py:330
+#: umbrielmod/pages/testdrive.py:337
 msgid "Build {ref}?"
 msgstr "{ref} bauen?"
 
-#: umbrielmod/pages/testdrive.py:334
+#: umbrielmod/pages/testdrive.py:341
 msgid "Build"
 msgstr "Bauen"
 
-#: umbrielmod/pages/testdrive.py:363
+#: umbrielmod/pages/testdrive.py:370
 msgid "Building {build}"
 msgstr "{build} wird gebaut"
 
-#: umbrielmod/pages/testdrive.py:424
+#: umbrielmod/pages/testdrive.py:431
 msgid "Checking the configuration copy with {build}…"
 msgstr "Die Konfig-Kopie wird mit {build} geprüft …"
 
-#: umbrielmod/pages/testdrive.py:428
+#: umbrielmod/pages/testdrive.py:435
 msgid "Could not check the configuration"
 msgstr "Die Konfiguration konnte nicht geprüft werden"
 
-#: umbrielmod/pages/testdrive.py:457
+#: umbrielmod/pages/testdrive.py:464
 msgid "Remove {build}?"
 msgstr "{build} entfernen?"
 
@@ -1599,37 +1599,37 @@ msgid "Nix was not found"
 msgstr "Nix wurde nicht gefunden"
 
 #: umbrielmod/pages/testdrive.py:210
-#: umbrielmod/pages/testdrive.py:306
+#: umbrielmod/pages/testdrive.py:313
 msgid "by {author}"
 msgstr "von {author}"
 
-#: umbrielmod/pages/testdrive.py:305
+#: umbrielmod/pages/testdrive.py:312
 msgid "{ref} (GitHub could not be asked for details)"
 msgstr "{ref} (GitHub konnte nicht nach Details gefragt werden)"
 
-#: umbrielmod/pages/testdrive.py:308
+#: umbrielmod/pages/testdrive.py:315
 msgid "into {branch}"
 msgstr "Ziel: {branch}"
 
-#: umbrielmod/pages/testdrive.py:331
+#: umbrielmod/pages/testdrive.py:338
 msgid "Nix builds commit {sha} locally; the first build may take several minutes and some hundred megabytes. Your configuration is copied for it."
 msgstr "Nix baut Commit {sha} lokal; der erste Build kann einige Minuten dauern und einige hundert Megabyte belegen. Deine Konfiguration wird dafür kopiert."
 
-#: umbrielmod/pages/testdrive.py:439
+#: umbrielmod/pages/testdrive.py:446
 msgid "Checked: {path}"
 msgstr "Geprüft: {path}"
 
-#: umbrielmod/pages/testdrive.py:439
+#: umbrielmod/pages/testdrive.py:446
 #: umbrielmod/window.py:728
 msgid "Close"
 msgstr "Schließen"
 
-#: umbrielmod/pages/testdrive.py:453
+#: umbrielmod/pages/testdrive.py:460
 msgid "{build} removed"
 msgstr "{build} entfernt"
 
-#: umbrielmod/pages/testdrive.py:465
-#: umbrielmod/pages/testdrive.py:474
+#: umbrielmod/pages/testdrive.py:472
+#: umbrielmod/pages/testdrive.py:481
 msgid "Build log of {build}"
 msgstr "Build-Log von {build}"
 
@@ -1637,31 +1637,35 @@ msgstr "Build-Log von {build}"
 msgid "This version of the Test Drive builds with Nix (NixOS, or Nix with flakes on another system). Source builds for other distributions follow later."
 msgstr "Diese Version des Test Drive baut mit Nix (NixOS, oder Nix mit Flakes auf einem anderen System). Quell-Builds für andere Distributionen folgen später."
 
-#: umbrielmod/pages/testdrive.py:432
+#: umbrielmod/pages/testdrive.py:439
 msgid "{build} accepts the configuration"
 msgstr "{build} akzeptiert die Konfiguration"
 
-#: umbrielmod/pages/testdrive.py:434
+#: umbrielmod/pages/testdrive.py:441
 msgid "{build} accepts the configuration, with warnings"
 msgstr "{build} akzeptiert die Konfiguration, mit Warnungen"
 
-#: umbrielmod/pages/testdrive.py:437
+#: umbrielmod/pages/testdrive.py:444
 msgid "{build} rejects the configuration"
 msgstr "{build} lehnt die Konfiguration ab"
 
-#: umbrielmod/pages/testdrive.py:384
+#: umbrielmod/pages/testdrive.py:241
+msgid "It runs: {command}"
+msgstr "Das Skript führt aus: {command}"
+
+#: umbrielmod/pages/testdrive.py:391
 msgid "{build} is built"
 msgstr "{build} ist gebaut"
 
-#: umbrielmod/pages/testdrive.py:384
+#: umbrielmod/pages/testdrive.py:391
 msgid "Building {build} failed – see its log"
 msgstr "Bauen von {build} fehlgeschlagen – siehe Log"
 
-#: umbrielmod/pages/testdrive.py:385
+#: umbrielmod/pages/testdrive.py:392
 msgid "Build of {build} cancelled"
 msgstr "Build von {build} abgebrochen"
 
-#: umbrielmod/pages/testdrive.py:451
+#: umbrielmod/pages/testdrive.py:458
 msgid "Could not remove {build}"
 msgstr "{build} konnte nicht entfernt werden"
 
@@ -1713,92 +1717,92 @@ msgstr "Cursor"
 msgid "Animation"
 msgstr "Animation"
 
-#: umbrielmod/testdrive.py:98
+#: umbrielmod/testdrive.py:100
 msgid "Enter a pull request number, a branch or a commit."
 msgstr "Gib eine Pull-Request-Nummer, einen Branch oder einen Commit ein."
 
-#: umbrielmod/testdrive.py:81
+#: umbrielmod/testdrive.py:83
 msgid "Commit {sha}"
 msgstr "Commit {sha}"
 
-#: umbrielmod/testdrive.py:115
+#: umbrielmod/testdrive.py:117
 msgid "“{text}” is neither a pull request, a commit nor a branch name."
 msgstr "„{text}“ ist weder ein Pull-Request noch ein Commit oder Branch-Name."
 
-#: umbrielmod/testdrive.py:175
+#: umbrielmod/testdrive.py:177
 msgid "Commit {sha} could not be found. Enter the full commit SHA."
 msgstr "Commit {sha} wurde nicht gefunden. Gib die vollständige Commit-SHA ein."
 
-#: umbrielmod/testdrive.py:686
+#: umbrielmod/testdrive.py:721
 msgid "The pull request was merged."
 msgstr "Der Pull-Request wurde gemergt."
 
-#: umbrielmod/testdrive.py:78
+#: umbrielmod/testdrive.py:80
 msgid "Pull request #{number}"
 msgstr "Pull-Request #{number}"
 
-#: umbrielmod/testdrive.py:80
+#: umbrielmod/testdrive.py:82
 msgid "Branch {name}"
 msgstr "Branch {name}"
 
+#: umbrielmod/testdrive.py:128
 #: umbrielmod/testdrive.py:126
-#: umbrielmod/testdrive.py:124
 msgid "Could not reach {url}: {error}"
 msgstr "{url} nicht erreichbar: {error}"
 
-#: umbrielmod/testdrive.py:302
+#: umbrielmod/testdrive.py:304
 msgid "PR #{number} ({sha})"
 msgstr "PR #{number} ({sha})"
 
-#: umbrielmod/testdrive.py:526
+#: umbrielmod/testdrive.py:561
 msgid "{build} is being built – cancel the build first."
 msgstr "{build} wird gerade gebaut – brich den Build zuerst ab."
 
-#: umbrielmod/testdrive.py:528
+#: umbrielmod/testdrive.py:563
 msgid "UmbrielMod is editing for {build} – switch back to the system Umbriel first."
 msgstr "UmbrielMod bearbeitet gerade für {build} – wechsle zuerst zurück zum System-Umbriel."
 
-#: umbrielmod/testdrive.py:688
+#: umbrielmod/testdrive.py:723
 msgid "The pull request was closed without merging."
 msgstr "Der Pull-Request wurde ohne Merge geschlossen."
 
-#: umbrielmod/testdrive.py:107
+#: umbrielmod/testdrive.py:109
 msgid "“{text}” is not a valid branch name."
 msgstr "„{text}“ ist kein gültiger Branch-Name."
 
-#: umbrielmod/testdrive.py:157
+#: umbrielmod/testdrive.py:159
 msgid "Pull request #{number} does not exist upstream."
 msgstr "Pull-Request #{number} gibt es upstream nicht."
 
-#: umbrielmod/testdrive.py:163
+#: umbrielmod/testdrive.py:165
 msgid "Branch “{name}” does not exist upstream."
 msgstr "Branch „{name}“ gibt es upstream nicht."
 
-#: umbrielmod/testdrive.py:490
+#: umbrielmod/testdrive.py:525
 msgid "{build} is already built – remove it first to build it again."
 msgstr "{build} ist schon gebaut – entferne ihn zuerst, um ihn neu zu bauen."
 
-#: umbrielmod/testdrive.py:492
+#: umbrielmod/testdrive.py:527
 msgid "{build} is being built already."
 msgstr "{build} wird schon gebaut."
 
-#: umbrielmod/testdrive.py:516
+#: umbrielmod/testdrive.py:551
 msgid "{build} is not built."
 msgstr "{build} ist nicht gebaut."
 
-#: umbrielmod/testdrive.py:682
+#: umbrielmod/testdrive.py:717
 msgid "The pull request has new commits (now {sha})."
 msgstr "Der Pull-Request hat neue Commits (jetzt {sha})."
 
-#: umbrielmod/testdrive.py:684
+#: umbrielmod/testdrive.py:719
 msgid "The branch has new commits (now {sha})."
 msgstr "Der Branch hat neue Commits (jetzt {sha})."
 
-#: umbrielmod/testdrive.py:586
+#: umbrielmod/testdrive.py:621
 msgid "Could not start nix: {error}"
 msgstr "nix konnte nicht gestartet werden: {error}"
 
-#: umbrielmod/testdrive.py:618
+#: umbrielmod/testdrive.py:653
 msgid "Cancelled."
 msgstr "Abgebrochen."
 

@@ -1824,8 +1824,10 @@ def check_test_drive(work: Path) -> None:
         ["main (fedcba9): Merge branch 'main'", "PR #753 (0123456): Add layout.new_option"]), rows
     built = next(r for r in rows if r.get_title().startswith("PR #753"))
     texts = [w.get_label() for w in descendants(built) if isinstance(w, Gtk.Label) and w.get_label()]
+    # on a TTY nothing can be pasted: the short path of the build's start script, the command it runs below
+    assert ok.start_script.is_file() and ok.start_path() in texts, texts
     command = ok.start_command()
-    assert command in texts, texts
+    assert f"It runs: {command}" in texts, texts
     assert "dbus-run-session" in command and f"-c {ok.config}" in command
     wait_for(lambda: any("new commits (now fedcba9)" in t for t in
                          [w.get_label() for w in descendants(built) if isinstance(w, Gtk.Label)]))

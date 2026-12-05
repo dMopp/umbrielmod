@@ -229,16 +229,23 @@ class TestDrivePage(Adw.PreferencesPage):
         row.add_row(news)
 
         if build.status == "ok":
+            script = build.start_script.is_file() or build.write_start_script()
             start = Adw.ActionRow(title=_("Start from a TTY"), use_markup=False, subtitle=_(
                 "Switch to a free text console (for example Ctrl+Alt+F3), log in and run this command. "
                 "Log out of it to get back; your normal session stays as it is."))
             row.add_row(start)
-            command = Gtk.ListBoxRow(activatable=False, child=self.window._command_row(build.start_command()))
-            command.get_child().set_margin_start(12)
-            command.get_child().set_margin_end(12)
-            command.get_child().set_margin_top(6)
-            command.get_child().set_margin_bottom(6)
-            row.add_row(command)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=12, margin_end=12,
+                          margin_top=6, margin_bottom=6)
+            box.append(self.window._command_row(build.start_path() if script else build.start_command()))
+            if script:  # what the script runs, for transparency
+                runs = Gtk.Label(label=_("It runs: {command}").format(command=build.start_command()),
+                                 wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
+                                 margin_start=12, css_classes=["dim-label", "monospace"])
+                small = Pango.AttrList()
+                small.insert(Pango.attr_scale_new(0.8))  # the caption class does not shrink monospace text
+                runs.set_attributes(small)
+                box.append(runs)
+            row.add_row(Gtk.ListBoxRow(activatable=False, child=box))
             self._button_row(row, _("Check configuration"), "emblem-ok-symbolic", lambda: self.check(build))
             if not (self.ctx.build and self.ctx.build.id == build.id):
                 self._button_row(row, _("Edit for this build"), "document-edit-symbolic",

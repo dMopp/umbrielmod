@@ -429,6 +429,46 @@ def test_build_succeeds(fake_nix):
         started()
 
 
+def test_start_script(fake_nix, tmp_path, monkeypatch):
+    build = started("branch", "it's main")
+    proc = testdrive.BuildProcess(build, nix=fake_nix)
+    proc.start()
+    assert proc.wait(30) == "ok"
+    script = build.start_script
+    assert script == build.path / "start" and stat.S_IMODE(script.stat().st_mode) == 0o755
+    text = script.read_text()
+    assert text.startswith("#!/bin/sh\n") and f"\nexec {build.start_command()}\n" in text
+    # run it: a stand-in dbus-run-session prints what it gets, nothing of Umbriel runs
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir()
+    (bindir / "dbus-run-session").write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$@"\n')
+    (bindir / "dbus-run-session").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}:{os.environ['PATH']}")
+    out = subprocess.run([str(script)], capture_output=True, text=True, timeout=30, check=True).stdout
+    assert out.splitlines() == [str(build.path / "state"), str(build.path / "cache"),
+                                str(build.binary), "-c", str(build.config)]
+    # the path to type, with ~ for the home directory
+    monkeypatch.setenv("HOME", str(build.path.parent.parent))
+    assert build.start_path() == f"~/{build.path.parent.name}/{build.id}/start"
+    monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
+    assert build.start_path() == str(script)
+    # builds made before there was a script get one
+    script.unlink()
+    assert testdrive.list_builds()[0].start_script.is_file()
+    testdrive.remove_build(build)
+    assert not script.exists() and not build.path.exists()
+
+
+def test_no_start_script_for_a_failed_build(fake_nix, monkeypatch):
+    monkeypatch.setenv("FAKE_NIX", "fail")
+    build = started()
+    proc = testdrive.BuildProcess(build, nix=fake_nix)
+    proc.start()
+    assert proc.wait(30) == "failed" and not build.start_script.exists()
+    assert testdrive.list_builds()[0].status == "failed" and not build.start_script.exists()
+
+
 def test_build_fails(fake_nix, monkeypatch):
     monkeypatch.setenv("FAKE_NIX", "fail")
     build = started("branch", "main")

@@ -24,9 +24,11 @@ that section into the next version.
   title, author, state and a diff link from GitHub when it can be reached),
   built with `nix build --out-link` in the background with a log and *Cancel*,
   and kept as a garbage-collector root until it is removed. Each build gets a
-  writable copy of the whole configuration, includes included. The page shows
-  the command to start the build from a TTY on that copy (with its own state,
-  log and D-Bus session; nothing is ever started by UmbrielMod), validates the
+  writable copy of the whole configuration, includes included. Each build
+  gets a start script, so a TTY only needs its short path
+  (`~/.local/share/umbrielmod/builds/<id>/start`); it starts the build on
+  that copy with its own state, log and D-Bus session (nothing is ever started
+  by UmbrielMod). The page validates the
   copy with the build, offers a NixOS snippet for a pinned session entry and
   says when a pull request got new commits or was merged.
 - **Edit for a test build.** *Edit for* switches schema, validation and the

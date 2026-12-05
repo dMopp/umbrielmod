@@ -12,12 +12,14 @@ out-link is a garbage-collector root: the build survives
 * ``build.log`` – the output of ``nix build``;
 * ``result`` – the out-link (only after a successful build);
 * ``config/`` – a writable copy of the whole configuration, includes included;
-* ``state/`` and ``cache/`` – Umbriel's own state and log of the test session.
+* ``state/`` and ``cache/`` – Umbriel's own state and log of the test session;
+* ``start`` – a script with the start command, written once the build succeeded.
 
-A build is never started by UmbrielMod. It shows the command to run from a
-TTY: the build's ``umbriel`` with ``-c`` on the copy, its own
-``XDG_STATE_HOME``/``XDG_CACHE_HOME`` (Umbriel keeps its log and the
-global-shortcut and input-capture grants there) and a D-Bus session of its own.
+A build is never started by UmbrielMod. It shows the path of ``start`` to run
+from a TTY (where nothing can be pasted). The script runs the build's
+``umbriel`` with ``-c`` on the copy, its own ``XDG_STATE_HOME``/
+``XDG_CACHE_HOME`` (Umbriel keeps its log and the global-shortcut and
+input-capture grants there) and a D-Bus session of its own.
 ``start-umbriel`` is not used: on a systemd system it starts the
 ``umbriel.service`` unit, which runs the installed Umbriel and drops ``-c``.
 """
@@ -345,6 +347,8 @@ class Build:
     def refresh(self) -> bool:
         """Settle the status of a build whose process is gone (it finished while
         UmbrielMod was closed, or the computer was restarted). True when it changed."""
+        if self.status == "ok" and not self.start_script.exists():
+            self.write_start_script()  # built before builds had one
         if self.status != "building" or self.running():
             return False
         self._finish(0 if _store_path(self.result) else 1)
@@ -357,6 +361,37 @@ class Build:
         self.pid = 0
         self.finished = now()
         self.save()
+        if self.status == "ok":
+            self.write_start_script()
+
+    @property
+    def start_script(self) -> Path:
+        return self.path / "start"
+
+    def write_start_script(self) -> bool:
+        """Write ``start``: a short path to type on a TTY instead of the long command
+        (no clipboard there). False when it cannot be written."""
+        text = (f"#!/bin/sh\n"
+                f"# Umbriel Test Drive: starts build {self.id} (commit {self.sha}) on its configuration copy,\n"
+                f"# with its own state, log and D-Bus session. Run it from a free text console.\n"
+                f"exec {self.start_command()}\n")
+        tmp = self.path / ".start.tmp"
+        try:
+            tmp.write_text(text, encoding="utf-8")
+            tmp.chmod(0o755)
+            os.replace(tmp, self.start_script)
+        except OSError:
+            tmp.unlink(missing_ok=True)
+            return False
+        return True
+
+    def start_path(self) -> str:
+        """The start script's path to type, with ``~`` for the home directory."""
+        try:
+            rel = self.start_script.relative_to(Path.home())
+        except ValueError:
+            return shlex.quote(str(self.start_script))
+        return "~/" + shlex.quote(str(rel))
 
     def size(self) -> int:
         """Bytes of the built Umbriel (its own store path, not what it shares with the system)."""
