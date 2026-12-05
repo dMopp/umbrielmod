@@ -51,8 +51,8 @@ UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks (they 
 CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule", "layer_rule"}
 
 # top-level sections shown by the pages with their own editor (by factory name in PAGES)
-FACTORY_SECTIONS = {"outputs": ("output",), "keybinds": ("keybinds",), "rules": ("window_rule", "layer_rule"),
-                    "shaders": ("effects",)}
+FACTORY_SECTIONS = {"outputs": ("output",), "keybinds": ("keybinds",), "rules": ("window_rule",),
+                    "layer_rules": ("layer_rule",), "shaders": ("effects",)}
 
 
 def unassigned_sections(sections: list[str]) -> list[str]:

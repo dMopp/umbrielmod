@@ -247,8 +247,11 @@ def test_sections_map_to_their_page():
     assert page_for_section("keybinds") == "keybinds"
     assert page_for_section("window_rule") == "window_rule"
     assert page_for_section("effects") == "shaders"
-    # a page listing the section itself wins over a page with its own editor
     assert page_for_section("layer_rule") == "layer_rule"
+    # every page with its own editor is known here, so its findings do not end up in the raw editor
+    from umbrielmod.window import FACTORY_SECTIONS, PAGES
+    factories = {spec for _p, _t, _i, spec, _d in PAGES if isinstance(spec, str)} - {"raw", "backups"}
+    assert factories == set(FACTORY_SECTIONS)
     assert page_for_section(None) == "raw" and page_for_section("no_such_section") == "raw"
 
 
