@@ -233,11 +233,7 @@ class TestDrivePage(Adw.PreferencesPage):
         news = Adw.ActionRow(visible=False, use_markup=False, css_classes=["warning"])
         news.add_prefix(Gtk.Image(icon_name="software-update-available-symbolic",
                                   accessible_role=Gtk.AccessibleRole.PRESENTATION))
-        again = Gtk.Button(label=_("Look up"), valign=Gtk.Align.CENTER)
-        again.update_property([Gtk.AccessibleProperty.LABEL], [_("Look up the new state for a build")])
-        again.connect("clicked", lambda *_a: self._look_up_text(build.ref if build.kind != "pr" else f"#{build.ref}"))
-        news.add_suffix(again)
-        row.add_row(news)
+        row.add_row(news)  # its buttons follow from what upstream says (_show_news)
 
         if build.status == "ok":
             script = build.start_script.is_file() or build.write_start_script()
@@ -308,18 +304,33 @@ class TestDrivePage(Adw.PreferencesPage):
         return button
 
     def _show_news(self, row: Adw.ActionRow, build: Build, found) -> None:
-        if isinstance(found, testdrive.News) and found:
-            row.set_title(found.message(build))
-            row.set_visible(True)
+        """What changed upstream, with what can be built of it: the new head of
+        the pull request or branch, and the branch a pull request was merged into."""
+        if not (isinstance(found, testdrive.News) and found):
+            return
+        row.set_title(found.message(build))
+        if found.new_head:
+            ref = f"#{build.ref}" if build.kind == "pr" else build.ref
+            btn = Gtk.Button(label=_("Build new state…"), valign=Gtk.Align.CENTER)
+            btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Build the new state of {build}").format(
+                build=build.label())])
+            btn.connect("clicked", lambda *_a: self._look_up_text(ref, then_build=True))
+            row.add_suffix(btn)
+        if found.state == "merged" and found.base:
+            btn = Gtk.Button(label=_("Build {branch}…").format(branch=found.base), valign=Gtk.Align.CENTER)
+            btn.connect("clicked", lambda *_a: self._look_up_text(found.base, then_build=True))
+            row.add_suffix(btn)
+        row.set_visible(True)
 
     # ----------------------------------------------------------------- look up and build
 
-    def _look_up_text(self, text: str) -> None:
+    def _look_up_text(self, text: str, *, then_build: bool = False) -> None:
+        """Look ``text`` up as if typed; ``then_build``: ask to build it right away."""
         self.entry.set_text(text)
-        self.look_up()
+        self.look_up(then_build=then_build)
         self.entry.grab_focus()
 
-    def look_up(self) -> None:
+    def look_up(self, *, then_build: bool = False) -> None:
         text = self.entry.get_text()
         try:
             ref = testdrive.parse_ref(text)
@@ -333,9 +344,9 @@ class TestDrivePage(Adw.PreferencesPage):
             sha = testdrive.resolve(ref)
             return ref, sha, testdrive.metadata(ref, sha)
 
-        _in_thread(work, self._looked_up_done)
+        _in_thread(work, lambda result: self._looked_up_done(result, then_build=then_build))
 
-    def _looked_up_done(self, result) -> None:
+    def _looked_up_done(self, result, *, then_build: bool = False) -> None:
         self.lookup_spinner.set_visible(False)
         self.entry.set_sensitive(True)
         if isinstance(result, Exception):
@@ -357,6 +368,9 @@ class TestDrivePage(Adw.PreferencesPage):
         self.p_warning.set_title(self._warning(meta))
         self.preview.set_visible(True)
         self.build_btn.grab_focus()
+        if then_build:  # the preview, filled above, is what the question is about
+            self.scroll_to_top()
+            self.confirm_build()
 
     @staticmethod
     def _warning(meta: Meta) -> str:
@@ -450,11 +464,26 @@ class TestDrivePage(Adw.PreferencesPage):
         self._watched = None
         RUNNING.pop(proc.build.id, None)
         self.progress.set_visible(False)
-        self.ctx.toast({"ok": _("{build} is built"), "failed": _("Building {build} failed – see its log"),
-                        "cancelled": _("Build of {build} cancelled")}.get(status, "{build}").format(
-            build=proc.build.label()))
+        older = testdrive.older_builds(proc.build) if status == "ok" else []
+        if older:
+            self._offer_removing(proc.build, older)
+        else:
+            self.ctx.toast({"ok": _("{build} is built"), "failed": _("Building {build} failed – see its log"),
+                            "cancelled": _("Build of {build} cancelled")}.get(status, "{build}").format(
+                build=proc.build.label()))
         self.refresh()
         return False
+
+    def _offer_removing(self, built: Build, older: list[Build]) -> Adw.Toast:
+        """After building a new state: offer to remove the older builds of the same
+        pull request or branch (a toast with a button; nothing is removed unasked)."""
+        title = (_("{build} is built. Remove the older build {old}?").format(
+            build=built.label(), old=older[0].label()) if len(older) == 1 else
+            _("{build} is built. Remove the {n} older builds of it?").format(build=built.label(), n=len(older)))
+        toast = Adw.Toast(title=esc(title), button_label=_("Remove…"), timeout=15)
+        toast.connect("button-clicked", lambda *_a: self.remove(*older))
+        self.window.toasts.add_toast(toast)
+        return toast
 
     def _append_log(self, build: Build) -> None:
         try:
@@ -510,20 +539,22 @@ class TestDrivePage(Adw.PreferencesPage):
 
         _in_thread(lambda: testdrive.check_config(build), done)
 
-    def remove(self, build: Build) -> None:
+    def remove(self, *builds: Build) -> None:
         def answered(response: str) -> None:
             if response != "remove":
                 return
-            try:
-                testdrive.remove_build(build)
-            except (TestDriveError, OSError) as exc:
-                self.window.error_dialog(_("Could not remove {build}").format(build=build.label()), str(exc))
-                return
-            self.ctx.toast(_("{build} removed").format(build=build.label()))
+            for build in builds:
+                try:
+                    testdrive.remove_build(build)
+                except (TestDriveError, OSError) as exc:
+                    self.window.error_dialog(_("Could not remove {build}").format(build=build.label()), str(exc))
+                    self.refresh()
+                    return
+                self.ctx.toast(_("{build} removed").format(build=build.label()))
             self.refresh()
 
         self.window._ask(
-            _("Remove {build}?").format(build=build.label()),
+            _("Remove {build}?").format(build=", ".join(b.label() for b in builds)),
             _("Deletes the build, its configuration copy and its log. Nix frees the space at its next garbage "
               "collection (nix-collect-garbage)."),
             [("cancel", _("Cancel")), ("remove", _("Remove"))], answered, destructive=("remove",))

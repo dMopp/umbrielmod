@@ -1062,6 +1062,7 @@ class News:
 
     new_head: str = ""  # the pull request or branch has commits after the build
     state: str = ""  # current pull request state, when it differs ("merged", "closed")
+    base: str = ""  # the branch a pull request was merged into
 
     def __bool__(self) -> bool:
         return bool(self.new_head or self.state)
@@ -1073,7 +1074,8 @@ class News:
                          if build.kind == "pr" else
                          _("The branch has new commits (now {sha}).").format(sha=self.new_head[:7]))
         if self.state == "merged":
-            parts.append(_("The pull request was merged."))
+            parts.append(_("The pull request was merged into {branch}; its changes are in {branch} now.").format(
+                branch=self.base) if self.base else _("The pull request was merged."))
         elif self.state == "closed":
             parts.append(_("The pull request was closed without merging."))
         return " ".join(parts)
@@ -1096,7 +1098,18 @@ def news(build: Build, *, ls: LsRemote = ls_remote, fetch: Fetch = fetch_json) -
             state = pr_state(data)
             if state in ("merged", "closed") and state != build.state:
                 found.state = state
+                base = data.get("base")
+                found.base = _text(base.get("ref")) if isinstance(base, dict) and state == "merged" else ""
     return found
+
+
+def older_builds(build: Build) -> list[Build]:
+    """The other builds of the same pull request or branch (not running), to
+    offer removing once ``build`` is built."""
+    if build.kind == "commit":
+        return []
+    return [b for b in list_builds() if b.id != build.id and b.kind == build.kind and b.ref == build.ref
+            and not b.running()]
 
 
 def human_size(n: int) -> str:

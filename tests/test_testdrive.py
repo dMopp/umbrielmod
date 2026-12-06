@@ -964,10 +964,35 @@ def test_news_of_a_pull_request():
                            fetch=lambda url: {**PR_JSON, "state": "closed", "merged_at": "2026-12-05T00:00:00Z"})
     assert moved.new_head == SHA2 and moved.state == "merged"
     assert "new commits (now fedcba9)" in moved.message(build) and "merged" in moved.message(build)
+    # merged: where its changes are now (the base branch), to build that instead
+    merged = testdrive.news(build, ls=fake_ls({"refs/pull/753/head": SHA}),
+                            fetch=lambda url: {**PR_JSON, "state": "closed", "merged_at": "2026-12-05T00:00:00Z"})
+    assert not merged.new_head and merged.state == "merged" and merged.base == "main"
+    assert merged.message(build) == "The pull request was merged into main; its changes are in main now."
+    closed = testdrive.news(build, ls=fake_ls({"refs/pull/753/head": SHA}),
+                            fetch=lambda url: {**PR_JSON, "state": "closed"})
+    assert closed.state == "closed" and not closed.base and not closed.new_head
+    assert closed.message(build) == "The pull request was closed without merging."
     offline = testdrive.news(build, ls=lambda *p: (_ for _ in ()).throw(TestDriveError("offline")), fetch=no_fetch)
     assert not offline
     commit = Build(id="commit-0123456", kind="commit", ref=SHA, sha=SHA)
     assert not testdrive.news(commit, ls=lambda *p: pytest.fail("no lookup for a commit"), fetch=no_fetch)
+
+
+def test_older_builds_of_the_same_pull_request():
+    def made(kind, ref, sha, status="ok"):
+        b = Build(id=testdrive.build_id(Ref(kind, ref), sha), kind=kind, ref=ref, sha=sha, status=status)
+        b.path.mkdir(parents=True)
+        b.save()
+        return b
+
+    old = made("pr", "947", SHA)
+    failed = made("pr", "947", "1" * 40, status="failed")
+    made("pr", "948", "2" * 40)
+    made("branch", "947", "3" * 40)
+    new = made("pr", "947", SHA2)
+    assert sorted(b.id for b in testdrive.older_builds(new)) == sorted([old.id, failed.id])
+    assert testdrive.older_builds(Build(id="commit-0123456", kind="commit", ref=SHA, sha=SHA)) == []
 
 
 def test_check_sees_edits_of_a_file_included_from_outside(tmp_path, monkeypatch):

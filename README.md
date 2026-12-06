@@ -131,6 +131,10 @@ first version needs Nix with flakes.
   with `nix build --out-link` in the background, with its log and *Cancel*.
   The out-link keeps the build from garbage collection until you remove it.
   Building and starting it runs that author's code with your user rights.
+- **Kept up to date.** A build says when its pull request or branch got new
+  commits, was merged (and into which branch) or was closed. *Build new
+  state…* asks to build the new head right away; afterwards UmbrielMod offers
+  to remove the older build.
 - **On a copy.** Each build gets a writable copy of your whole configuration
   directory, without what is never configuration (version control, caches,
   backups, `nix build` out-links, UmbrielMod's own data). A directory holding

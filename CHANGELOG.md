@@ -46,7 +46,9 @@ that section into the next version.
   session by the compositor on its own display.
   The page validates exactly what the session starts with the build, offers a
   NixOS snippet for a pinned session entry and says when a pull request got
-  new commits or was merged.
+  new commits (*Build new state…* looks it up, shows it and asks right away),
+  was merged (into which branch, with *Build main…*) or was closed. Once a new
+  state is built, a toast offers to remove the older builds of it.
 - **Edit for a test build.** *Edit for* switches schema, validation and the
   edited file to a build and its config copy, and back to the system Umbriel.
   The schema cache now tells binaries apart, not only versions. Live previews,

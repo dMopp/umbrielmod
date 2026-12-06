@@ -1850,6 +1850,40 @@ def check_test_drive(work: Path) -> None:
     titles = [r.get_title() for r in descendants(broken) if isinstance(r, Adw.ButtonRow)]
     assert titles == ["Build again", "Show log", "Remove"], titles
 
+    # ---- news: build the new state right away (looked up, shown above, then the question)
+    asked = []
+    win._ask = lambda heading, body, responses, on_response, **kw: asked.append((heading, body)) or \
+        on_response(responses[0][0])
+    new_state = next(b for b in descendants(built) if isinstance(b, Gtk.Button) and b.get_label() == "Build new state…")
+    new_state.emit("clicked")
+    wait_for(lambda: asked)
+    assert asked[0][0] == "Build Pull request #753?" and "carol" in asked[0][1] and TD_SHA2[:12] in asked[0][1], asked
+    assert page.preview.get_visible() and page.p_commit.get_subtitle() == TD_SHA2
+    assert page.entry.get_text() == "#753" and page._watched is None  # cancelled: nothing built
+    # merged: says where the changes are now and offers that branch, no new state without a new head
+    merged = Adw.ActionRow()
+    page._show_news(merged, ok, testdrive.News(state="merged", base="main"))
+    labels = [b.get_label() for b in descendants(merged) if isinstance(b, Gtk.Button)]
+    assert merged.get_title() == "The pull request was merged into main; its changes are in main now."
+    assert labels == ["Build main…"], labels
+    closed = Adw.ActionRow()
+    page._show_news(closed, ok, testdrive.News(state="closed"))
+    assert closed.get_visible() and not [b for b in descendants(closed) if isinstance(b, Gtk.Button)]
+    # after building a new state: removing the older one is offered, never done unasked
+    toasts = []
+    win.toasts.add_toast = toasts.append
+    newer = testdrive.Build(id="pr-753-fedcba9", kind="pr", ref="753", sha=TD_SHA2)
+    toast = page._offer_removing(newer, [ok])
+    assert toasts == [toast] and toast.get_title() == "PR #753 (fedcba9) is built. Remove the older build PR #753 (0123456)?"
+    assert testdrive.get_build(ok.id) is not None
+    asked.clear()
+    toast.emit("button-clicked")
+    assert asked and asked[0][0] == "Remove PR #753 (0123456)?", asked
+    assert testdrive.get_build(ok.id) is not None  # answered Cancel
+    del win.toasts.add_toast
+    page.entry.set_text("")
+    page.preview.set_visible(False)
+
     # ---- look up, warning, confirmation, build with log, cancel
     page.entry.set_text("#9")
     page.look_up()
