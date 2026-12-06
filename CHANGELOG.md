@@ -24,7 +24,9 @@ that section into the next version.
   title, author, state and a diff link from GitHub when it can be reached),
   built with `nix build --out-link` in the background with a log and *Cancel*,
   and kept as a garbage-collector root until it is removed. Each build gets a
-  writable copy of the whole configuration, includes included. Each build
+  writable copy of the whole configuration, includes included (in a thread,
+  never into itself, refused for a directory far larger than a configuration).
+  Each build
   gets a start script, so a TTY only needs its short path
   (`~/.local/share/umbrielmod/builds/<id>/start`); it starts the build on
   that copy with its own state, log and D-Bus session (nothing is ever started
@@ -68,6 +70,12 @@ that section into the next version.
 - Validating before saving now also checks unsaved edits of a file that is
   included by another file outside the config directory; that include
   pointed at the file on disk instead of the edited copy.
+- The scratch copy for validating before saving no longer copies version
+  control, caches, backups, `nix build` out-links or UmbrielMod's own data
+  directories when they lie in the config directory, and follows no link back
+  up the tree. A config directory holding far more than a configuration (over
+  5,000 files or 100 MB, e.g. `umbrielmod -c ~/config.toml`) is no longer
+  copied whole: saving warns that it could not validate and asks.
 - **Rule lists split by other tables keep their place.** A configuration with
   a `[[window_rule]]` (or any other `[[…]]` list) after other tables counted
   as unsaved right after loading, and saving an edit moved those entries up to

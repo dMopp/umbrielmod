@@ -303,6 +303,90 @@ def test_config_copy_without_a_config_of_ones_own(tmp_path):
     assert not (build.config_dir / "stale.toml").exists()
 
 
+def _config_with_data_inside(tmp_path, monkeypatch) -> Path:
+    """`umbrielmod -c ~/umbrielmod-test/config.toml` with its data under ~/umbrielmod-test/data."""
+    cdir = tmp_path / "umbrielmod-test"
+    (cdir / "shaders").mkdir(parents=True)
+    (cdir / "config.toml").write_text('[include]\nfiles = ["extra.toml"]\n')
+    (cdir / "extra.toml").write_text("[layout]\ngap = 4\n")
+    (cdir / "shaders" / "glow.glsl").write_text("void main() {}\n")
+    monkeypatch.setenv("XDG_DATA_HOME", str(cdir / "data"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(cdir / "state-home"))
+    (cdir / "state-home" / "umbrielmod" / "backups").mkdir(parents=True)
+    (cdir / "state-home" / "umbrielmod" / "backups" / "config.toml").write_text("old")
+    return cdir
+
+
+def test_the_config_copy_never_copies_itself(tmp_path, monkeypatch):
+    """The builds may lie in the config directory: the copy must not copy itself
+    (it grew without end), nor other builds, UmbrielMod's state or caches."""
+    cdir = _config_with_data_inside(tmp_path, monkeypatch)
+    other = Build(id="commit-fedcba9", kind="commit", ref=SHA2, sha=SHA2)
+    other.path.mkdir(parents=True)
+    (other.path / "build.json").write_text("{}")
+    build = testdrive.prepare_build(Ref("pr", "947"), SHA, Meta(title="t"), cdir / "config.toml")
+    assert testdrive.builds_dir().is_relative_to(cdir)
+    copied = sorted(str(p.relative_to(build.config_dir)) for p in build.config_dir.rglob("*") if p.is_file())
+    assert copied == ["config.toml", "extra.toml", "shaders/glow.glsl"], copied
+    # the same holds for the scratch copy of the validation before saving
+    seen = []
+
+    def validate(path, **kw):
+        root = Path(path).parent
+        seen.extend(sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()))
+        return umbriel.Validation([], "")
+    monkeypatch.setattr(umbriel, "check", validate)
+    assert config.Config(cdir / "config.toml").check().ok
+    assert seen == ["config.toml", "extra.toml", "shaders/glow.glsl"], seen
+
+
+def test_the_config_copy_leaves_out_what_is_no_configuration(tmp_path, monkeypatch):
+    cdir = _config_with_data_inside(tmp_path, monkeypatch)
+    for junk in (".git/objects/ab", "cache/kitty", ".cache/x", "state/evolution", "__pycache__"):
+        (cdir / junk).mkdir(parents=True)
+        (cdir / junk / "file").write_text("x")
+    (cdir / "config.toml.bak").write_text("old")
+    # links to directories are followed (shaders linked in), but not back up the tree
+    linked = tmp_path / "my-shaders"
+    linked.mkdir()
+    (linked / "wave.glsl").write_text("void main() {}\n")
+    (cdir / "more-shaders").symlink_to(linked)
+    (cdir / "shaders" / "loop").symlink_to(cdir)
+    # an out-link of `nix build` into the store: a whole package, never configuration
+    store = tmp_path / "nix" / "store"
+    (store / "abc-umbriel" / "bin").mkdir(parents=True)
+    (store / "abc-umbriel" / "bin" / "umbriel").write_text("x")
+    monkeypatch.setattr(config, "_NIX_STORE", f"{store}/")
+    (cdir / "result").symlink_to(store / "abc-umbriel")
+    (cdir / "shaders" / "from-store").symlink_to(store / "abc-umbriel")  # linked in by name: kept
+    build = testdrive.prepare_build(Ref("pr", "947"), SHA, Meta(title="t"), cdir / "config.toml")
+    copied = sorted(str(p.relative_to(build.config_dir)) for p in build.config_dir.rglob("*") if p.is_file())
+    assert copied == ["config.toml", "extra.toml", "more-shaders/wave.glsl", "shaders/from-store/bin/umbriel",
+                      "shaders/glow.glsl"], copied
+    assert not (build.config_dir / "more-shaders").is_symlink()  # a copy: edits never reach the real one
+
+
+def test_a_config_directory_far_too_large_is_refused(tmp_path, monkeypatch):
+    cdir = _config_with_data_inside(tmp_path, monkeypatch)
+    (cdir / "wallpapers").mkdir()
+    for n in range(30):
+        (cdir / "wallpapers" / f"{n}.webp").write_text("x")
+    monkeypatch.setattr(config, "COPY_MAX_FILES", 20)
+    with pytest.raises(TestDriveError, match="holds more than a configuration") as info:
+        testdrive.prepare_build(Ref("pr", "947"), SHA, Meta(title="t"), cdir / "config.toml")
+    assert str(cdir) in str(info.value) and "wallpapers" in str(info.value)
+    assert testdrive.list_builds() == [] and not any(testdrive.builds_dir().iterdir())  # nothing half left
+    monkeypatch.setattr(config, "COPY_MAX_FILES", 5000)
+    monkeypatch.setattr(config, "COPY_MAX_BYTES", 10)
+    with pytest.raises(TestDriveError, match="holds more than a configuration"):
+        testdrive.prepare_build(Ref("pr", "947"), SHA, Meta(title="t"), cdir / "config.toml")
+    # validating before saving says it could not, as a warning: saving stays possible after asking
+    monkeypatch.setattr(umbriel, "check", lambda path, **kw: pytest.fail("validated a partial copy"))
+    result = config.Config(cdir / "config.toml").check()
+    assert result.ok and len(result.warnings) == 1 and not result.errors
+    assert result.warnings[0].message.startswith(f"Not validated: {cdir} holds more than a configuration")
+
+
 # --------------------------------------------------------------------------- binary switch
 
 

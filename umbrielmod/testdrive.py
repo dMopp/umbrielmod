@@ -598,12 +598,37 @@ def new_build(ref: Ref, sha: str, meta: Meta) -> Build:
     return build
 
 
+def prepare_build(ref: Ref, sha: str, meta: Meta, config_path: Path) -> Build:
+    """``new_build`` with a copy of the configuration at ``config_path``: all
+    that comes before ``nix build`` (it may take a moment: run it in a thread).
+    On failure nothing of the build is left behind."""
+    from .config import Config  # tomlkit only; keeps this module light to import
+
+    build = new_build(ref, sha, meta)
+    try:
+        copy_config(build, Config(config_path))
+    except BaseException:
+        _remove_tree(build.path)
+        raise
+    return build
+
+
 def copy_config(build: Build, cfg) -> Path:
     """Copy the whole configuration (``cfg``: config.Config, as saved) into the
-    build's ``config/``; the real files are only read. Returns the copied main file."""
+    build's ``config/``; the real files are only read. Never the builds
+    themselves (the data directory may lie in the config directory). Raises
+    TestDriveError when the config directory holds far more than a
+    configuration, removing the partial copy. Returns the copied main file."""
+    from .config import CopyTooLarge
+
     if build.config_dir.exists():
         _remove_tree(build.config_dir)
-    main = cfg.copy_to(build.config_dir)
+    try:
+        main = cfg.copy_to(build.config_dir, exclude=(builds_dir(), build.path))
+    except CopyTooLarge as exc:
+        if build.config_dir.exists() or build.config_dir.is_symlink():
+            _remove_tree(build.config_dir)
+        raise TestDriveError(str(exc)) from exc
     if main != build.config:  # the main file has another name (`umbrielmod -c other.toml`)
         build.config.write_text(main.read_text(encoding="utf-8"), encoding="utf-8")
         main.unlink()

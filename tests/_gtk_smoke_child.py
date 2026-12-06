@@ -1859,9 +1859,27 @@ def check_test_drive(work: Path) -> None:
     asked = []
     win._ask = lambda heading, body, responses, on_response, **kw: asked.append((heading, body)) or \
         on_response(responses[-1][0])
+    # preparing fails (a config directory far too large): an error dialog, nothing left behind
+    errors = []
+    win.error_dialog = lambda heading, body, **kw: errors.append((heading, body))
+    real_prepare = testdrive.prepare_build
+
+    def too_large(*args):
+        raise testdrive.TestDriveError("/home/x holds more than a configuration")
+    testdrive.prepare_build = too_large
+    page.build_btn.emit("clicked")
+    wait_for(lambda: errors)
+    assert errors == [("Cannot build", "/home/x holds more than a configuration")], errors
+    assert page.build_btn.get_sensitive() and not page.progress.get_visible() and not page._preparing
+    testdrive.prepare_build = real_prepare
+    asked.clear()
     page.build_btn.emit("clicked")
     assert asked and asked[0][0] == "Build Pull request #9?" and "carol" in asked[0][1], asked
-    assert page.progress.get_visible() and page._watched is not None
+    # the configuration is copied in a thread: the window stays responsive, Build is locked meanwhile
+    assert page.progress.get_visible() and not page.build_btn.get_sensitive()
+    assert page.bar.get_text() == "Copying your configuration for Pull request #9"
+    wait_for(lambda: page._watched is not None)
+    assert page.build_btn.get_sensitive() and not page._preparing
     building = page._watched.build
     assert building.config.is_file() and (building.config_dir / "extra.toml").is_file()
     wait_for(lambda: "compiling" in page.log_view.get_buffer().get_property("text"))

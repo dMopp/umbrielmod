@@ -131,10 +131,13 @@ first version needs Nix with flakes.
   with `nix build --out-link` in the background, with its log and *Cancel*.
   The out-link keeps the build from garbage collection until you remove it.
   Building and starting it runs that author's code with your user rights.
-- **On a copy.** Each build gets a writable copy of your whole configuration.
-  *Check configuration* validates it with the build; *Edit for this build*
-  edits the copy with the build's options (*Try* and live previews are off
-  meanwhile).
+- **On a copy.** Each build gets a writable copy of your whole configuration
+  directory, without what is never configuration (version control, caches,
+  backups, `nix build` out-links, UmbrielMod's own data). A directory holding
+  far more than a configuration (over 5,000 files or 100 MB, such as your home
+  directory) is refused. *Check configuration* validates the copy with the
+  build; *Edit for this build* edits it with the build's options (*Try* and
+  live previews are off meanwhile).
 - **Started by you.** UmbrielMod never starts a build. Each build has a
   start script; from a free text console (e.g. Ctrl+Alt+F3) run the short
   path the page shows, such as

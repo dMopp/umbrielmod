@@ -14,7 +14,6 @@ from collections.abc import Callable
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from .. import testdrive, umbriel
-from ..config import Config
 from ..i18n import _
 from ..testdrive import Build, BuildProcess, Meta, Ref, TestDriveError
 from ..widgets import esc
@@ -72,6 +71,7 @@ class TestDrivePage(Adw.PreferencesPage):
         self._watched: BuildProcess | None = None
         self._log_offset = 0
         self._timer = 0
+        self._preparing = 0  # timer pulsing while the configuration is copied (0: not preparing)
         self._build_rows: list[Gtk.Widget] = []
         self._news_asked: set[str] = set()
         self._syncing = False
@@ -367,7 +367,7 @@ class TestDrivePage(Adw.PreferencesPage):
         if self._looked_up is None:
             return
         ref, sha, meta = self._looked_up
-        if any(p.poll() is None for p in RUNNING.values()):
+        if self._preparing or any(p.poll() is None for p in RUNNING.values()):
             self.ctx.toast(_("A build is running already – wait for it or cancel it."))
             return
         self.window._ask(
@@ -385,15 +385,40 @@ class TestDrivePage(Adw.PreferencesPage):
         self.confirm_build()
 
     def start_build(self, ref: Ref, sha: str, meta: Meta) -> None:
-        try:
-            build = testdrive.new_build(ref, sha, meta)
-            testdrive.copy_config(build, Config(self.ctx.system_config))
+        """Copy the configuration and start `nix build`, in a thread: a large
+        config directory must not freeze the window."""
+        if self._preparing:
+            return
+        config_path = self.ctx.system_config
+        self.build_btn.set_sensitive(False)
+        self.log_view.get_buffer().set_text("")
+        self.bar.set_text(_("Copying your configuration for {ref}").format(ref=ref.label()))
+        self.cancel_btn.set_sensitive(False)
+        self.progress.set_visible(True)
+        self._preparing = GLib.timeout_add(POLL_MS, lambda: self.bar.pulse() or True)
+
+        def work():
+            build = testdrive.prepare_build(ref, sha, meta, config_path)
             proc = BuildProcess(build)
             proc.start()
-        except (TestDriveError, OSError) as exc:
-            self.ctx.toast(str(exc))
+            return proc
+
+        _in_thread(work, self._build_started)
+
+    def _build_started(self, result) -> None:
+        GLib.source_remove(self._preparing)
+        self._preparing = 0
+        self.build_btn.set_sensitive(True)
+        if isinstance(result, Exception):
+            self.progress.set_visible(self._watched is not None)
             self.refresh()
+            if self.get_root() is not None:
+                self.window.error_dialog(_("Cannot build"), str(result))
+            else:
+                self.ctx.toast(str(result))
             return
+        proc = result
+        build = proc.build
         RUNNING[build.id] = proc
         self.preview.set_visible(False)
         self.entry.set_text("")
