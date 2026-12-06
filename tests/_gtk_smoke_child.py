@@ -969,8 +969,8 @@ def check_diagnostics(work: Path) -> None:
     (icon,) = warnings_of(mod_row)
     assert icon.has_css_class("warning") and "ignoring general.mod_key" in icon.get_tooltip_text()
     assert "ignoring general.mod_key" in mod_row.get_subtitle()
-    assert page._problems.get_visible() and len(page._problem_rows) == 1
-    assert "unknown key general.bogus" in page._problem_rows[0].get_title()
+    assert page._problems.get_visible() and len(page._problems.rows) == 1
+    assert "unknown key general.bogus" in page._problems.rows[0].get_title()
     # a finding from an included file names the file
     go("layout")
     gap_row = find_option_row(win._pages["layout"], ("layout", "gap"))
@@ -1038,11 +1038,9 @@ def check_diagnostics(work: Path) -> None:
     spin(300)
     assert outcome == [False, False] and win.current_page_id() == "raw"
     assert win._pages["raw"]._current() is ctx.cfg.main and cursor(win._pages["raw"]) == (3, 9)
-    # the problem list on the page goes there as well
+    # "Edit" in the problem list on the page goes there as well
     go("general")
-    button = next(w for w in descendants(win._pages["general"]._problem_rows[0])
-                  if isinstance(w, Gtk.Button) and w.get_label() == "Show")
-    button.emit("clicked")
+    win._pages["general"]._problems.rows[0].edit_button.emit("clicked")
     spin(300)
     assert win.current_page_id() == "raw" and cursor(win._pages["raw"]) == (3, 9)
 
@@ -1151,6 +1149,132 @@ def check_rule_markers(work: Path) -> None:
     wait_for(lambda: len(ctx.diagnostics) == 1)
     assert not marker(entries("layer_rule")[0]) and not win._row_of("layer_rule").badge.get_visible()
     assert win._row_of("window_rule").badge.get_visible()
+    win.close()
+    spin()
+
+
+ROWLESS_MAIN = ('[general]\nautostart = ["kitty"]\nbogus = 1\n\n'
+                '[output.HDMI-A-1]\nscale = 1.5\nrender_scale = 2\n\n'
+                '[[window_rule]]\nopacity = 7\nsupersample = 2\n[window_rule.match]\napp_id = "^foot$"\n\n'
+                '[[layer_rule]]\nsupersample = true\n[layer_rule.match]\nnamespace = "^bar$"\n')
+
+ROWLESS_SCHEMA = {"options": RULES_SCHEMA["options"] + [
+    {"path": "output", "type": "map"},
+    {"path": "output.<name>", "type": "table"},
+    {"path": "output.<name>.scale", "type": "float", "min": 0.25, "max": 4.0},
+]}
+
+
+def check_rowless_diagnostics(work: Path) -> None:
+    """Findings of keys without a row (keys only a newer or patched Umbriel knows) are listed on the
+    page whose badge counts them, with "Edit" and "Remove key"; a rule also carries a marker."""
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.diagnostics import render_path
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.umbriel import Diagnostic, Validation
+    from umbrielmod.widgets import find_option_row
+    from umbrielmod.window import MainWindow, page_for_section
+
+    def check(path: str) -> Validation:  # what an Umbriel without these keys says
+        if Path(path).parent.name != "umbriel":
+            return Validation([])
+        table, diags = "", []
+        for i, line in enumerate(Path(path).read_text().splitlines(), 1):
+            if line.startswith("["):
+                table = line.strip("[]")
+            elif line == "opacity = 7":
+                diags.append(Diagnostic("warning", "window_rule[0].opacity = 7 out of range, clamped to 1", path, i, 11))
+            elif line.split(" = ")[0] in ("bogus", "render_scale", "supersample"):
+                key = line.split(" = ")[0]
+                where = {"window_rule": "window_rule[0]", "layer_rule": "layer_rule[0]"}.get(table, table)
+                diags.append(Diagnostic("warning", f"unknown key {where}.{key}", path, i, 1))
+        return Validation(diags)
+
+    umbriel.check = check
+    umbriel.available = lambda: True
+    umbriel.layers = list
+    umbriel.outputs = list  # no monitor connected: HDMI-A-1 is a kept output
+    cfg_path = work / "rowless" / "umbriel" / "config.toml"
+    cfg_path.parent.mkdir(parents=True)
+    cfg_path.write_text(ROWLESS_MAIN)
+    ctx = AppContext(Config(cfg_path), Schema(ROWLESS_SCHEMA), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest.rowless",
+                          flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    toasts: list[str] = []
+    win.toast = toasts.append
+    win.present()
+    wait_for(lambda: len(ctx.diagnostics) == 5)
+
+    def go(pid: str):
+        win.sidebar.select_row(win._row_of(pid))
+        spin()
+        page = win._pages[pid]
+        return page, (page._problems if pid == "general" else page.problems)
+
+    def listed(group) -> list[str]:
+        return [render_path(it.path) for it in group.items]
+
+    def counts_match(pid: str) -> None:
+        """The badge counts what the page shows: each finding at its row or in the list above."""
+        page, group = go(pid)
+        counted = [it for it in ctx.diagnostics if page_for_section(it.section) == pid]
+        badge = win._row_of(pid).badge
+        assert badge.get_visible() == bool(counted) and (not counted or badge.get_label() == str(len(counted))), pid
+        for it in counted:
+            at_row = find_option_row(page, it.path, it.file) is not None
+            assert at_row != (it in group.items), (pid, it)
+        assert group.get_visible() == bool(group.rows)
+
+    for pid in ("general", "outputs", "window_rule", "layer_rule"):
+        counts_match(pid)
+    assert listed(go("general")[1]) == ["general.bogus"]
+    assert listed(go("outputs")[1]) == ["output.HDMI-A-1.render_scale"]
+    assert listed(go("layer_rule")[1]) == ["layer_rule[0].supersample"]
+    page, group = go("window_rule")
+    assert listed(group) == ["window_rule[0].supersample"]  # opacity has its row in the rule
+    assert win._row_of("window_rule").badge.get_label() == "2"
+    (row,) = group.rows
+    assert "unknown key window_rule[0].supersample" in row.get_title()
+    assert "Warning" in row.get_subtitle() and "window_rule[0].supersample" in row.get_subtitle()
+    assert "config.toml:11" in row.get_subtitle()
+    # the rule itself shows it too: a marker on the collapsed entry
+    (entry,) = [r for r in page.group._rows if isinstance(r, Adw.ExpanderRow)]
+    assert not entry.get_expanded() and entry.diag_marker.get_visible()
+    marks = [i for i in descendants(entry.diag_marker) if isinstance(i, Gtk.Image)]
+    assert any("supersample" in (i.get_tooltip_text() or "") for i in marks)
+
+    # "Edit" goes to the line in the raw editor
+    _page, outputs = go("outputs")
+    (out_row,) = outputs.rows
+    out_row.edit_button.emit("clicked")
+    spin(300)
+    raw = win._pages["raw"]
+    it = raw.buffer.get_iter_at_mark(raw.buffer.get_insert())
+    assert win.current_page_id() == "raw" and raw._current() is ctx.cfg.main and it.get_line() + 1 == 7
+
+    # "Remove key": one undo step through the usual edit; the list and the badge follow Umbriel's next check
+    page, group = go("window_rule")
+    assert group.rows[0].remove_button is not None
+    group.rows[0].remove_button.emit("clicked")
+    assert toasts[-1] == "window_rule[0].supersample removed – Undo brings it back", toasts
+    assert "supersample = 2" not in ctx.cfg.main.as_string() and ctx.cfg.dirty
+    assert "opacity = 7" in ctx.cfg.main.as_string() and 'app_id = "^foot$"' in ctx.cfg.main.as_string()
+    wait_for(lambda: len(ctx.diagnostics) == 4)
+    assert not win._pages["window_rule"].problems.get_visible()
+    assert win._row_of("window_rule").badge.get_label() == "1"
+    counts_match("window_rule")
+    win.undo()
+    assert "supersample = 2" in ctx.cfg.main.as_string()
+    wait_for(lambda: len(ctx.diagnostics) == 5)
+    page, group = go("window_rule")
+    assert listed(group) == ["window_rule[0].supersample"] and win._row_of("window_rule").badge.get_label() == "2"
+    # nothing written before saving
+    assert cfg_path.read_text() == ROWLESS_MAIN
     win.close()
     spin()
 

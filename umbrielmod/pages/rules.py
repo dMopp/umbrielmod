@@ -19,7 +19,7 @@ from ..rule_match import (
     window_match_choices,
     window_toast,
 )
-from ..widgets import SuggestButton, esc
+from ..widgets import ProblemsGroup, SuggestButton, esc, update_diagnostics
 from .schema_page import AoTGroup
 
 
@@ -92,8 +92,11 @@ class WindowRulesPage(Adw.PreferencesPage):
                           "Each rule only lists the keys it sets – add more with “Add”.")
         )
         self.add(intro)
+        self.problems = ProblemsGroup(ctx, ("window_rule",))  # keys no rule has a row for (unknown keys)
+        self.add(self.problems)
         self.group = AoTGroup(ctx, "window_rule", ("window_rule",), extra_header=picker)
         self.add(self.group)
+        self.problems.update(self)
 
     def from_window(self, win: dict):
         """Create a rule for the open window ``win``; asks how to match when it has both an app ID and a title."""
@@ -113,6 +116,11 @@ class WindowRulesPage(Adw.PreferencesPage):
 
     def refresh(self):
         self.group.refresh()
+        self.problems.update(self)
+
+    def update_diagnostics(self):
+        update_diagnostics(self.ctx, self)
+        self.problems.update(self)
 
 
 class LayerRulesPage(Adw.PreferencesPage):
@@ -126,8 +134,16 @@ class LayerRulesPage(Adw.PreferencesPage):
 
         picker = _picker(SuggestButton(lambda: layer_items(umbriel.layers()), pick),
                          _("From open layer"), _("New rule matching the namespace of an open layer (bar, dock, launcher …)"))
+        self.problems = ProblemsGroup(ctx, ("layer_rule",))
+        self.add(self.problems)
         self.group = AoTGroup(ctx, "layer_rule", ("layer_rule",), extra_header=picker)
         self.add(self.group)
+        self.problems.update(self)
 
     def refresh(self):
         self.group.refresh()
+        self.problems.update(self)
+
+    def update_diagnostics(self):
+        update_diagnostics(self.ctx, self)
+        self.problems.update(self)

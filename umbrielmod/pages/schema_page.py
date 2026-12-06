@@ -12,16 +12,15 @@ from ..schema import Option, humanize
 from ..widgets import (
     EDIT_ICON,
     LOCKED_ICON,
+    ProblemsGroup,
     add_option_button,
     descendants,
-    diagnostic_row,
     doc_button,
     esc,
     icon_button,
     mark_entry,
     option_doc_url,
     option_row,
-    shown_at_option,
     update_diagnostics,
     zero_value,
 )
@@ -119,6 +118,7 @@ def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path
     btn.connect("clicked", lambda *_a: ctx.show_location(str(tf.real_path), path))
     row.add_suffix(btn)
     row.option_path, row.option_file = tuple(path), str(tf.real_path)
+    mark_entry(ctx, row, path, tf)  # findings of keys inside the entry
     return row
 
 
@@ -425,10 +425,7 @@ class SchemaPage(Adw.PreferencesPage):
             intro = Adw.PreferencesGroup(description=esc(self.description))
             self._push(intro)
         # findings of keys without a field here (unknown keys, say); filled by update_diagnostics
-        self._problems = Adw.PreferencesGroup(
-            title=_("Problems Umbriel reports"),
-            description=_("These entries have no field on this page. “Show” opens them in the raw editor."))
-        self._problem_rows: list[Gtk.Widget] = []
+        self._problems = ProblemsGroup(self.ctx, self.sections)
         self._push(self._problems)
         for section in self.sections:
             opt = self.ctx.schema.options.get(section)
@@ -458,7 +455,7 @@ class SchemaPage(Adw.PreferencesPage):
         status.set_child(show_all)
         self._empty.add(status)
         self._push(self._empty)
-        self._show_problems()
+        self._problems.update(self)
         self.apply_filter()
 
     def apply_filter(self) -> int:
@@ -488,18 +485,7 @@ class SchemaPage(Adw.PreferencesPage):
     def update_diagnostics(self):
         """New findings: update the rows in place (keeps the focus) and the problem list."""
         update_diagnostics(self.ctx, self)
-        self._show_problems()
-
-    def _show_problems(self):
-        for r in self._problem_rows:
-            self._problems.remove(r)
-        self._problem_rows.clear()
-        items = [it for it in self.ctx.diagnostics.for_sections(self.sections) if not shown_at_option(self, it)]
-        for it in items:
-            row = diagnostic_row(it, self.ctx.show_diagnostic, str(self.ctx.cfg.dir))
-            self._problems.add(row)
-            self._problem_rows.append(row)
-        self._problems.set_visible(bool(items))
+        self._problems.update(self)
 
     def _push(self, group):
         self.add(group)

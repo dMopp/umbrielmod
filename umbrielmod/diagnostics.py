@@ -327,6 +327,77 @@ class Diagnostics:
         return self.main is not None and self._same_file(file, self.main)
 
 
+# --------------------------------------------------------------------------- findings with and without a row
+
+
+@dataclass(frozen=True)
+class RowKey:
+    """The key a row of a page edits (an option row) or stands for (a keybind, a rule entry).
+
+    ``file`` is the real path of the file the row edits; None when unknown."""
+
+    path: Path_
+    file: str | None = None
+
+
+def has_row(item: Located, rows: Iterable[RowKey]) -> bool:
+    """Whether one of ``rows`` is the row of the key ``item`` names (not just an entry around it).
+
+    Keys inside arrays of tables are counted per file, so they match only a
+    row of that file; other keys match in every file (Umbriel merges them)."""
+    if item.path is None:
+        return False
+    path = tuple(item.path)
+    indexed = any(isinstance(seg, int) for seg in path)
+    for row in rows:
+        if tuple(row.path) != path:
+            continue
+        if indexed and item.file and row.file and not Diagnostics._same_file(item.file, row.file):
+            continue
+        return True
+    return False
+
+
+def split_by_row(items: Iterable[Located], rows: Iterable[RowKey]) -> tuple[list[Located], list[Located]]:
+    """(findings shown at a row of their key, findings without one) – together all of ``items``.
+
+    A page lists the second part on its own, so every finding its badge counts can be found there."""
+    rows = list(rows)
+    shown, unrowed = [], []
+    for it in items:
+        (shown if has_row(it, rows) else unrowed).append(it)
+    return shown, unrowed
+
+
+_UNKNOWN_KEY = re.compile(r"\bunknown key\b", re.IGNORECASE)
+
+
+def removable(item: Located, text: str) -> bool:
+    """Whether "Remove key" may delete the key ``item`` names from the TOML ``text`` it was found in.
+
+    Only for keys Umbriel reports as unknown (it ignores them, so removing one changes
+    nothing it does) and that the schema does not know either, when the key is a plain
+    ``key = value`` line of that file: not a table, not a dotted key, not a key inside
+    an inline table. The path must come from that file (file and line known), so the
+    indices of arrays of tables are this file's."""
+    d = item.diag
+    if item.path is None or item.schema_path is not None or not d.file or not d.line:
+        return False
+    if not _UNKNOWN_KEY.search(d.message) or not isinstance(item.path[-1], str):
+        return False
+    path = tuple(item.path)
+    lines = text.splitlines()
+    for no, found in key_lines(text):
+        if found != path:
+            continue
+        line = lines[no - 1]
+        if line.lstrip().startswith("["):
+            return False  # a table header: everything below it would go
+        parsed = _parse_key(line, 0)
+        return parsed is not None and len(parsed[0]) == 1
+    return False
+
+
 def count_label(items: list[Located]) -> tuple[int, str]:
     """(number, "error" or "warning") for a badge: errors win."""
     return len(items), ("error" if any(it.is_error for it in items) else "warning")

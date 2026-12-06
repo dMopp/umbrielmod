@@ -10,7 +10,7 @@ from ..context import AppContext
 from ..docs import DOCS_SITE, action_url, section_url
 from ..i18n import N_, _
 from ..umbriel import split_action
-from ..widgets import doc_button, esc, mark_entry
+from ..widgets import ProblemsGroup, doc_button, esc, mark_entry, update_diagnostics
 
 MOD_ORDER = ("mod", "super", "ctrl", "alt", "shift")
 MOD_ALIASES = {"control": "ctrl", "ctl": "ctrl", "logo": "super", "win": "super", "meta": "super"}
@@ -156,6 +156,9 @@ class KeybindsPage(Gtk.Box):
         self.append(bar)
         self.page = Adw.PreferencesPage(vexpand=True)
         self.append(self.page)
+        # findings of binds that have no row here (filtered out, from an included file)
+        self.problems = ProblemsGroup(ctx, ("keybinds",))
+        self.page.add(self.problems)
         self._groups: list = []
         self.refresh()
 
@@ -235,6 +238,11 @@ class KeybindsPage(Gtk.Box):
             empty = Adw.PreferencesGroup()
             empty.add(Adw.ActionRow(title=_("No keybinds found")))
             self._push(empty)
+        self.problems.update(self)
+
+    def update_diagnostics(self):
+        update_diagnostics(self.ctx, self)
+        self.problems.update(self)
 
     def _push(self, g):
         self.page.add(g)

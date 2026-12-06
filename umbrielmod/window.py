@@ -26,7 +26,7 @@ from . import (
 )
 from . import docs as docsmod
 from .context import AppContext
-from .diagnostics import Located, count_label, line_of
+from .diagnostics import Located, count_label, line_of, render_path
 from .i18n import N_, _
 from .live_check import LiveCheck
 
@@ -158,6 +158,8 @@ class MainWindow(Adw.ApplicationWindow):
         ctx.request_check = self._live.schedule
         ctx.show_diagnostic = self.show_diagnostic
         ctx.show_location = self.show_location
+        ctx.show_in_raw = self.show_in_raw
+        ctx.remove_key = self.remove_key
         ctx.on_diagnostics(self._on_diagnostics)
         # runtime overrides (`umbriel config set`): asked on start, after saving, when the window
         # becomes active and from the menu – never polled
@@ -1382,12 +1384,29 @@ class MainWindow(Adw.ApplicationWindow):
                 if target is not None:
                     reveal_row(target)
                     return
-        if not item.diag.line:
+        if item.diag.line:
+            self.show_in_raw(item)
+
+    def show_in_raw(self, item: Located) -> None:
+        """A finding's line in the raw editor; without one, the line that sets its key."""
+        if item.diag.line:
+            self.sidebar.select_row(self._row_of("raw"))
+            raw = self._pages.get("raw")
+            if raw is not None and self.current_page_id() == "raw":
+                raw.goto(item.diag.file, item.diag.line, item.diag.column)
+        elif item.path is not None:
+            self.show_location(item.diag.file or str(self.ctx.cfg.main.real_path), tuple(item.path))
+
+    def remove_key(self, item: Located) -> None:
+        """"Remove key" of a finding: one undo step, as any other edit; saving writes it."""
+        tf = self.ctx.removable_key(item)
+        raw = self._raw_pending()
+        if tf is None or (raw is not None and raw.pending_file() is tf):
+            self.toast(_("The key cannot be removed here now – edit it in the raw editor"))
             return
-        self.sidebar.select_row(self._row_of("raw"))
-        raw = self._pages.get("raw")
-        if raw is not None and self.current_page_id() == "raw":
-            raw.goto(item.diag.file, item.diag.line, item.diag.column)
+        self.ctx.delete(tf, tuple(item.path), prune=False)
+        self.refresh_all()
+        self.toast(_("{key} removed – Undo brings it back").format(key=render_path(item.path)))
 
     def show_location(self, file: str, path: tuple) -> None:
         """Open ``file`` in the raw editor at the line that sets ``path``."""

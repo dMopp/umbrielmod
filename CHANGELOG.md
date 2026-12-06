@@ -85,6 +85,17 @@ that section into the next version.
   a list as one block; UmbrielMod now makes the edit on the file's own text
   instead, so only the changed lines differ, and falls back to tomlkit's text
   only when that would give a different configuration.
+- **Every finding a page's badge counts can be found on that page.** Umbriel
+  also reports keys the bundled schema does not know (`unknown key
+  output.HDMI-A-1.render_scale`, keys only a newer or patched Umbriel reads).
+  Such keys have no row, so on the Outputs, Window rules, Layer rules,
+  Keybinds and Effects pages the badge counted a finding the page did not
+  show. Each page now lists findings without a row of their own at the top,
+  under *Problems Umbriel reports*, with severity, key and file:line, *Edit*
+  (the line in the raw editor) and, for a plain key Umbriel calls unknown,
+  *Remove key* (one undo step, written when saving). A rule with such a key
+  also carries the warning marker, and so do read-only entries from included
+  files.
 
 ## [0.7.0] - 2026-12-05
 

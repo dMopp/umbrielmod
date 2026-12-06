@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from . import runtime_overrides, testdrive, umbriel
+from . import diagnostics, runtime_overrides, testdrive, umbriel
 from .config import Config, TomlFile, toml_literal
 from .diagnostics import Diagnostics, Located
 from .docs import Docs
@@ -32,6 +32,8 @@ class AppContext:
         self.show_diagnostic: Callable[[Located], None] = lambda item: None  # go to its option or line
         # the line that sets a key in a file, in the raw editor (file: real path, path: config path)
         self.show_location: Callable[[str, tuple], None] = lambda file, path: None
+        self.show_in_raw: Callable[[Located], None] = lambda item: None  # a finding's line in the raw editor
+        self.remove_key: Callable[[Located], None] = lambda item: None  # see removable_key
         # runtime overrides of the running compositor (`umbriel config set`): config path -> active value
         self.overrides: dict[tuple[str, ...], object] = {}
         self.changed_only = False  # schema pages show only options that differ from the default
@@ -103,6 +105,20 @@ class AppContext:
         for cb in list(self._diagnostics_listeners):
             cb()
         return True
+
+    def removable_key(self, item: Located) -> TomlFile | None:
+        """The file to remove the key of a finding from with "Remove key", None when that is not safe.
+
+        See :func:`diagnostics.removable`; the file must also be loaded, valid TOML and
+        without text typed in the raw editor that is not saved yet."""
+        if not item.diag.file or item.path is None:
+            return None
+        tf = self.cfg.file_for(item.diag.file)
+        if tf is None or tf.error is not None or tf.real_path in self.cfg.dirty_raw():
+            return None
+        if not diagnostics.removable(item, tf.as_string()) or not tf.has(tuple(item.path)):
+            return None
+        return tf
 
     # ----------------------------------------------------------------- runtime overrides
 

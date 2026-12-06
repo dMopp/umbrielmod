@@ -21,7 +21,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E40
 from . import restart, runtime_overrides, search, shaders  # noqa: E402
 from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
-from .diagnostics import Located, count_label, short_location  # noqa: E402
+from .diagnostics import Located, RowKey, count_label, render_path, short_location, split_by_row  # noqa: E402
 from .i18n import _  # noqa: E402
 from .schema import MAX_DIGITS, Option, format_number, humanize  # noqa: E402
 
@@ -574,6 +574,86 @@ def find_shown_row(root: Gtk.Widget, item: Located) -> Gtk.Widget | None:
     return None
 
 
+def row_keys(root: Gtk.Widget) -> list[RowKey]:
+    """The keys the option rows and entries below ``root`` stand for."""
+    out = []
+    for w in descendants(root):
+        path = getattr(w, "option_path", None)
+        file = getattr(w, "option_file", None)
+        if path is None:
+            path, file = getattr(w, "diag_prefix", None), getattr(w, "diag_file", None)
+        if path is not None:
+            out.append(RowKey(tuple(path), file))
+    return out
+
+
+REMOVE_ICON = "user-trash-symbolic"
+
+
+def problem_row(ctx: AppContext, item: Located) -> Adw.ActionRow:
+    """A finding without a row of its own: its message, severity, key and place, with
+    "Edit" (its line in the raw editor) and, where that is safe, "Remove key"."""
+    kind = "error" if item.is_error else "warning"
+    severity = _("Error") if item.is_error else _("Warning")
+    parts = [esc(severity)]
+    if item.path is not None:
+        parts.append(f"<tt>{esc(render_path(item.path))}</tt>")
+    if where := short_location(item.diag, str(ctx.cfg.dir)):
+        parts.append(esc(where))
+    row = Adw.ActionRow(title=esc(item.diag.message), subtitle=" · ".join(parts), title_lines=4,
+                        css_classes=["diagnostic"])
+    row.add_prefix(_hint_icon(RowHint(DIAGNOSTIC_ICONS[kind], severity, kind)))
+    row.item = item
+    row.edit_button = row.remove_button = None
+    if item.diag.file or item.path is not None:
+        file = item.diag.file or str(ctx.cfg.main.path)
+        btn = Gtk.Button(child=Adw.ButtonContent(icon_name=EDIT_ICON, label=_("Edit")), valign=Gtk.Align.CENTER,
+                         css_classes=["flat"], tooltip_text=_("Edit {file} in the raw editor").format(file=file))
+        btn.connect("clicked", lambda *_a: ctx.show_in_raw(item))
+        row.add_suffix(btn)
+        row.edit_button = btn
+    tf = ctx.removable_key(item)
+    if tf is not None:
+        btn = Gtk.Button(child=Adw.ButtonContent(icon_name=REMOVE_ICON, label=_("Remove key")),
+                         valign=Gtk.Align.CENTER, css_classes=["flat"],
+                         tooltip_text=_("Umbriel does not know this key and ignores it. Remove it from {file}; "
+                                        "Undo brings it back.").format(file=tf.path.name))
+        btn.connect("clicked", lambda *_a: ctx.remove_key(item))
+        row.add_suffix(btn)
+        row.remove_button = btn
+    return row
+
+
+class ProblemsGroup(Adw.PreferencesGroup):
+    """The findings of a page's sections that no row on the page shows, so that every
+    finding the page's badge counts can be found on the page. Hidden when there are none."""
+
+    def __init__(self, ctx: AppContext, sections):
+        super().__init__(title=_("Problems Umbriel reports"),
+                         description=_("These entries have no field on this page. "
+                                       "“Edit” opens them in the raw editor."),
+                         visible=False)
+        self.ctx = ctx
+        self.sections = tuple(sections)
+        self.rows: list[Adw.ActionRow] = []
+
+    @property
+    def items(self) -> list[Located]:
+        return [r.item for r in self.rows]
+
+    def update(self, root: Gtk.Widget) -> None:
+        """List the findings of the sections that have no row below ``root``."""
+        for r in self.rows:
+            self.remove(r)
+        self.rows.clear()
+        _shown, unrowed = split_by_row(self.ctx.diagnostics.for_sections(self.sections), row_keys(root))
+        for it in unrowed:
+            row = problem_row(self.ctx, it)
+            self.add(row)
+            self.rows.append(row)
+        self.set_visible(bool(unrowed))
+
+
 def find_group(root: Gtk.Widget, schema_path: str) -> Gtk.Widget | None:
     """The group below ``root`` that edits a list, map or table (``schema_path`` attribute)."""
     return next((w for w in descendants(root) if getattr(w, "schema_path", None) == schema_path), None)
@@ -597,10 +677,6 @@ def is_shown(widget: Gtk.Widget, root: Gtk.Widget | None = None) -> bool:
             return False
         widget = widget.get_parent()
     return True
-
-
-def shown_at_option(root: Gtk.Widget, item: Located) -> bool:
-    return find_shown_row(root, item) is not None
 
 
 def _subtitle(ctx: AppContext, b: OptionBinding, hints: list[RowHint]) -> str:
