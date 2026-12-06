@@ -46,11 +46,11 @@ msgstr ""
 msgid "Could not read the Umbriel schema:\n{error}\n\nIs `umbriel` installed and on PATH?"
 msgstr ""
 
-#: umbrielmod/config.py:935
+#: umbrielmod/config.py:1033
 msgid "These files cannot be written (read-only or managed by another tool?):\n{files}"
 msgstr ""
 
-#: umbrielmod/config.py:924
+#: umbrielmod/config.py:1022
 msgid "Changed outside UmbrielMod since it was loaded:\n{files}"
 msgstr ""
 

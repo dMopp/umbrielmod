@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import datetime as _dt
+import difflib
 import os
 import shutil
 import sys
@@ -177,6 +178,84 @@ def parse_literal(text: str):
 # --------------------------------------------------------------------------- one TOML file
 
 
+def _lines(text: str) -> list[str]:
+    """The lines of ``text`` with their line break; only ``\\n`` ends a line in TOML."""
+    lines = text.split("\n")
+    return [line + "\n" for line in lines[:-1]] + ([lines[-1]] if lines[-1] else [])
+
+
+def _line_map(src: list[str], base: list[str]) -> list[int | None]:
+    """For each line of ``base``, the index of the same line in ``src``.
+
+    ``base`` holds the lines of ``src`` in another order (whole blocks moved),
+    so the longest common runs are matched first and what is left over is
+    matched again, until nothing more pairs up."""
+    out: list[int | None] = [None] * len(base)
+    left_b, left_s = list(range(len(base))), list(range(len(src)))
+    while left_b and left_s:
+        matcher = difflib.SequenceMatcher(None, [base[i] for i in left_b], [src[j] for j in left_s],
+                                          autojunk=False)
+        blocks = [m for m in matcher.get_matching_blocks() if m.size]
+        if not blocks:
+            break
+        for a, b, size in blocks:
+            for k in range(size):
+                out[left_b[a + k]] = left_s[b + k]
+        used_b = {left_b[a + k] for a, _b, size in blocks for k in range(size)}
+        used_s = {left_s[b + k] for _a, b, size in blocks for k in range(size)}
+        left_b = [i for i in left_b if i not in used_b]
+        left_s = [j for j in left_s if j not in used_s]
+    return out
+
+
+def _replay(src: str, base: str, rendered: str) -> str | None:
+    """The edits that turn ``base`` into ``rendered``, made on ``src`` instead.
+
+    ``base`` is what tomlkit renders for the unedited ``src``. Where it does not
+    give ``src`` back – tomlkit pulls a ``[[name]]`` entry that stands after
+    other tables up to the first entry of that name – saving ``rendered`` would
+    move the user's blocks around. Changed, added and removed lines are put
+    where the lines next to them stand in ``src`` instead. ``None`` when that
+    does not give the same configuration as ``rendered``."""
+    src_lines, new_lines = _lines(src), _lines(rendered)
+    base_keys, new_keys = [line.rstrip("\n") for line in _lines(base)], [line.rstrip("\n") for line in new_lines]
+    where = _line_map([line.rstrip("\n") for line in src_lines], base_keys)
+    if None in where:
+        return None
+    drop: set[int] = set()
+    after: dict[int, list[str]] = {}  # src line index (-1: before the first) -> lines to add after it
+    for op, b1, b2, n1, n2 in difflib.SequenceMatcher(None, base_keys, new_keys, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        old = [where[i] for i in range(b1, b2)]
+        drop.update(old)
+        added = new_lines[n1:n2]
+        if old:
+            anchor = min(old)
+        elif b1 == len(base_keys) and next((s for s in map(str.strip, added) if s), "").startswith("["):
+            anchor = len(src_lines) - 1  # a table tomlkit adds at the end goes to the end of the file
+        else:
+            anchor = where[b1 - 1] if b1 else -1
+        after.setdefault(anchor, []).extend(added)
+    lines = list(after.get(-1, []))
+    for i, line in enumerate(src_lines):
+        if i not in drop:
+            lines.append(line)
+        lines.extend(after.get(i, []))
+    out: list[str] = []
+    for line in lines:
+        if out and not out[-1].endswith("\n"):
+            out[-1] += "\n"  # the last line of src had no line break
+        out.append(line)
+    text = "".join(out)
+    try:
+        if tomlkit.parse(text).unwrap() != tomlkit.parse(rendered).unwrap():
+            return None
+    except Exception:  # tomlkit raises its own exception hierarchy
+        return None
+    return text
+
+
 class TomlFile:
     def __init__(self, path: Path, *, included_by: TomlFile | None = None, optional: bool = False,
                  seed: Path | None = None):
@@ -187,6 +266,10 @@ class TomlFile:
         self.exists = False
         self.text = ""
         self.doc = tomlkit.document()
+        # the text ``doc`` was parsed from and what tomlkit renders for it unedited:
+        # they differ where tomlkit moves blocks around (see _replay)
+        self._src = self._base = ""
+        self._replayed: tuple[str, str] | None = None  # (rendered, as_string()) of the last call
         self.error: str | None = None
         self.reload()
 
@@ -213,14 +296,19 @@ class TomlFile:
                     self.text = ""
         except (OSError, ValueError) as exc:  # unreadable, a directory, not UTF-8
             self.text, self.exists = "", True
-            self.doc = tomlkit.document()
+            self._parse("")
             self.error = str(exc)
             return
         try:
-            self.doc = tomlkit.parse(self.text)
+            self._parse(self.text)
         except Exception as exc:
-            self.doc = tomlkit.document()
+            self._parse("")
             self.error = str(exc)
+
+    def _parse(self, text: str) -> None:
+        """Make ``doc`` the parsed ``text``; tomlkit's exceptions pass through."""
+        doc = tomlkit.parse(text)
+        self.doc, self._src, self._base, self._replayed = doc, text, doc.as_string(), None
 
     def saved(self, path: Path_, default=None):
         """The value of ``path`` as the file holds it on disk (as loaded or last saved),
@@ -243,15 +331,25 @@ class TomlFile:
     def dirty(self) -> bool:
         # A file that could not be parsed has an empty document: it must never
         # count as changed, or saving would replace it with nothing.
-        return self.error is None and self.doc.as_string() != self.text
+        return self.error is None and self.as_string() != self.text
 
     def as_string(self) -> str:
-        return self.text if self.error is not None else self.doc.as_string()
+        if self.error is not None:
+            return self.text
+        rendered = self.doc.as_string()
+        if rendered == self._base:
+            return self._src  # unedited, also where tomlkit would reorder it
+        if self._src == self._base:
+            return rendered
+        if self._replayed is None or self._replayed[0] != rendered:
+            replayed = _replay(self._src, self._base, rendered)
+            self._replayed = (rendered, rendered if replayed is None else replayed)
+        return self._replayed[1]
 
     def set_text(self, text: str) -> None:
         """Replace the whole document (raw editor); raises ValueError."""
         try:
-            self.doc = tomlkit.parse(text)
+            self._parse(text)
         except Exception as exc:
             raise ValueError(str(exc)) from exc
         self.error = None

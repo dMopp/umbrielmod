@@ -68,6 +68,13 @@ that section into the next version.
 - Validating before saving now also checks unsaved edits of a file that is
   included by another file outside the config directory; that include
   pointed at the file on disk instead of the edited copy.
+- **Rule lists split by other tables keep their place.** A configuration with
+  a `[[window_rule]]` (or any other `[[…]]` list) after other tables counted
+  as unsaved right after loading, and saving an edit moved those entries up to
+  the first entry of the list, away from their comments. tomlkit renders such
+  a list as one block; UmbrielMod now makes the edit on the file's own text
+  instead, so only the changed lines differ, and falls back to tomlkit's text
+  only when that would give a different configuration.
 
 ## [0.7.0] - 2026-12-05
 
