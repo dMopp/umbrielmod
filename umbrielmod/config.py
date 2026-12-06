@@ -1161,12 +1161,13 @@ def _copy_config_dir(src: Path, root: Path, exclude: tuple[Path, ...] = ()) -> N
     scripts run by keybinds or autostart), so an unknown directory next to
     ``config.toml`` may well be part of it. Left out is only what never is:
     ``_COPY_SKIP_NAMES`` and ``_COPY_SKIP_PATTERNS``, sockets and dangling
-    links, ``root`` itself and the XDG data, state and cache directories (and
-    ``exclude``) when they lie in the config directory – so a copy never copies
-    itself or the builds of the Test Drive – and any directory holding one of
-    them. Links to directories are followed (shader directories are often
-    linked in), except back to a directory being copied and out-links of
-    ``nix build`` (``result``, ``result-*``) into the Nix store.
+    links; ``root`` itself, the builds of the Test Drive and ``exclude``, also
+    when reached through a link, so a copy never copies itself; the XDG data,
+    state and cache directories when they lie in the config directory itself
+    (not when a link points into them: a shader directory may well be linked
+    in from ``~/.local/share``); and any directory holding one of them. Links
+    to directories are followed, except back to a directory being copied and
+    out-links of ``nix build`` (``result``, ``result-*``) into the Nix store.
 
     Raises CopyTooLarge beyond COPY_MAX_FILES or COPY_MAX_BYTES, leaving the
     partial copy for the caller to remove; unreadable files are skipped (the
@@ -1174,19 +1175,22 @@ def _copy_config_dir(src: Path, root: Path, exclude: tuple[Path, ...] = ()) -> N
     if not src.is_dir():
         root.mkdir(parents=True)
         return
+    from .testdrive import builds_dir  # no GTK, no config: a light import
+
     src_real = os.path.realpath(src)
-    avoid = [os.path.realpath(root)]
-    for path in (*exclude, paths.data_home(), paths.state_home(), paths.cache_home()):
+    always = [os.path.realpath(path) for path in (root, builds_dir(), *exclude)]  # also through links
+    unlinked = []  # only where reached without a link
+    for path in (paths.data_home(), paths.state_home(), paths.cache_home()):
         real = os.path.realpath(path)
         if not (src_real == real or src_real.startswith(real + os.sep)):  # not where the config itself lies
-            avoid.append(real)
+            unlinked.append(real)
     by_pattern = shutil.ignore_patterns(*_COPY_SKIP_PATTERNS)
     count = {"files": 0, "bytes": 0}
 
-    def related(real: str) -> bool:
+    def related(real: str, avoid: list[str]) -> bool:
         return any(real == a or real.startswith(a + os.sep) or a.startswith(real + os.sep) for a in avoid)
 
-    def copy_dir(directory: str, target: str, chain: tuple[str, ...]) -> None:
+    def copy_dir(directory: str, target: str, chain: tuple[str, ...], linked: bool) -> None:
         os.makedirs(target, mode=0o700, exist_ok=True)
         try:
             names = sorted(os.listdir(directory))
@@ -1196,14 +1200,15 @@ def _copy_config_dir(src: Path, root: Path, exclude: tuple[Path, ...] = ()) -> N
         for name in names:
             path = os.path.join(directory, name)
             real = os.path.realpath(path)
-            if name in skipped or related(real):
+            is_link = os.path.islink(path)
+            if name in skipped or related(real, always) or (not (linked or is_link) and related(real, unlinked)):
                 continue
-            if os.path.islink(path) and real.startswith(_NIX_STORE) and (name == "result" or name.startswith("result-")):
+            if is_link and real.startswith(_NIX_STORE) and (name == "result" or name.startswith("result-")):
                 continue
             if os.path.isdir(path):
                 if real in chain or any(c.startswith(real + os.sep) for c in chain):
                     continue  # a link back to a directory being copied
-                copy_dir(path, os.path.join(target, name), (*chain, real))
+                copy_dir(path, os.path.join(target, name), (*chain, real), linked or is_link)
             elif os.path.isfile(path):
                 try:
                     size = os.stat(path).st_size
@@ -1218,7 +1223,7 @@ def _copy_config_dir(src: Path, root: Path, exclude: tuple[Path, ...] = ()) -> N
                 except OSError:
                     pass
 
-    copy_dir(str(src), str(root), (src_real,))
+    copy_dir(str(src), str(root), (src_real,), False)
     for directory, _dirs, _files in os.walk(root):
         os.chmod(directory, 0o700)  # the source may be read-only (e.g. the Nix store)
 

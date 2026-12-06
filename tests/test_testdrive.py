@@ -366,6 +366,40 @@ def test_the_config_copy_leaves_out_what_is_no_configuration(tmp_path, monkeypat
     assert not (build.config_dir / "more-shaders").is_symlink()  # a copy: edits never reach the real one
 
 
+def test_a_shader_directory_linked_in_from_the_data_directory_is_copied(monkeypatch):
+    """A link into ~/.local/share (a cloned shader repository) is part of the
+    configuration: without it the validation before saving fails and blocks
+    saving. Only a link to the builds is never followed."""
+    data = Path(os.environ["XDG_DATA_HOME"])
+    cdir = Path(os.environ["XDG_CONFIG_HOME"]) / "umbriel"
+    (cdir / "shaders").mkdir(parents=True)
+    (cdir / "config.toml").write_text("[layout]\ngap = 4\n")
+    clone = data / "umbriel-shaders"
+    clone.mkdir(parents=True)
+    (clone / "wave.glsl").write_text("void main() {}\n")
+    (cdir / "shaders" / "mine").symlink_to(clone)
+    (cdir / "up").symlink_to(Path(os.environ["XDG_STATE_HOME"]).parent)  # back up the tree: never followed
+    other = Build(id="commit-fedcba9", kind="commit", ref=SHA2, sha=SHA2)
+    other.path.mkdir(parents=True)
+    (other.path / "build.json").write_text("{}")
+    (cdir / "builds").symlink_to(testdrive.builds_dir())
+    (cdir / "data-link").symlink_to(data)  # holds the builds: followed, the builds left out
+    seen = []
+
+    def validate(path, **kw):
+        root = Path(path).parent
+        seen.extend(sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()))
+        return umbriel.Validation([], "")
+    monkeypatch.setattr(umbriel, "check", validate)
+    assert config.Config(cdir / "config.toml").check().ok
+    assert "shaders/mine/wave.glsl" in seen, seen
+    assert not [f for f in seen if "build.json" in f or f.startswith("builds")], seen
+    build = testdrive.prepare_build(Ref("pr", "947"), SHA, Meta(title="t"), cdir / "config.toml")
+    assert (build.config_dir / "shaders" / "mine" / "wave.glsl").is_file()
+    assert not (build.config_dir / "builds").exists()
+    assert not list(build.config_dir.rglob("build.json"))  # neither its own nor another build
+
+
 def test_a_config_directory_far_too_large_is_refused(tmp_path, monkeypatch):
     cdir = _config_with_data_inside(tmp_path, monkeypatch)
     (cdir / "wallpapers").mkdir()
