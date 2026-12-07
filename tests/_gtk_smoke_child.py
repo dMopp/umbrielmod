@@ -1919,6 +1919,7 @@ def check_test_drive(work: Path) -> None:
 
     cfg_path, ok, failed = test_drive_setup(work)
     real_text = cfg_path.read_text()
+    testdrive.is_nixos = lambda: True  # the same page on any host: NixOS, which builds with Nix only
     testdrive.news = lambda build, **kw: testdrive.News(new_head=TD_SHA2) if build.kind == "pr" else testdrive.News()
     testdrive.resolve = lambda ref, **kw: TD_SHA2
     testdrive.metadata = lambda ref, sha, **kw: testdrive.Meta(title="Faster blur", author="carol", state="draft",
@@ -2074,8 +2075,11 @@ def check_test_drive(work: Path) -> None:
     new._ask = lambda heading, body, responses, on_response, **kw: with_remove.append(heading) or \
         on_response(responses[-1][0])
     new_page = new._pages["testdrive"]
+    refused = []
+    new.error_dialog = lambda heading, body, **kw: refused.append(heading)
     new_page.remove(testdrive.get_build(ok.id))  # refused while it is edited for
-    assert ok.path.exists()
+    wait_for(lambda: refused)
+    assert refused == ["Could not remove PR #753 (0123456)"] and ok.path.exists()
     new.build_banner.emit("button-clicked")
     spin(300)
     back = MainWindow._current
@@ -2087,10 +2091,155 @@ def check_test_drive(work: Path) -> None:
     back._ask = lambda heading, body, responses, on_response, **kw: removed.append(heading) or \
         on_response(responses[-1][0])
     back._pages["testdrive"].remove(testdrive.get_build(ok.id))
-    assert removed == ["Remove PR #753 (0123456)?"] and not ok.path.exists()
+    wait_for(lambda: not ok.path.exists())
+    assert removed == ["Remove PR #753 (0123456)?"]
     assert (work / "store" / "abc-umbriel-0.1.0" / "bin" / "umbriel").exists()  # the link went, not the store
     assert cfg_path.read_text() == real_text
     back.close()
+    spin()
+
+
+TD_FAKE_MESON = """\
+#!/bin/sh
+case $1 in
+  setup) mkdir -p "$2"; for a; do case $a in --prefix=*) echo "${a#--prefix=}" > "$2/prefix";; esac; done ;;
+  compile) echo "[1/1] compiling umbriel" ;;
+  install) p=$(cat "$3/prefix"); mkdir -p "$p/bin"; cp "$FAKE_UMBRIEL_BIN" "$p/bin/umbriel" ;;
+esac
+"""
+
+
+def check_test_drive_source(work: Path) -> None:
+    """#20: source builds where Nix and a supported distribution are both there:
+    the choice, missing dependencies before building (installed only when asked),
+    the build, login-screen entries and entries whose build is gone."""
+    import os
+
+    from umbrielmod import settings, testdrive
+    from umbrielmod import testdrive_source as source
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    cfg_path, ok, _failed = test_drive_setup(work)
+    real_text = cfg_path.read_text()
+    arch = source.Distro("arch", "Arch Linux", "pacman")
+    testdrive.is_nixos = lambda: False
+    source.detect_distro = lambda release=None: arch
+    sessions = work / "wayland-sessions"  # stands in for /usr/share/wayland-sessions
+    sessions.mkdir()
+    (sessions / "umbriel.desktop").write_text("[Desktop Entry]\nName=Umbriel\nExec=start-umbriel\n")
+    source.SESSIONS_DIR = sessions
+    (work / "bin" / "meson").write_text(TD_FAKE_MESON)
+    (work / "bin" / "meson").chmod(0o755)
+    os.environ["FAKE_UMBRIEL_BIN"] = str(work / "store" / "abc-umbriel-0.1.0" / "bin" / "umbriel")
+    testdrive.news = lambda build, **kw: testdrive.News()
+    testdrive.resolve = lambda ref, **kw: TD_SHA2
+    testdrive.metadata = lambda ref, sha, **kw: testdrive.Meta(title="Faster blur", author="carol", state="open")
+
+    def fetch(repo, sha, dest, log, *, pr=""):
+        dest.mkdir(parents=True)
+        (dest / "meson.build").write_text("project('umbriel', 'cpp')\ndependency('wlroots-0.20', version: '>=0.20.1')\n")
+        log.write(b"$ git archive\n")
+    source.fetch_tree = fetch
+    missing = [source.Problem(source.Requirement(("wlroots-0.20",), "module", (">=0.20.1",))),
+               source.Problem(source.Requirement(("libfoo",), "program"))]
+    source.check = lambda reqs: list(missing)
+    installed = []
+
+    def install(distro, pkgs, **kw):
+        installed.append((distro.manager, pkgs))
+        missing.clear()
+        return ""
+    source.install = install
+
+    settings.set(testdrive.SETTING, True)
+    ctx = AppContext(Config(cfg_path), Schema.load(), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    win.present()
+    win.sidebar.select_row(win._row_of("testdrive"))
+    spin(300)
+    page = win._pages["testdrive"]
+
+    # ---- both are possible: the choice, remembered
+    assert page.backends == ["nix", "source"] and page.backend_row.get_visible()
+    model = page.backend_row.get_model()
+    assert [model.get_string(i) for i in range(model.get_n_items())] == ["With Nix", "From source"]
+    page.backend_row.set_selected(1)
+    assert page.backend() == "source" and settings.get(testdrive.BACKEND_SETTING) == "source"
+
+    # ---- outside NixOS a build goes on the login screen, with its start script
+    asked = []
+    win._ask = lambda heading, body, responses, on_response, **kw: asked.append((heading, body, responses, kw)) or \
+        on_response(responses[-1][0])
+    errors = []
+    win.error_dialog = lambda heading, body, **kw: errors.append((heading, body))
+    built = next(r for r in page._build_rows if isinstance(r, Adw.ExpanderRow) and r.get_title().startswith("PR #753"))
+    titles = [r.get_title() for r in descendants(built) if isinstance(r, Adw.ButtonRow)]
+    assert titles == ["Check configuration", "Edit for this build", "Add to the login screen…", "Show log",
+                      "Remove"], titles
+    next(r for r in descendants(built) if isinstance(r, Adw.ButtonRow)
+         and r.get_title() == "Add to the login screen…").emit("activated")
+    entry = sessions / f"umbriel-test-{os.getuid()}-{ok.id}.desktop"
+    wait_for(lambda: entry.is_file() and not errors)
+    assert asked[-1][0] == "Add PR #753 (0123456) to the login screen?" and "Umbriel (test: PR #753 0123456)" in asked[-1][1]
+    assert f"Exec={ok.start_script}\n" in entry.read_text()
+    wait_for(lambda: any(isinstance(r, Adw.ButtonRow) and r.get_title() == "Remove from the login screen"
+                         for row in page._build_rows for r in descendants(row)))
+
+    # ---- an entry whose build is gone: listed, removed when asked
+    orphan = sessions / f"umbriel-test-{os.getuid()}-pr-1-aaaaaaa.desktop"
+    orphan.write_text(source.entry_text(name="Umbriel (test: PR #1 aaaaaaa)", comment="c",
+                                        start_script=testdrive.builds_dir() / "pr-1-aaaaaaa" / "start",
+                                        build_dir=testdrive.builds_dir() / "pr-1-aaaaaaa"))
+    page.refresh()
+    assert page._orphans_row is not None and page._orphans_row.get_subtitle() == orphan.name
+    next(b for b in descendants(page._orphans_row) if isinstance(b, Gtk.Button)).emit("clicked")
+    wait_for(lambda: not orphan.exists())
+    assert asked[-1][0] == f"Remove the login screen entry {orphan.name}?" and entry.is_file()
+    wait_for(lambda: page._orphans_row is None)
+
+    # ---- a source build: missing dependencies are reported before anything is built
+    page.entry.set_text("#9")
+    page.look_up()
+    wait_for(lambda: page.preview.get_visible())
+    asked.clear()
+    page.build_btn.emit("clicked")
+    assert asked[0][0] == "Build Pull request #9?" and "Meson" in asked[0][1], asked
+    wait_for(lambda: len(asked) >= 2 and installed)
+    heading, body, responses, kw = asked[1]
+    assert heading == "Missing build dependencies" and "with pacman" in body, body
+    assert "No package is known for: libfoo" in body
+    assert kw["details"].splitlines() == ["wlroots-0.20 (>=0.20.1): not installed", "libfoo: not installed", "",
+                                          "sudo pacman -S --needed wlroots0.20"], kw["details"]
+    assert [r for r, _label in responses] == ["cancel", "install"]
+    assert installed == [("pacman", ["wlroots0.20"])]  # only because “Install and build” was chosen
+    # then the build itself, in its own prefix
+    wait_for(lambda: page._watched is not None)
+    building = page._watched.build
+    assert building.backend == "source" and building.config.is_file()
+    wait_for(lambda: not page.progress.get_visible(), timeout=20)
+    done = testdrive.get_build(building.id)
+    assert done.status == "ok" and done.binary == done.prefix / "bin" / "umbriel", done
+    row = next(r for r in page._build_rows if isinstance(r, Adw.ExpanderRow) and r.get_title().startswith("PR #9"))
+    assert "from source" in row.get_subtitle()
+    nix_row = next(r for r in page._build_rows if isinstance(r, Adw.ExpanderRow) and r.get_title().startswith("PR #753"))
+    assert "with Nix" in nix_row.get_subtitle()
+    texts = [w.get_label() for w in descendants(row) if isinstance(w, Gtk.Label) and w.get_label()]
+    assert f"It runs: {done.start_command()}" in texts and str(done.prefix / "bin" / "umbriel") in done.start_command()
+
+    # ---- removing a build removes its login-screen entry; the system's entry stays
+    asked.clear()
+    page.remove(testdrive.get_build(ok.id))
+    assert "login screen entry is removed too" in asked[0][1]
+    wait_for(lambda: not ok.path.exists())
+    assert not entry.exists() and sorted(p.name for p in sessions.iterdir()) == ["umbriel.desktop"]
+    assert cfg_path.read_text() == real_text and not errors, errors
+    win.close()
     spin()
 
 

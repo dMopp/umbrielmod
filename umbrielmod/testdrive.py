@@ -1,23 +1,29 @@
-"""Umbriel Test Drive: build an upstream Umbriel state with Nix and try it in a
-session of its own. No GTK in this module.
+"""Umbriel Test Drive: build an upstream Umbriel state with Nix or from source
+and try it in a session of its own. No GTK in this module.
 
 A ref (pull request, branch or commit) is resolved to a full commit SHA with
-``git ls-remote`` (no token, as the updater does) and built with
-``nix build github:noctalia-dev/umbriel/<sha> --out-link <build>/result``. The
-out-link is a garbage-collector root: the build survives
-``nix-collect-garbage`` until it is removed here. Every build lives in
+``git ls-remote`` (no token, as the updater does) and built by one of two
+backends. Where Nix is installed, with
+``nix build github:noctalia-dev/umbriel/<sha> --out-link <build>/result``; the
+out-link is a garbage-collector root, so the build survives
+``nix-collect-garbage`` until it is removed here. On Arch, Fedora and openSUSE
+Tumbleweed/Slowroll without Nix, from source with Meson into a private prefix
+(``testdrive_source``). Every build lives in
 ``$XDG_DATA_HOME/umbrielmod/builds/<id>/``:
 
-* ``build.json`` – ref, SHA, pull request metadata, dates, status;
-* ``build.log`` – the output of ``nix build``;
-* ``result`` – the out-link (only after a successful build);
+* ``build.json`` – ref, SHA, pull request metadata, dates, status, backend;
+* ``build.log`` – the output of ``nix build``, or of fetching and ``build.sh``;
+* ``result`` – the out-link (Nix, only after a successful build);
+* ``prefix/`` – what ``meson install`` installed (source builds), with
+  ``build.sh`` that built it;
 * ``config/`` – a writable copy of the whole configuration, includes included;
 * ``state/`` and ``cache/`` – Umbriel's own state and log of the test session;
 * ``start`` – a script with the start command, written once the build succeeded;
 * ``bin/umbrielmod`` – runs the UmbrielMod that wrote ``start``.
 
 A build is never started by UmbrielMod. It shows the path of ``start`` to run
-from a TTY (where nothing can be pasted). The script runs the build's
+from a TTY (where nothing can be pasted); outside NixOS a login-screen entry
+that runs ``start`` can be added (with pkexec). The script runs the build's
 ``umbriel`` with ``-c`` on the copy, its own ``XDG_STATE_HOME``/
 ``XDG_CACHE_HOME`` (Umbriel keeps its log and the global-shortcut and
 input-capture grants there) and a D-Bus session of its own.
@@ -55,6 +61,7 @@ from pathlib import Path
 import tomlkit
 
 from . import paths, umbriel
+from . import testdrive_source as source
 from .i18n import _
 
 OWNER_REPO = "noctalia-dev/umbriel"
@@ -62,6 +69,8 @@ REPO_URL = f"https://github.com/{OWNER_REPO}"
 API_URL = f"https://api.github.com/repos/{OWNER_REPO}"
 FLAKE = f"github:{OWNER_REPO}"
 SETTING = "show_test_drive"  # settings.json: the page is shown (hidden by default)
+BACKEND_SETTING = "test_drive_backend"  # settings.json: "nix" or "source" where both work
+BACKENDS = ("nix", "source")
 # set by a build's start script: UmbrielMod started in that test session edits for it
 SESSION_ENV = "UMBRIELMOD_TEST_BUILD"
 # what the test session loads: the config copy with only the chosen autostart entries
@@ -294,6 +303,8 @@ class Build:
     autostart: list = field(default_factory=list)
     # config keys that hold autostart commands (from the schema; string arrays)
     autostart_keys: list = field(default_factory=lambda: list(DEFAULT_AUTOSTART_KEYS))
+    backend: str = "nix"  # one of BACKENDS; builds from before source builds are Nix builds
+    session_entry: str = ""  # the login-screen entry written for it (source.SESSIONS_DIR)
     extra: dict = field(default_factory=dict)  # keys of a newer build.json, kept as they are
     # where it was loaded from (not stored): a test session may have another XDG_DATA_HOME
     location: Path | None = field(default=None, compare=False, repr=False)
@@ -309,8 +320,31 @@ class Build:
         return self.path / "result"
 
     @property
+    def prefix(self) -> Path:
+        """Where a source build is installed (final: Umbriel must not be moved after installing)."""
+        return self.path / "prefix"
+
+    @property
+    def source_dir(self) -> Path:
+        return self.path / "source"
+
+    @property
+    def build_script(self) -> Path:
+        return self.path / "build.sh"
+
+    @property
     def binary(self) -> Path:
+        if self.backend == "source":
+            return self.prefix / "bin" / "umbriel"
         return self.result / "bin" / "umbriel"
+
+    def built(self) -> bool:
+        """What the backend leaves behind after a successful build is there:
+        the store path of the out-link, or the installed Umbriel and the mark
+        ``build.sh`` writes as its very last step."""
+        if self.backend == "source":
+            return (self.path / source.BUILT_MARK).is_file() and os.access(self.binary, os.X_OK)
+        return _store_path(self.result) is not None
 
     @property
     def config_dir(self) -> Path:
@@ -360,6 +394,8 @@ class Build:
                 ok = isinstance(value, list) and all(isinstance(v, str) for v in value)
             else:
                 ok = isinstance(value, int if key == "pid" else str) and not isinstance(value, bool)
+            if key == "backend":
+                ok = value in BACKENDS
             if not ok:
                 values.pop(key)
         if not all(isinstance(values.get(k), str) and values.get(k) for k in ("id", "kind", "ref", "sha")):
@@ -381,9 +417,13 @@ class Build:
     # ----------------------------------------------------------------- state
 
     def running(self) -> bool:
-        """The `nix build` of this build is still running (also one started by an
-        earlier UmbrielMod: it goes on when the app is closed)."""
-        return self.status == "building" and _nix_build_alive(self.pid, self.sha)
+        """The `nix build` or ``build.sh`` of this build is still running (also one
+        started by an earlier UmbrielMod: it goes on when the app is closed)."""
+        if self.status != "building":
+            return False
+        if self.backend == "source":
+            return _script_alive(self.pid, self.build_script)
+        return _nix_build_alive(self.pid, self.sha)
 
     def refresh(self) -> bool:
         """Settle the status of a build whose process is gone (it finished while
@@ -392,13 +432,13 @@ class Build:
             self.write_start_script()  # builds made before the script (or this version of it) get it
         if self.status != "building" or self.running():
             return False
-        self._finish(0 if _store_path(self.result) else 1)
+        self._finish(0 if self.built() else 1)
         return True
 
     def _finish(self, returncode: int, *, cancelled: bool = False) -> None:
-        store = _store_path(self.result)
-        self.status = "cancelled" if cancelled and not store else ("ok" if returncode == 0 and store else "failed")
-        self.store_path = store or ""
+        built = self.built()
+        self.status = "cancelled" if cancelled and not built else ("ok" if returncode == 0 and built else "failed")
+        self.store_path = (_store_path(self.result) or "") if self.backend == "nix" else ""
         self.pid = 0
         self.finished = now()
         self.save()
@@ -456,7 +496,10 @@ class Build:
         return "~/" + shlex.quote(str(rel))
 
     def size(self) -> int:
-        """Bytes of the built Umbriel (its own store path, not what it shares with the system)."""
+        """Bytes of the built Umbriel (its own store path, not what it shares
+        with the system; the prefix of a source build)."""
+        if self.backend == "source":
+            return _tree_size(self.prefix) if self.prefix.is_dir() else 0
         store = _store_path(self.result)
         return _tree_size(Path(store)) if store else 0
 
@@ -549,6 +592,20 @@ def _nix_build_alive(pid: int, sha: str) -> bool:
     return any(os.path.basename(a) == "nix" for a in argv[:2]) and any(a.endswith(sha) for a in argv)
 
 
+def _script_alive(pid: int, script: Path) -> bool:
+    """``pid`` is the shell running ``script`` (a source build's ``build.sh``)."""
+    if pid <= 0:
+        return False
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as fh:
+            argv = [a.decode("utf-8", "replace") for a in fh.read().split(b"\0") if a]
+        if os.stat(f"/proc/{pid}").st_uid != os.getuid():
+            return False
+    except OSError:
+        return False
+    return str(script) in argv[:2]
+
+
 def load_build(build_dir: Path) -> Build | None:
     try:
         data = json.loads((build_dir / "build.json").read_text(encoding="utf-8"))
@@ -577,12 +634,12 @@ def get_build(build_id_: str) -> Build | None:
     return load_build(builds_dir() / build_id_) if build_id_ and "/" not in build_id_ else None
 
 
-def new_build(ref: Ref, sha: str, meta: Meta) -> Build:
+def new_build(ref: Ref, sha: str, meta: Meta, backend: str = "nix") -> Build:
     """build.json for a build that is about to start. Raises TestDriveError
     when this commit is already built or being built."""
     build = Build(id=build_id(ref, sha), kind=ref.kind, ref=ref.name, sha=sha, title=meta.title,
                   author=meta.author, state=meta.state, base=meta.base, url=meta.url, diff_url=meta.diff_url,
-                  created=now())
+                  created=now(), backend=backend)
     old = load_build(build.path)
     if old is not None:
         old.refresh()
@@ -598,19 +655,71 @@ def new_build(ref: Ref, sha: str, meta: Meta) -> Build:
     return build
 
 
-def prepare_build(ref: Ref, sha: str, meta: Meta, config_path: Path) -> Build:
+class MissingDependencies(TestDriveError):
+    """A source build needs what is not installed (nothing was built)."""
+
+    def __init__(self, problems: list[source.Problem], distro: source.Distro | None):
+        self.problems = problems
+        self.distro = distro
+        super().__init__(_("Missing build dependencies:") + "\n" + "\n".join(p.text() for p in problems))
+
+    def packages(self) -> tuple[list[str], list[str]]:
+        """``(packages to install, names without a known package)``."""
+        if self.distro is None:
+            return [], [p.requirement.name for p in self.problems]
+        return source.packages(self.distro, self.problems)
+
+
+def prepare_build(ref: Ref, sha: str, meta: Meta, config_path: Path, backend: str = "nix",
+                  progress: Callable[[str], None] | None = None) -> Build:
     """``new_build`` with a copy of the configuration at ``config_path``: all
-    that comes before ``nix build`` (it may take a moment: run it in a thread).
-    On failure nothing of the build is left behind."""
+    that comes before ``nix build`` or ``build.sh`` (it may take a moment: run
+    it in a thread). A source build fetches its commit first and checks the
+    build dependencies; when some are missing it raises MissingDependencies
+    before anything is compiled. ``progress`` gets a line for people at each
+    step. On failure nothing of the build is left behind."""
     from .config import Config  # tomlkit only; keeps this module light to import
 
-    build = new_build(ref, sha, meta)
+    say = progress or (lambda _text: None)
+    build = new_build(ref, sha, meta, backend)
     try:
+        if backend == "source":
+            # git fetches the source: without it there is nothing to read the other dependencies from
+            if missing := [p for p in source.check(source.TOOLS) if p.requirement.name == "git"]:
+                raise MissingDependencies(missing, source.detect_distro())
+            say(_("Fetching the source of {build}").format(build=build.label()))
+            prepare_source(build)
+            say(_("Checking the build dependencies"))
+            problems = source.check([*source.TOOLS, *source.meson_requirements(build.source_dir)])
+            if problems:
+                raise MissingDependencies(problems, source.detect_distro())
+        say(_("Copying your configuration for {build}").format(build=build.label()))
         copy_config(build, Config(config_path))
     except BaseException:
         _remove_tree(build.path)
         raise
     return build
+
+
+def source_repo() -> Path:
+    """The clone (without file contents) all source builds fetch their commit into."""
+    return builds_dir() / "src"
+
+
+def prepare_source(build: Build) -> None:
+    """Unpack the build's commit into ``source/`` and write ``build.sh``.
+    Raises TestDriveError."""
+    with build.log_path.open("ab") as log:
+        try:
+            source.fetch_tree(source_repo(), build.sha, build.source_dir, log,
+                              pr=build.ref if build.kind == "pr" else "")
+        except source.SourceError as exc:  # the build directory goes: show the end of its log here
+            tail = build.log_path.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-15:]
+            raise TestDriveError("\n\n".join([str(exc), "\n".join(tail)]).strip()) from exc
+    text = source.build_script(build_dir=build.path, prefix=build.prefix, build_id=build.id, sha=build.sha,
+                               tests_option=source.has_option(build.source_dir, "tests"))
+    if not _write_file(build.build_script, text, 0o755):
+        raise TestDriveError(_("Cannot write {path}.").format(path=build.build_script))
 
 
 def copy_config(build: Build, cfg) -> Path:
@@ -659,6 +768,8 @@ def remove_build(build: Build) -> None:
                                  .format(build=build.label()))
         raise TestDriveError(_("UmbrielMod is editing for {build} – switch back to the system Umbriel first.")
                              .format(build=build.label()))
+    if has_session_entry(build):  # first: a login-screen entry must not outlive its build
+        remove_session_entry(build)
     _remove_tree(build.path)
 
 
@@ -939,6 +1050,8 @@ def _remove_tree(path: Path) -> None:
 
 
 def build_command(build: Build, nix: str = "nix") -> list[str]:
+    if build.backend == "source":
+        return ["sh", str(build.build_script)]
     # the nixConfig of an untrusted upstream commit must not add substituters or
     # keys, also where the user set accept-flake-config = true
     return [nix, "--extra-experimental-features", "nix-command flakes", "build",
@@ -973,6 +1086,8 @@ class BuildProcess:
             except OSError as exc:
                 log.write(f"{exc}\n".encode())
                 b._finish(1)
+                if b.backend == "source":
+                    raise TestDriveError(_("Could not start the build: {error}").format(error=exc)) from exc
                 raise TestDriveError(_("Could not start nix: {error}").format(error=exc)) from exc
         b.status, b.pid = "building", self.proc.pid
         b.save()
@@ -1051,6 +1166,106 @@ def nix_available() -> bool:
 
 def is_nixos() -> bool:
     return os.path.exists("/etc/NIXOS")
+
+
+def source_distro() -> source.Distro | None:
+    """The distribution source builds are supported on, None elsewhere (and on
+    NixOS, which builds with Nix)."""
+    return None if is_nixos() else source.detect_distro()
+
+
+def backends() -> list[str]:
+    """How builds can be made here: Nix where it is installed, from source on a
+    supported distribution; both, one or none."""
+    found = ["nix"] if nix_available() else []
+    if source_distro() is not None:
+        found.append("source")
+    return found
+
+
+# --------------------------------------------------------------------------- login-screen entries
+
+
+def session_entries_supported() -> bool:
+    """Outside NixOS (whose session list comes from the system configuration)."""
+    return not is_nixos()
+
+
+def session_entry_name(build: Build) -> str:
+    """What the login screen lists: ``Umbriel (test: PR #753 1a2b3c4)``."""
+    if build.kind == "pr":
+        what = f"PR #{build.ref} {build.sha[:7]}"
+    elif build.kind == "branch":
+        what = f"{build.ref} {build.sha[:7]}"
+    else:
+        what = build.sha[:7]
+    return _("Umbriel (test: {build})").format(build=what)
+
+
+def session_entry_text(build: Build) -> str:
+    return source.entry_text(
+        name=session_entry_name(build), start_script=build.start_script, build_dir=build.path,
+        comment=_("Umbriel Test Drive build {id} (commit {sha}), written by UmbrielMod").format(
+            id=build.id, sha=build.sha))
+
+
+def has_session_entry(build: Build) -> bool:
+    path = source.entry_path(build.id)
+    return path.is_file() and source.entry_build(path) == str(build.path)
+
+
+def add_session_entry(build: Build, *, run=None) -> Path:
+    """Add the build to the login screen (``umbriel-test-<uid>-<id>.desktop``, written
+    as root with pkexec). It runs the build's start script. Raises
+    TestDriveError (also when the password prompt was dismissed)."""
+    if build.status != "ok" or not (build.start_script.is_file() or build.write_start_script()):
+        raise TestDriveError(_("{build} is not built.").format(build=build.label()))
+    path = source.entry_path(build.id)
+    try:
+        source.write_entry(path, session_entry_text(build), build.path / ".session-entry.desktop", run=run)
+    except (source.SourceError, OSError) as exc:
+        raise TestDriveError(str(exc)) from exc
+    build.session_entry = str(path)
+    build.save()
+    return path
+
+
+def remove_session_entry(build: Build, *, run=None) -> None:
+    """Take the build off the login screen. Raises TestDriveError."""
+    path = source.entry_path(build.id)
+    try:
+        if has_session_entry(build):
+            source.remove_entries([path], run=run)
+    except (source.SourceError, OSError) as exc:
+        raise TestDriveError(str(exc)) from exc
+    if build.session_entry:
+        build.session_entry = ""
+        if (build.path / "build.json").is_file():
+            build.save()
+
+
+def orphaned_entries() -> list[Path]:
+    """Login-screen entries UmbrielMod wrote for builds of this user that are
+    gone (removed by hand, or the data directory was cleared). Entries of other
+    users' builds are left alone."""
+    out = []
+    root = os.path.realpath(builds_dir())
+    for path in source.listed_entries():
+        build_dir = source.entry_build(path)
+        if not os.path.isabs(build_dir) or os.path.commonpath([os.path.realpath(build_dir), root]) != root:
+            continue
+        build = load_build(Path(build_dir))
+        if build is None or build.status != "ok" or source.entry_path(build.id) != path:
+            out.append(path)
+    return out
+
+
+def remove_orphaned_entries(entries: list[Path], *, run=None) -> None:
+    """Remove these orphaned entries (one password prompt). Raises TestDriveError."""
+    try:
+        source.remove_entries(entries, run=run)
+    except (source.SourceError, OSError) as exc:
+        raise TestDriveError(str(exc)) from exc
 
 
 # --------------------------------------------------------------------------- news

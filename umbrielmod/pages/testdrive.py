@@ -1,5 +1,6 @@
 """The "Umbriel Test Drive" page: build an upstream pull request, branch or
-commit with Nix, start it from a TTY, edit and validate its config copy.
+commit with Nix or from source, start it from a TTY or the login screen, edit
+and validate its config copy.
 
 Hidden by default (Menu → Show Umbriel Test Drive). The backend is
 ``umbrielmod.testdrive``; this page only shows it.
@@ -13,9 +14,10 @@ from collections.abc import Callable
 
 from gi.repository import Adw, GLib, Gtk, Pango
 
-from .. import testdrive, umbriel
+from .. import settings, testdrive, umbriel
+from .. import testdrive_source as source
 from ..i18n import _
-from ..testdrive import Build, BuildProcess, Meta, Ref, TestDriveError
+from ..testdrive import Build, BuildProcess, Meta, MissingDependencies, Ref, TestDriveError
 from ..widgets import esc
 
 # Builds started in this process, by id: they outlive the page (a window
@@ -75,17 +77,19 @@ class TestDrivePage(Adw.PreferencesPage):
         self._build_rows: list[Gtk.Widget] = []
         self._news_asked: set[str] = set()
         self._syncing = False
+        self._orphans_row: Gtk.Widget | None = None
+        self.backends = testdrive.backends()
 
         intro = Adw.PreferencesGroup(
             title=_("Umbriel Test Drive"),
-            description=esc(_("Build a pull request, branch or commit of Umbriel with Nix and start it in a "
-                              "separate session from a TTY. The installed Umbriel and your configuration stay "
-                              "untouched: each build runs on a copy of the configuration.")))
+            description=esc(_("Build a pull request, branch or commit of Umbriel and start it in a separate "
+                              "session, from a TTY or the login screen. The installed Umbriel and your "
+                              "configuration stay untouched: each build runs on a copy of the configuration.")))
         self.add(intro)
-        if not testdrive.nix_available():
-            intro.add(Adw.ActionRow(title=_("Nix was not found"), subtitle=esc(_(
-                "This version of the Test Drive builds with Nix (NixOS, or Nix with flakes on another "
-                "system). Source builds for other distributions follow later."))))
+        if not self.backends:
+            intro.add(Adw.ActionRow(title=_("Builds are not possible here"), use_markup=False, subtitle=_(
+                "The Test Drive builds with Nix (NixOS, or Nix with flakes on another system) or from source "
+                "on {distributions}. Neither was found.").format(distributions=source.SUPPORTED)))
         self.edit_for = Adw.ComboRow(title=_("Edit for"), subtitle=esc(_(
             "Schema, validation and the configuration edited by UmbrielMod")))
         self.edit_for.connect("notify::selected", self._on_edit_for)
@@ -93,9 +97,20 @@ class TestDrivePage(Adw.PreferencesPage):
 
         # ---- a new build
         new = Adw.PreferencesGroup(title=_("New build"))
+        if len(self.backends) > 1:
+            new.set_description(esc(_(
+                "Nix fetches what it can from its cache. From source compiles Umbriel with Meson in your home "
+                "directory; it needs the build dependencies from your distribution.")))
         self.add(new)
+        self.backend_row = Adw.ComboRow(title=_("Build"), use_subtitle=False, visible=len(self.backends) > 1,
+                                        model=Gtk.StringList.new([self._backend_text(b) for b in self.backends]))
+        wanted = settings.get(testdrive.BACKEND_SETTING)
+        if wanted in self.backends:
+            self.backend_row.set_selected(self.backends.index(wanted))
+        self.backend_row.connect("notify::selected", self._on_backend)
+        new.add(self.backend_row)
         self.entry = Adw.EntryRow(title=_("Pull request, branch or commit"), show_apply_button=True,
-                                  sensitive=testdrive.nix_available())
+                                  sensitive=bool(self.backends))
         self.entry.set_tooltip_text(_("For example #753, main or 1a2b3c4"))
         self.entry.connect("apply", lambda *_a: self.look_up())
         self.entry.connect("entry-activated", lambda *_a: self.look_up())
@@ -151,12 +166,29 @@ class TestDrivePage(Adw.PreferencesPage):
         if running is not None:
             self._watch(running)
 
+    @staticmethod
+    def _backend_text(backend: str) -> str:
+        return {"nix": _("With Nix"), "source": _("From source")}.get(backend, backend)
+
+    def backend(self) -> str:
+        """How the next build is made."""
+        if not self.backends:
+            return "nix"
+        idx = self.backend_row.get_selected()
+        return self.backends[idx] if 0 <= idx < len(self.backends) else self.backends[0]
+
+    def _on_backend(self, *_a) -> None:
+        settings.set(testdrive.BACKEND_SETTING, self.backend())
+
     # ----------------------------------------------------------------- list
 
     def refresh(self) -> None:
         for row in self._build_rows:
             self.builds_group.remove(row)
         self._build_rows.clear()
+        if self._orphans_row is not None:
+            self.builds_group.remove(self._orphans_row)
+            self._orphans_row = None
         builds = testdrive.list_builds()
         for build in builds:
             row = self._build_row(build)
@@ -166,7 +198,43 @@ class TestDrivePage(Adw.PreferencesPage):
             row = Adw.ActionRow(title=_("No builds yet"))
             self.builds_group.add(row)
             self._build_rows.append(row)
+        orphans = testdrive.orphaned_entries() if testdrive.session_entries_supported() else []
+        if orphans:
+            self._orphans_row = self._orphans(orphans)
+            self.builds_group.add(self._orphans_row)
         self._sync_edit_for(builds)
+
+    def _orphans(self, entries: list) -> Adw.ActionRow:
+        """Login-screen entries whose build is gone, with a button to remove them."""
+        row = Adw.ActionRow(title=_("Login screen entries without a build"), use_markup=False,
+                            subtitle=", ".join(p.name for p in entries), css_classes=["warning"])
+        row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION))
+        btn = Gtk.Button(label=_("Remove…"), valign=Gtk.Align.CENTER)
+        btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Remove the login screen entries without a build")])
+        btn.connect("clicked", lambda *_a: self.remove_orphans(entries))
+        row.add_suffix(btn)
+        return row
+
+    def remove_orphans(self, entries: list) -> None:
+        def answered(response: str) -> None:
+            if response != "remove":
+                return
+
+            def done(result) -> None:
+                if isinstance(result, Exception):
+                    self.window.error_dialog(_("Could not remove the login screen entries"), str(result))
+                else:
+                    self.ctx.toast(_("Login screen entries removed"))
+                self.refresh()
+
+            _in_thread(lambda: testdrive.remove_orphaned_entries(entries), done)
+
+        self.window._ask(
+            _("Remove the login screen entry {name}?").format(name=entries[0].name) if len(entries) == 1 else
+            _("Remove {n} login screen entries?").format(n=len(entries)),
+            _("Their builds are gone, so they would only start an error. Removing them needs your password."),
+            [("cancel", _("Cancel")), ("remove", _("Remove"))], answered,
+            details="\n".join(str(p) for p in entries), destructive=("remove",))
 
     def _sync_edit_for(self, builds: list[Build]) -> None:
         if umbriel.in_test_session() and self.ctx.build is not None:
@@ -207,6 +275,8 @@ class TestDrivePage(Adw.PreferencesPage):
         parts = [status_text(build), when_text(build.created)]
         if build.status == "ok":
             parts.append(testdrive.human_size(build.size()))
+        if build.backend == "source" or len(self.backends) > 1:
+            parts.append(_("from source") if build.backend == "source" else _("with Nix"))
         if self.ctx.build and self.ctx.build.id == build.id:
             parts.insert(0, _("Editing for this build"))
         row = Adw.ExpanderRow(title=title, subtitle=" · ".join(parts), use_markup=False)
@@ -258,7 +328,15 @@ class TestDrivePage(Adw.PreferencesPage):
             if not umbriel.in_test_session() and not (self.ctx.build and self.ctx.build.id == build.id):
                 self._button_row(row, _("Edit for this build"), "document-edit-symbolic",
                                  lambda: self.window.edit_for(build))
-            self._button_row(row, _("Session entry for NixOS"), "list-add-symbolic", lambda: self.show_snippet(build))
+            if not testdrive.session_entries_supported():
+                self._button_row(row, _("Session entry for NixOS"), "list-add-symbolic",
+                                 lambda: self.show_snippet(build))
+            elif testdrive.has_session_entry(build):
+                self._button_row(row, _("Remove from the login screen"), "list-remove-symbolic",
+                                 lambda: self.remove_session_entry(build))
+            else:
+                self._button_row(row, _("Add to the login screen…"), "list-add-symbolic",
+                                 lambda: self.add_session_entry(build))
         elif build.status in ("failed", "cancelled"):
             self._button_row(row, _("Build again"), "view-refresh-symbolic", lambda: self.rebuild(build))
         if build.status == "building" and build.id not in RUNNING:
@@ -384,13 +462,18 @@ class TestDrivePage(Adw.PreferencesPage):
         if self._preparing or any(p.poll() is None for p in RUNNING.values()):
             self.ctx.toast(_("A build is running already – wait for it or cancel it."))
             return
+        backend = self.backend()
+        if backend == "source":
+            how = _("UmbrielMod fetches commit {sha}, checks the build dependencies and compiles it with Meson "
+                    "in your home directory, without root; this may take several minutes and some hundred "
+                    "megabytes. Your configuration is copied for it.").format(sha=sha[:12])
+        else:
+            how = _("Nix builds commit {sha} locally; the first build may take several minutes and some hundred "
+                    "megabytes. Your configuration is copied for it.").format(sha=sha[:12])
         self.window._ask(
-            _("Build {ref}?").format(ref=ref.label()),
-            self._warning(meta) + "\n\n" + _(
-                "Nix builds commit {sha} locally; the first build may take several minutes and some hundred "
-                "megabytes. Your configuration is copied for it.").format(sha=sha[:12]),
+            _("Build {ref}?").format(ref=ref.label()), self._warning(meta) + "\n\n" + how,
             [("cancel", _("Cancel")), ("build", _("Build"))],
-            lambda r: r == "build" and self.start_build(ref, sha, meta), suggested="build")
+            lambda r: r == "build" and self.start_build(ref, sha, meta, backend), suggested="build")
 
     def rebuild(self, build: Build) -> None:
         meta = Meta(title=build.title, author=build.author, state=build.state, base=build.base, url=build.url,
@@ -398,35 +481,55 @@ class TestDrivePage(Adw.PreferencesPage):
         self._looked_up = (build.ref_obj, build.sha, meta)
         self.confirm_build()
 
-    def start_build(self, ref: Ref, sha: str, meta: Meta) -> None:
-        """Copy the configuration and start `nix build`, in a thread: a large
-        config directory must not freeze the window."""
+    def start_build(self, ref: Ref, sha: str, meta: Meta, backend: str = "nix") -> None:
+        """Copy the configuration (a source build: fetch and check its
+        dependencies first) and start the build, in a thread: a large config
+        directory or a slow network must not freeze the window."""
         if self._preparing:
             return
         config_path = self.ctx.system_config
-        self.build_btn.set_sensitive(False)
-        self.log_view.get_buffer().set_text("")
-        self.bar.set_text(_("Copying your configuration for {ref}").format(ref=ref.label()))
-        self.cancel_btn.set_sensitive(False)
-        self.progress.set_visible(True)
-        self._preparing = GLib.timeout_add(POLL_MS, lambda: self.bar.pulse() or True)
+        self._busy(_("Fetching the source of {ref}").format(ref=ref.label()) if backend == "source" else
+                   _("Copying your configuration for {ref}").format(ref=ref.label()))
+
+        def show(text: str) -> bool:
+            if self._preparing:  # still preparing this build
+                self.bar.set_text(text)
+            return False
+
+        def progress(text: str) -> None:
+            GLib.idle_add(show, text)
 
         def work():
-            build = testdrive.prepare_build(ref, sha, meta, config_path)
+            build = testdrive.prepare_build(ref, sha, meta, config_path, backend, progress)
             proc = BuildProcess(build)
             proc.start()
             return proc
 
-        _in_thread(work, self._build_started)
+        _in_thread(work, lambda result: self._build_started(result, (ref, sha, meta, backend)))
 
-    def _build_started(self, result) -> None:
-        GLib.source_remove(self._preparing)
+    def _busy(self, text: str) -> None:
+        """The progress group with a pulsing bar and ``text``, before a build runs."""
+        self.build_btn.set_sensitive(False)
+        self.log_view.get_buffer().set_text("")
+        self.bar.set_text(text)
+        self.cancel_btn.set_sensitive(False)
+        self.progress.set_visible(True)
+        self._preparing = GLib.timeout_add(POLL_MS, lambda: self.bar.pulse() or True)
+
+    def _idle(self) -> None:
+        if self._preparing:
+            GLib.source_remove(self._preparing)
         self._preparing = 0
         self.build_btn.set_sensitive(True)
+        self.progress.set_visible(self._watched is not None)
+
+    def _build_started(self, result, request: tuple | None = None) -> None:
+        self._idle()
         if isinstance(result, Exception):
-            self.progress.set_visible(self._watched is not None)
             self.refresh()
-            if self.get_root() is not None:
+            if isinstance(result, MissingDependencies) and request is not None and self.get_root() is not None:
+                self.missing_dependencies(result, request)
+            elif self.get_root() is not None:
                 self.window.error_dialog(_("Cannot build"), str(result))
             else:
                 self.ctx.toast(str(result))
@@ -438,6 +541,50 @@ class TestDrivePage(Adw.PreferencesPage):
         self.entry.set_text("")
         self._watch(proc)
         self.refresh()
+
+    def missing_dependencies(self, missing: MissingDependencies, request: tuple) -> None:
+        """What a source build needs and is not installed, before anything is
+        compiled; with the packages to install (only when asked: pkexec)."""
+        pkgs, unknown = missing.packages()
+        lines = [p.text() for p in missing.problems]
+        body = (_("A build dependency is missing or too old for this commit. Nothing was built.")
+                if len(missing.problems) == 1 else
+                _("{n} build dependencies are missing or too old for this commit. Nothing was built.").format(
+                    n=len(missing.problems)))
+        if missing.distro is None:
+            body += "\n\n" + _("Install them with your package manager, then build again.")
+        elif pkgs:
+            body += "\n\n" + _("UmbrielMod can install them with {manager} (it asks for your password), or "
+                               "run the command below in a terminal and build again.").format(
+                manager=missing.distro.manager)
+            lines += ["", source.install_command(missing.distro, pkgs)]
+            if any(p.found for p in missing.problems):
+                body += "\n\n" + _("A package that is installed but too old needs a system update.")
+        if unknown:
+            body += "\n\n" + _("No package is known for: {names}").format(names=", ".join(unknown))
+        responses = [("cancel", _("Cancel"))]
+        if missing.distro is not None and pkgs:
+            responses.append(("install", _("Install and build")))
+
+        def answered(response: str) -> None:
+            if response == "install" and missing.distro is not None:
+                self.install_and_build(missing.distro, pkgs, request)
+
+        self.window._ask(_("Missing build dependencies"), body, responses, answered,
+                         details="\n".join(lines), suggested="install" if len(responses) > 1 else None)
+
+    def install_and_build(self, distro: source.Distro, pkgs: list[str], request: tuple) -> None:
+        """Install ``pkgs`` with pkexec, then start the build that needed them."""
+        self._busy(_("Installing packages with {manager}").format(manager=distro.manager))
+
+        def done(result) -> None:
+            self._idle()
+            if isinstance(result, Exception):
+                self.window.error_dialog(_("Could not install the packages"), str(result))
+                return
+            self.start_build(*request)
+
+        _in_thread(lambda: source.install(distro, pkgs), done)
 
     def _watch(self, proc: BuildProcess) -> None:
         self._watched = proc
@@ -540,24 +687,76 @@ class TestDrivePage(Adw.PreferencesPage):
         _in_thread(lambda: testdrive.check_config(build), done)
 
     def remove(self, *builds: Build) -> None:
-        def answered(response: str) -> None:
-            if response != "remove":
-                return
+        def work() -> list[Build]:
+            removed = []
             for build in builds:
                 try:
                     testdrive.remove_build(build)
                 except (TestDriveError, OSError) as exc:
-                    self.window.error_dialog(_("Could not remove {build}").format(build=build.label()), str(exc))
-                    self.refresh()
-                    return
+                    exc.removed = removed  # type: ignore[attr-defined]
+                    exc.build = build  # type: ignore[attr-defined]
+                    raise
+                removed.append(build)
+            return removed
+
+        def done(result) -> None:
+            removed = getattr(result, "removed", []) if isinstance(result, Exception) else result
+            for build in removed:
                 self.ctx.toast(_("{build} removed").format(build=build.label()))
+            if isinstance(result, Exception):
+                build = getattr(result, "build", builds[0])
+                self.window.error_dialog(_("Could not remove {build}").format(build=build.label()), str(result))
             self.refresh()
 
+        def answered(response: str) -> None:
+            if response == "remove":  # in a thread: removing a login-screen entry waits for a password
+                _in_thread(work, done)
+
+        body = [_("Deletes the build, its configuration copy and its log.")]
+        if any(testdrive.has_session_entry(b) for b in builds):
+            body.append(_("Its login screen entry is removed too; that needs your password."))
+        if any(b.backend == "nix" for b in builds):
+            body.append(_("Nix frees the space at its next garbage collection (nix-collect-garbage)."))
         self.window._ask(
-            _("Remove {build}?").format(build=", ".join(b.label() for b in builds)),
-            _("Deletes the build, its configuration copy and its log. Nix frees the space at its next garbage "
-              "collection (nix-collect-garbage)."),
+            _("Remove {build}?").format(build=", ".join(b.label() for b in builds)), " ".join(body),
             [("cancel", _("Cancel")), ("remove", _("Remove"))], answered, destructive=("remove",))
+
+    def add_session_entry(self, build: Build) -> None:
+        name = testdrive.session_entry_name(build)
+
+        def answered(response: str) -> None:
+            if response != "add":
+                return
+
+            def done(result) -> None:
+                if isinstance(result, Exception):
+                    self.window.error_dialog(_("Could not add {build} to the login screen").format(
+                        build=build.label()), str(result))
+                else:
+                    self.ctx.toast(_("“{name}” is on the login screen").format(name=name))
+                self.refresh()
+
+            _in_thread(lambda: testdrive.add_session_entry(build), done)
+
+        self.window._ask(
+            _("Add {build} to the login screen?").format(build=build.label()),
+            _("Your login screen then offers “{name}” as a session. It runs the start script of this build, "
+              "like a TTY: its configuration copy, the autostart programs chosen for it and UmbrielMod. Your "
+              "default session stays as it is. Writing the entry needs your password; removing the build "
+              "removes it too.").format(name=name),
+            [("cancel", _("Cancel")), ("add", _("Add"))], answered,
+            details=str(source.entry_path(build.id)), suggested="add")
+
+    def remove_session_entry(self, build: Build) -> None:
+        def done(result) -> None:
+            if isinstance(result, Exception):
+                self.window.error_dialog(_("Could not remove {build} from the login screen").format(
+                    build=build.label()), str(result))
+            else:
+                self.ctx.toast(_("{build} removed from the login screen").format(build=build.label()))
+            self.refresh()
+
+        _in_thread(lambda: testdrive.remove_session_entry(build), done)
 
     def show_log(self, build: Build) -> None:
         view = Gtk.TextView(editable=False, cursor_visible=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR,
