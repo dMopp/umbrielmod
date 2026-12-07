@@ -87,14 +87,20 @@ def test_validation_with_outside_include_and_symlink_loop(tmp_path, monkeypatch)
 
     def validate(path):
         seen["text"] = Path(path).read_text()
-        return umbriel.Validation()
+        included = Config(Path(path)).files[1]
+        seen["included"] = (included.real_path, included.text)
+        return umbriel.Validation([umbriel.Diagnostic("warning", "x", str(included.real_path), 1)])
 
     monkeypatch.setattr(umbriel, "check", validate)
     outside = write(tmp_path / "noctalia" / "u.toml", "[colors]\n")
     p = write(tmp_path / "umbriel" / "config.toml", '[include]\nfiles = ["../noctalia/u.toml"]\n')
     os.symlink(p.parent, p.parent / "loop")
-    ok, _message = Config(p).validate({})
-    assert ok and str(outside) in seen["text"]
+    result = Config(p).check({})
+    # the file outside is validated as a copy (its own includes would point into the copy too) …
+    copy, text = seen["included"]
+    assert result.ok and text == "[colors]\n" and copy != outside and str(copy) in seen["text"]
+    # … and findings in it name the real file
+    assert result.diagnostics[0].file == str(outside)
 
 
 def test_backups_restore_to_the_right_file(tmp_path):

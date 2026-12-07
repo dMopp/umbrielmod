@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from . import runtime_overrides, umbriel
+from . import diagnostics, runtime_overrides, testdrive, umbriel
 from .config import Config, TomlFile, toml_literal
 from .diagnostics import Diagnostics, Located
 from .docs import Docs
@@ -32,10 +32,24 @@ class AppContext:
         self.show_diagnostic: Callable[[Located], None] = lambda item: None  # go to its option or line
         # the line that sets a key in a file, in the raw editor (file: real path, path: config path)
         self.show_location: Callable[[str, tuple], None] = lambda file, path: None
+        self.show_in_raw: Callable[[Located], None] = lambda item: None  # a finding's line in the raw editor
+        self.remove_key: Callable[[Located], None] = lambda item: None  # see removable_key
         # runtime overrides of the running compositor (`umbriel config set`): config path -> active value
         self.overrides: dict[tuple[str, ...], object] = {}
         self.changed_only = False  # schema pages show only options that differ from the default
+        # Umbriel Test Drive: the build edited for (None: the system Umbriel) and the
+        # configuration of the system Umbriel to go back to
+        self.build = None
+        self.system_config = cfg.main.path if cfg is not None else None
         self._overrides_listeners: list[Callable[[], None]] = []
+
+    @property
+    def live(self) -> bool:
+        """Edits can be tried on the running compositor (previews, `config set`):
+        not while editing a test build's config copy from the normal session,
+        which the running system Umbriel never reads; but in the test session of
+        a build, whose compositor is that build running on the copy."""
+        return not umbriel.using_build() or umbriel.in_test_session()
 
     # ----------------------------------------------------------------- lazy data
 
@@ -67,6 +81,8 @@ class AppContext:
             self._saved_listeners.remove(callback)
 
     def saved(self, result) -> None:
+        if self.build is not None:  # its session file takes the copy's autostart list as it is now
+            testdrive.write_session_config(self.build)
         for cb in list(self._saved_listeners):
             cb(result)
 
@@ -90,6 +106,20 @@ class AppContext:
             cb()
         return True
 
+    def removable_key(self, item: Located) -> TomlFile | None:
+        """The file to remove the key of a finding from with "Remove key", None when that is not safe.
+
+        See :func:`diagnostics.removable`; the file must also be loaded, valid TOML and
+        without text typed in the raw editor that is not saved yet."""
+        if not item.diag.file or item.path is None:
+            return None
+        tf = self.cfg.file_for(item.diag.file)
+        if tf is None or tf.error is not None or tf.real_path in self.cfg.dirty_raw():
+            return None
+        if not diagnostics.removable(item, tf.as_string()) or not tf.has(tuple(item.path)):
+            return None
+        return tf
+
     # ----------------------------------------------------------------- runtime overrides
 
     def on_overrides(self, callback: Callable[[], None]) -> None:
@@ -112,6 +142,8 @@ class AppContext:
     def refresh_overrides(self) -> bool:
         """Ask the running compositor for its overrides (a few ms; none without
         a compositor). Called on start, after saving and on request, never polled."""
+        if not self.live:  # those of the running system Umbriel do not apply to a build's config copy
+            return self.set_overrides({})
         sections = self.schema.sections() if self.schema is not None else []
         return self.set_overrides(umbriel.overrides(sections))
 
@@ -138,6 +170,10 @@ class AppContext:
 
     def try_value(self, path: tuple, value) -> bool:
         """Apply a value to the running compositor only (`umbriel config set`), without saving it."""
+        if not self.live:
+            self.toast(_("Live previews and temporary changes act on the running Umbriel; "
+                         "they are off while editing for a test build."))
+            return False
         ok, message = umbriel.set_override(path, toml_literal(value))
         self.refresh_overrides()
         if ok:

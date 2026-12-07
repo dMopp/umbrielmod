@@ -18,6 +18,42 @@ that section into the next version.
   workflow builds the flake package on every pull request, so a change that
   breaks the Nix build (and its sandboxed test run) is caught before it is
   merged.
+- **Umbriel Test Drive, phase 1 (Nix).** A new page, hidden until *Menu →
+  Show Umbriel Test Drive* is turned on, builds an upstream pull request,
+  branch or commit of Umbriel: the ref is pinned to its full commit SHA (with
+  title, author, state and a diff link from GitHub when it can be reached),
+  built with `nix build --out-link` in the background with a log and *Cancel*,
+  and kept as a garbage-collector root until it is removed. Each build gets a
+  writable copy of the whole configuration, includes included (in a thread,
+  never into itself, refused for a directory far larger than a configuration).
+  Each build
+  gets a start script, so a TTY only needs its short path
+  (`~/.local/share/umbrielmod/builds/<id>/start`); it starts the build on
+  that copy with its own state, log and D-Bus session (nothing is ever started
+  by UmbrielMod). The programs the configuration autostarts each get a switch
+  (all off at first, kept in `build.json`); the test session loads a small
+  session file that includes the copy and sets only the chosen ones, so the
+  copy keeps its full list. The session also opens UmbrielMod, always the one
+  that wrote the start script (by its absolute path, set by the Nix wrapper
+  and install.sh as `UMBRIELMOD_EXE`, and first on the session's `PATH` for
+  launchers; the script starts nothing when it is gone), and brings its
+  window to the front once it is mapped (`msg window-focus`, one more look a
+  few seconds later in case an autostart program took the focus), which then
+  edits the copy with the build's schema and treats the build as the running
+  compositor: previews, *Try*, temporary changes and *Keep these display
+  settings?* act on it, and switching back is only possible by logging out.
+  UmbrielMod started in the session without its variable still recognises the
+  session by the compositor on its own display.
+  The page validates exactly what the session starts with the build, offers a
+  NixOS snippet for a pinned session entry and says when a pull request got
+  new commits (*Build new state…* looks it up, shows it and asks right away),
+  was merged (into which branch, with *Build main…*) or was closed. Once a new
+  state is built, a toast offers to remove the older builds of it.
+- **Edit for a test build.** *Edit for* switches schema, validation and the
+  edited file to a build and its config copy, and back to the system Umbriel.
+  The schema cache now tells binaries apart, not only versions. Live previews,
+  temporary changes (`umbriel config set`) and *Keep these display settings?*
+  are off while editing for a build: they act on the running Umbriel.
 
 ### Changed
 
@@ -33,6 +69,15 @@ that section into the next version.
   in the AUR (yet). It now says what the README says – `git pull` in the clone,
   then `makepkg -si` in `packaging/aur` – and names the installation
   "makepkg (PKGBUILD)" instead of "pacman (AUR)".
+- Validating before saving now also checks unsaved edits of a file that is
+  included by another file outside the config directory; that include
+  pointed at the file on disk instead of the edited copy.
+- The scratch copy for validating before saving no longer copies version
+  control, caches, backups, `nix build` out-links or UmbrielMod's own data
+  directories when they lie in the config directory, and follows no link back
+  up the tree. A config directory holding far more than a configuration (over
+  5,000 files or 100 MB, e.g. `umbrielmod -c ~/config.toml`) is no longer
+  copied whole: saving warns that it could not validate and asks.
 - **Rule lists split by other tables keep their place.** A configuration with
   a `[[window_rule]]` (or any other `[[…]]` list) after other tables counted
   as unsaved right after loading, and saving an edit moved those entries up to
@@ -40,6 +85,17 @@ that section into the next version.
   a list as one block; UmbrielMod now makes the edit on the file's own text
   instead, so only the changed lines differ, and falls back to tomlkit's text
   only when that would give a different configuration.
+- **Every finding a page's badge counts can be found on that page.** Umbriel
+  also reports keys the bundled schema does not know (`unknown key
+  output.HDMI-A-1.render_scale`, keys only a newer or patched Umbriel reads).
+  Such keys have no row, so on the Outputs, Window rules, Layer rules,
+  Keybinds and Effects pages the badge counted a finding the page did not
+  show. Each page now lists findings without a row of their own at the top,
+  under *Problems Umbriel reports*, with severity, key and file:line, *Edit*
+  (the line in the raw editor) and, for a plain key Umbriel calls unknown,
+  *Remove key* (one undo step, written when saving). A rule with such a key
+  also carries the warning marker, and so do read-only entries from included
+  files.
 
 ## [0.7.0] - 2026-12-05
 

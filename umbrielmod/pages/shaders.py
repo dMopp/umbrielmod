@@ -18,6 +18,7 @@ from ..docs import DOCS_SITE, section_url
 from ..i18n import N_, _
 from ..widgets import (
     AnimatedPicture,
+    ProblemsGroup,
     color_swatches,
     doc_button,
     esc,
@@ -27,6 +28,7 @@ from ..widgets import (
     precise_digits,
     rgba_from_string,
     rgba_to_string,
+    update_diagnostics,
 )
 from .schema_page import MapGroup, leaf_groups
 
@@ -127,11 +129,27 @@ class ShadersPage(Gtk.Box):
         switcher = Adw.InlineViewSwitcher(stack=self.stack, halign=Gtk.Align.CENTER, margin_top=8, margin_bottom=4)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(switcher)
+        # findings of [effects] keys no row of the views shows (unknown keys, say), above all three views
+        self.problems = ProblemsGroup(ctx, ("effects",))
+        self._problems_clamp = Adw.Clamp(child=self.problems, maximum_size=600, tightening_threshold=400,
+                                         margin_start=12, margin_end=12, margin_top=6, margin_bottom=6,
+                                         visible=False)
+        box.append(self._problems_clamp)
         box.append(self.stack)
         self.stack.set_vexpand(True)
+        self._root = box
         self.nav.add(Adw.NavigationPage(title=_("Effects & shaders"), tag="root", child=box))
         if not shaders.installed():
             self.stack.set_visible_child_name("catalog")
+        self._update_problems()
+
+    def _update_problems(self):
+        self.problems.update(self._root)  # the rows of the three views (a pushed preset page comes and goes)
+        self._problems_clamp.set_visible(self.problems.get_visible())
+
+    def update_diagnostics(self):
+        update_diagnostics(self.ctx, self)
+        self._update_problems()
 
     def refresh(self):
         self.installed_page.refresh()
@@ -140,12 +158,17 @@ class ShadersPage(Gtk.Box):
         page = self.nav.get_visible_page()
         if hasattr(page, "refresh"):
             page.refresh()
+        self._update_problems()
 
     # ----------------------------------------------------------------- operations
 
     def preview(self, effect: shaders.Effect):
         from .preview_window import PreviewWindow
 
+        if not self.ctx.live:
+            self.ctx.toast(_("Live previews and temporary changes act on the running Umbriel; "
+                             "they are off while editing for a test build."))
+            return
         PreviewWindow.show(self.ctx, effect, self.window)
 
     def show_detail(self, effect: shaders.Effect):

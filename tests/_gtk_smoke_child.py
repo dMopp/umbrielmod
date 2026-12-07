@@ -467,6 +467,19 @@ def check_outputs_confirm(work: Path) -> None:
     save()
     assert win.get_visible_dialog() is None and len(saves) == count + 2
 
+    # editing for a test build: the running Umbriel never reads the copy, nothing to confirm or revert
+    using_build = umbriel.using_build
+    umbriel.using_build = lambda: True
+    try:
+        ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 1.75)
+        save()
+        assert "scale = 1.75" in cfg_path.read_text() and len(saves) == count + 3
+        spin(400)
+        assert win.get_visible_dialog() is None and page._timer == 0 and page._changes is None
+        assert "scale = 1.75" in cfg_path.read_text()
+    finally:
+        umbriel.using_build = using_build
+
     # closing the window during the countdown removes the timer and the listeners
     ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 1.0)
     save()
@@ -956,8 +969,8 @@ def check_diagnostics(work: Path) -> None:
     (icon,) = warnings_of(mod_row)
     assert icon.has_css_class("warning") and "ignoring general.mod_key" in icon.get_tooltip_text()
     assert "ignoring general.mod_key" in mod_row.get_subtitle()
-    assert page._problems.get_visible() and len(page._problem_rows) == 1
-    assert "unknown key general.bogus" in page._problem_rows[0].get_title()
+    assert page._problems.get_visible() and len(page._problems.rows) == 1
+    assert "unknown key general.bogus" in page._problems.rows[0].get_title()
     # a finding from an included file names the file
     go("layout")
     gap_row = find_option_row(win._pages["layout"], ("layout", "gap"))
@@ -1025,11 +1038,9 @@ def check_diagnostics(work: Path) -> None:
     spin(300)
     assert outcome == [False, False] and win.current_page_id() == "raw"
     assert win._pages["raw"]._current() is ctx.cfg.main and cursor(win._pages["raw"]) == (3, 9)
-    # the problem list on the page goes there as well
+    # "Edit" in the problem list on the page goes there as well
     go("general")
-    button = next(w for w in descendants(win._pages["general"]._problem_rows[0])
-                  if isinstance(w, Gtk.Button) and w.get_label() == "Show")
-    button.emit("clicked")
+    win._pages["general"]._problems.rows[0].edit_button.emit("clicked")
     spin(300)
     assert win.current_page_id() == "raw" and cursor(win._pages["raw"]) == (3, 9)
 
@@ -1138,6 +1149,132 @@ def check_rule_markers(work: Path) -> None:
     wait_for(lambda: len(ctx.diagnostics) == 1)
     assert not marker(entries("layer_rule")[0]) and not win._row_of("layer_rule").badge.get_visible()
     assert win._row_of("window_rule").badge.get_visible()
+    win.close()
+    spin()
+
+
+ROWLESS_MAIN = ('[general]\nautostart = ["kitty"]\nbogus = 1\n\n'
+                '[output.HDMI-A-1]\nscale = 1.5\nrender_scale = 2\n\n'
+                '[[window_rule]]\nopacity = 7\nsupersample = 2\n[window_rule.match]\napp_id = "^foot$"\n\n'
+                '[[layer_rule]]\nsupersample = true\n[layer_rule.match]\nnamespace = "^bar$"\n')
+
+ROWLESS_SCHEMA = {"options": RULES_SCHEMA["options"] + [
+    {"path": "output", "type": "map"},
+    {"path": "output.<name>", "type": "table"},
+    {"path": "output.<name>.scale", "type": "float", "min": 0.25, "max": 4.0},
+]}
+
+
+def check_rowless_diagnostics(work: Path) -> None:
+    """Findings of keys without a row (keys only a newer or patched Umbriel knows) are listed on the
+    page whose badge counts them, with "Edit" and "Remove key"; a rule also carries a marker."""
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.diagnostics import render_path
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.umbriel import Diagnostic, Validation
+    from umbrielmod.widgets import find_option_row
+    from umbrielmod.window import MainWindow, page_for_section
+
+    def check(path: str) -> Validation:  # what an Umbriel without these keys says
+        if Path(path).parent.name != "umbriel":
+            return Validation([])
+        table, diags = "", []
+        for i, line in enumerate(Path(path).read_text().splitlines(), 1):
+            if line.startswith("["):
+                table = line.strip("[]")
+            elif line == "opacity = 7":
+                diags.append(Diagnostic("warning", "window_rule[0].opacity = 7 out of range, clamped to 1", path, i, 11))
+            elif line.split(" = ")[0] in ("bogus", "render_scale", "supersample"):
+                key = line.split(" = ")[0]
+                where = {"window_rule": "window_rule[0]", "layer_rule": "layer_rule[0]"}.get(table, table)
+                diags.append(Diagnostic("warning", f"unknown key {where}.{key}", path, i, 1))
+        return Validation(diags)
+
+    umbriel.check = check
+    umbriel.available = lambda: True
+    umbriel.layers = list
+    umbriel.outputs = list  # no monitor connected: HDMI-A-1 is a kept output
+    cfg_path = work / "rowless" / "umbriel" / "config.toml"
+    cfg_path.parent.mkdir(parents=True)
+    cfg_path.write_text(ROWLESS_MAIN)
+    ctx = AppContext(Config(cfg_path), Schema(ROWLESS_SCHEMA), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest.rowless",
+                          flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    toasts: list[str] = []
+    win.toast = toasts.append
+    win.present()
+    wait_for(lambda: len(ctx.diagnostics) == 5)
+
+    def go(pid: str):
+        win.sidebar.select_row(win._row_of(pid))
+        spin()
+        page = win._pages[pid]
+        return page, (page._problems if pid == "general" else page.problems)
+
+    def listed(group) -> list[str]:
+        return [render_path(it.path) for it in group.items]
+
+    def counts_match(pid: str) -> None:
+        """The badge counts what the page shows: each finding at its row or in the list above."""
+        page, group = go(pid)
+        counted = [it for it in ctx.diagnostics if page_for_section(it.section) == pid]
+        badge = win._row_of(pid).badge
+        assert badge.get_visible() == bool(counted) and (not counted or badge.get_label() == str(len(counted))), pid
+        for it in counted:
+            at_row = find_option_row(page, it.path, it.file) is not None
+            assert at_row != (it in group.items), (pid, it)
+        assert group.get_visible() == bool(group.rows)
+
+    for pid in ("general", "outputs", "window_rule", "layer_rule"):
+        counts_match(pid)
+    assert listed(go("general")[1]) == ["general.bogus"]
+    assert listed(go("outputs")[1]) == ["output.HDMI-A-1.render_scale"]
+    assert listed(go("layer_rule")[1]) == ["layer_rule[0].supersample"]
+    page, group = go("window_rule")
+    assert listed(group) == ["window_rule[0].supersample"]  # opacity has its row in the rule
+    assert win._row_of("window_rule").badge.get_label() == "2"
+    (row,) = group.rows
+    assert "unknown key window_rule[0].supersample" in row.get_title()
+    assert "Warning" in row.get_subtitle() and "window_rule[0].supersample" in row.get_subtitle()
+    assert "config.toml:11" in row.get_subtitle()
+    # the rule itself shows it too: a marker on the collapsed entry
+    (entry,) = [r for r in page.group._rows if isinstance(r, Adw.ExpanderRow)]
+    assert not entry.get_expanded() and entry.diag_marker.get_visible()
+    marks = [i for i in descendants(entry.diag_marker) if isinstance(i, Gtk.Image)]
+    assert any("supersample" in (i.get_tooltip_text() or "") for i in marks)
+
+    # "Edit" goes to the line in the raw editor
+    _page, outputs = go("outputs")
+    (out_row,) = outputs.rows
+    out_row.edit_button.emit("clicked")
+    spin(300)
+    raw = win._pages["raw"]
+    it = raw.buffer.get_iter_at_mark(raw.buffer.get_insert())
+    assert win.current_page_id() == "raw" and raw._current() is ctx.cfg.main and it.get_line() + 1 == 7
+
+    # "Remove key": one undo step through the usual edit; the list and the badge follow Umbriel's next check
+    page, group = go("window_rule")
+    assert group.rows[0].remove_button is not None
+    group.rows[0].remove_button.emit("clicked")
+    assert toasts[-1] == "window_rule[0].supersample removed – Undo brings it back", toasts
+    assert "supersample = 2" not in ctx.cfg.main.as_string() and ctx.cfg.dirty
+    assert "opacity = 7" in ctx.cfg.main.as_string() and 'app_id = "^foot$"' in ctx.cfg.main.as_string()
+    wait_for(lambda: len(ctx.diagnostics) == 4)
+    assert not win._pages["window_rule"].problems.get_visible()
+    assert win._row_of("window_rule").badge.get_label() == "1"
+    counts_match("window_rule")
+    win.undo()
+    assert "supersample = 2" in ctx.cfg.main.as_string()
+    wait_for(lambda: len(ctx.diagnostics) == 5)
+    page, group = go("window_rule")
+    assert listed(group) == ["window_rule[0].supersample"] and win._row_of("window_rule").badge.get_label() == "2"
+    # nothing written before saving
+    assert cfg_path.read_text() == ROWLESS_MAIN
     win.close()
     spin()
 
@@ -1687,6 +1824,366 @@ def check_global_search(work: Path) -> None:
     spin(200)
     assert not ctx.changed_only and not win._row_of("general").changed_count.get_visible()
     assert is_shown(find_option_row(win._pages["general"], ("general", "autostart")), win._pages["general"])
+    win.close()
+    spin()
+
+
+TD_SHA = "0123456789abcdef0123456789abcdef01234567"
+TD_SHA2 = "fedcba9876543210fedcba9876543210fedcba98"
+
+FAKE_UMBRIEL = """\
+#!{python}
+import json, sys
+args = sys.argv[1:]
+if args == ["--version"]:
+    print("umbriel 0.1.0")
+elif args[:2] == ["config", "schema"]:
+    print({schema})
+elif args[:2] == ["config", "validate"]:
+    print(json.dumps({{"valid": True, "diagnostics": []}}))
+elif args[:2] == ["msg", "--help"]:
+    print("")
+else:
+    sys.exit(2)
+"""
+
+TD_FAKE_NIX = """\
+#!{python}
+import os, sys, time
+args = sys.argv[1:]
+print("building", args[args.index("build") + 1], flush=True)
+for n in range(600):
+    print(f"[{{n}}/600] compiling src/thing{{n}}.cpp", flush=True)
+    time.sleep(0.1)
+"""
+
+
+def fake_umbriel(path: Path, schema: dict) -> Path:
+    import json
+    import sys
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(FAKE_UMBRIEL.format(python=sys.executable, schema=repr(json.dumps(schema))))
+    path.chmod(0o755)
+    return path
+
+
+def test_drive_setup(work: Path):
+    """A system Umbriel and two finished test builds (one built, one failed), all fake."""
+    import os
+    import sys
+
+    from umbrielmod import testdrive, umbriel
+    from umbrielmod.config import Config
+
+    os.environ["XDG_DATA_HOME"] = str(work / "data")
+    system = fake_umbriel(work / "system" / "umbriel", RESTART_SCHEMA)
+    umbriel.BINARY = str(system)
+    build_schema = {"options": RESTART_SCHEMA["options"] + [{"path": "layout.new_option", "type": "int",
+                                                               "default": 2}]}
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text('[layout]\ngap = 3\n\n[include]\nfiles = ["extra.toml"]\n')
+    (cfg_path.parent / "extra.toml").write_text('[general]\nxwayland = false\nautostart = ["waybar", "mako"]\n')
+    meta = testdrive.Meta(title="Add layout.new_option", author="alice", state="open", base="main",
+                          url=f"{testdrive.REPO_URL}/pull/753", diff_url=f"{testdrive.REPO_URL}/pull/753/files")
+    ok = testdrive.new_build(testdrive.Ref("pr", "753"), TD_SHA, meta)
+    store = work / "store" / "abc-umbriel-0.1.0"
+    fake_umbriel(store / "bin" / "umbriel", build_schema)
+    ok.result.symlink_to(store)
+    testdrive.copy_config(ok, Config(cfg_path))
+    ok.log_path.write_text("building github:noctalia-dev/umbriel/" + TD_SHA + "\n")
+    ok._finish(0)
+    failed = testdrive.new_build(testdrive.Ref("branch", "main"), TD_SHA2,
+                                 testdrive.Meta(title="Merge branch 'main'", author="bob"))
+    failed.log_path.write_text("error: builder for '/nix/store/x-umbriel.drv' failed with exit code 1\n")
+    failed._finish(1)
+    bindir = work / "bin"
+    bindir.mkdir()
+    (bindir / "nix").write_text(TD_FAKE_NIX.format(python=sys.executable))
+    (bindir / "nix").chmod(0o755)
+    os.environ["PATH"] = f"{bindir}{os.pathsep}{os.environ['PATH']}"
+    return cfg_path, ok, failed
+
+
+def check_test_drive(work: Path) -> None:
+    """#19: the hidden Test Drive page, a build with log and cancel, “Edit for” a build and back."""
+    from umbrielmod import settings, testdrive, umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.pages import testdrive as page_mod
+    from umbrielmod.schema import Schema
+    from umbrielmod.widgets import find_option_row
+    from umbrielmod.window import MainWindow
+
+    cfg_path, ok, failed = test_drive_setup(work)
+    real_text = cfg_path.read_text()
+    testdrive.news = lambda build, **kw: testdrive.News(new_head=TD_SHA2) if build.kind == "pr" else testdrive.News()
+    testdrive.resolve = lambda ref, **kw: TD_SHA2
+    testdrive.metadata = lambda ref, sha, **kw: testdrive.Meta(title="Faster blur", author="carol", state="draft",
+                                                               base="main", diff_url="https://example.invalid")
+    ctx = AppContext(Config(cfg_path), Schema.load(), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    win.present()
+    spin(300)
+
+    # ---- hidden by default, shown from the menu (and remembered)
+    row = win._row_of("testdrive")
+    assert not row.get_visible() and settings.get(testdrive.SETTING) is None
+    assert not any(e.page == "testdrive" for e in win._search_index())
+    win.activate_action("win.show-test-drive", None)
+    spin()
+    assert row.get_visible() and settings.get(testdrive.SETTING) is True
+    assert win.current_page_id() == "testdrive"
+    page = win._pages["testdrive"]
+    assert isinstance(page, page_mod.TestDrivePage)
+
+    # ---- the list: the built one with its start command and news, the failed one
+    rows = [r for r in page._build_rows if isinstance(r, Adw.ExpanderRow)]
+    assert [r.get_title() for r in rows][0:2] in (
+        ["PR #753 (0123456): Add layout.new_option", "main (fedcba9): Merge branch 'main'"],
+        ["main (fedcba9): Merge branch 'main'", "PR #753 (0123456): Add layout.new_option"]), rows
+    built = next(r for r in rows if r.get_title().startswith("PR #753"))
+    texts = [w.get_label() for w in descendants(built) if isinstance(w, Gtk.Label) and w.get_label()]
+    # on a TTY nothing can be pasted: the short path of the build's start script, the command it runs below
+    assert ok.start_script.is_file() and ok.start_path() in texts, texts
+    command = ok.start_command()
+    assert f"It runs: {command}" in texts, texts
+    assert "dbus-run-session" in command and f"-c {ok.session_config}" in command and " -s " in command
+    # autostart: a switch per program of the configuration, all off; the choice goes to build.json
+    # and the session file, the copy keeps its list
+    switches = [r for r in descendants(built) if isinstance(r, Adw.SwitchRow)]
+    assert [(r.get_title(), r.get_active()) for r in switches] == [("waybar", False), ("mako", False)]
+    switches[1].set_active(True)
+    assert testdrive.get_build(ok.id).autostart == ["mako"]
+    assert 'autostart = ["mako"]' in ok.session_config.read_text()
+    switches[1].set_active(False)
+    switches[0].set_active(True)
+    assert testdrive.get_build(ok.id).autostart == ["waybar"]
+    assert 'autostart = ["waybar", "mako"]' in (ok.config_dir / "extra.toml").read_text()
+    wait_for(lambda: any("new commits (now fedcba9)" in t for t in
+                         [w.get_label() for w in descendants(built) if isinstance(w, Gtk.Label)]))
+    titles = [r.get_title() for r in descendants(built) if isinstance(r, Adw.ButtonRow)]
+    assert titles == ["Check configuration", "Edit for this build", "Session entry for NixOS", "Show log",
+                      "Remove"], titles
+    broken = next(r for r in rows if r.get_title().startswith("main"))
+    assert "Build failed" in broken.get_subtitle()
+    titles = [r.get_title() for r in descendants(broken) if isinstance(r, Adw.ButtonRow)]
+    assert titles == ["Build again", "Show log", "Remove"], titles
+
+    # ---- news: build the new state right away (looked up, shown above, then the question)
+    asked = []
+    win._ask = lambda heading, body, responses, on_response, **kw: asked.append((heading, body)) or \
+        on_response(responses[0][0])
+    new_state = next(b for b in descendants(built) if isinstance(b, Gtk.Button) and b.get_label() == "Build new state…")
+    new_state.emit("clicked")
+    wait_for(lambda: asked)
+    assert asked[0][0] == "Build Pull request #753?" and "carol" in asked[0][1] and TD_SHA2[:12] in asked[0][1], asked
+    assert page.preview.get_visible() and page.p_commit.get_subtitle() == TD_SHA2
+    assert page.entry.get_text() == "#753" and page._watched is None  # cancelled: nothing built
+    # merged: says where the changes are now and offers that branch, no new state without a new head
+    merged = Adw.ActionRow()
+    page._show_news(merged, ok, testdrive.News(state="merged", base="main"))
+    labels = [b.get_label() for b in descendants(merged) if isinstance(b, Gtk.Button)]
+    assert merged.get_title() == "The pull request was merged into main; its changes are in main now."
+    assert labels == ["Build main…"], labels
+    closed = Adw.ActionRow()
+    page._show_news(closed, ok, testdrive.News(state="closed"))
+    assert closed.get_visible() and not [b for b in descendants(closed) if isinstance(b, Gtk.Button)]
+    # after building a new state: removing the older one is offered, never done unasked
+    toasts = []
+    win.toasts.add_toast = toasts.append
+    newer = testdrive.Build(id="pr-753-fedcba9", kind="pr", ref="753", sha=TD_SHA2)
+    toast = page._offer_removing(newer, [ok])
+    assert toasts == [toast] and toast.get_title() == "PR #753 (fedcba9) is built. Remove the older build PR #753 (0123456)?"
+    assert testdrive.get_build(ok.id) is not None
+    asked.clear()
+    toast.emit("button-clicked")
+    assert asked and asked[0][0] == "Remove PR #753 (0123456)?", asked
+    assert testdrive.get_build(ok.id) is not None  # answered Cancel
+    del win.toasts.add_toast
+    page.entry.set_text("")
+    page.preview.set_visible(False)
+
+    # ---- look up, warning, confirmation, build with log, cancel
+    page.entry.set_text("#9")
+    page.look_up()
+    wait_for(lambda: page.preview.get_visible())
+    assert page.p_warning.get_title() == "This runs code from carol with your user rights."
+    assert page.p_commit.get_subtitle() == TD_SHA2 and page.p_state.get_subtitle() == "Draft"
+    asked = []
+    win._ask = lambda heading, body, responses, on_response, **kw: asked.append((heading, body)) or \
+        on_response(responses[-1][0])
+    # preparing fails (a config directory far too large): an error dialog, nothing left behind
+    errors = []
+    win.error_dialog = lambda heading, body, **kw: errors.append((heading, body))
+    real_prepare = testdrive.prepare_build
+
+    def too_large(*args):
+        raise testdrive.TestDriveError("/home/x holds more than a configuration")
+    testdrive.prepare_build = too_large
+    page.build_btn.emit("clicked")
+    wait_for(lambda: errors)
+    assert errors == [("Cannot build", "/home/x holds more than a configuration")], errors
+    assert page.build_btn.get_sensitive() and not page.progress.get_visible() and not page._preparing
+    testdrive.prepare_build = real_prepare
+    asked.clear()
+    page.build_btn.emit("clicked")
+    assert asked and asked[0][0] == "Build Pull request #9?" and "carol" in asked[0][1], asked
+    # the configuration is copied in a thread: the window stays responsive, Build is locked meanwhile
+    assert page.progress.get_visible() and not page.build_btn.get_sensitive()
+    assert page.bar.get_text() == "Copying your configuration for Pull request #9"
+    wait_for(lambda: page._watched is not None)
+    assert page.build_btn.get_sensitive() and not page._preparing
+    building = page._watched.build
+    assert building.config.is_file() and (building.config_dir / "extra.toml").is_file()
+    wait_for(lambda: "compiling" in page.log_view.get_buffer().get_property("text"))
+    assert testdrive.get_build(building.id).running()
+    page.cancel_btn.emit("clicked")
+    wait_for(lambda: not page.progress.get_visible(), timeout=20)
+    assert testdrive.get_build(building.id).status == "cancelled"
+    assert not testdrive.get_build(building.id).running()
+
+    # ---- check the config copy with the build
+    page.check(ok)
+    wait_for(lambda: asked[-1][0] == "PR #753 (0123456) accepts the configuration")
+
+    # ---- edit for the build: its schema, its config copy; live features off; then back
+    win.edit_for(testdrive.get_build(ok.id))
+    spin(300)
+    new = MainWindow._current
+    assert new is not win and new.ctx.build.id == ok.id and umbriel.using_build()
+    assert new.ctx.cfg.main.path == ok.config and not new.ctx.live
+    assert "layout.new_option" in new.ctx.schema.options
+    assert new.build_banner.get_revealed() and "PR #753" in new.build_banner.get_title()
+    assert new.current_page_id() == "testdrive"
+    assert new._pages["testdrive"].edit_for.get_selected() == 1
+    assert not new.ctx.try_value(("layout", "gap"), 9)  # never reaches the running compositor
+    new.sidebar.select_row(new._row_of("layout"))
+    spin()
+    gap = find_option_row(new._pages["layout"], ("layout", "gap"))
+    assert gap is not None and find_option_row(new._pages["layout"], ("layout", "new_option")) is not None
+    new.ctx.set(new.ctx.cfg.main, ("layout", "gap"), 11)
+    assert new.save()
+    assert "gap = 11" in ok.config.read_text() and cfg_path.read_text() == real_text
+    assert 'autostart = ["waybar"]' in ok.session_config.read_text()  # rewritten on save, choice kept
+    with_remove = []
+    new._ask = lambda heading, body, responses, on_response, **kw: with_remove.append(heading) or \
+        on_response(responses[-1][0])
+    new_page = new._pages["testdrive"]
+    new_page.remove(testdrive.get_build(ok.id))  # refused while it is edited for
+    assert ok.path.exists()
+    new.build_banner.emit("button-clicked")
+    spin(300)
+    back = MainWindow._current
+    assert back is not new and back.ctx.build is None and not umbriel.using_build()
+    assert back.ctx.cfg.main.path == cfg_path and back.ctx.live and not back.build_banner.get_revealed()
+    assert "layout.new_option" not in back.ctx.schema.options
+    # ---- remove it
+    removed = []
+    back._ask = lambda heading, body, responses, on_response, **kw: removed.append(heading) or \
+        on_response(responses[-1][0])
+    back._pages["testdrive"].remove(testdrive.get_build(ok.id))
+    assert removed == ["Remove PR #753 (0123456)?"] and not ok.path.exists()
+    assert (work / "store" / "abc-umbriel-0.1.0" / "bin" / "umbriel").exists()  # the link went, not the store
+    assert cfg_path.read_text() == real_text
+    back.close()
+    spin()
+
+
+def check_test_session(work: Path) -> None:
+    """UmbrielMod started by a build's start script: it edits for that build, live on it, and cannot leave."""
+    import os
+
+    from umbrielmod import __main__ as app_mod
+    from umbrielmod import preview, testdrive, umbriel
+    from umbrielmod.window import MainWindow
+
+    cfg_path, ok, _failed = test_drive_setup(work)
+    real_text = cfg_path.read_text()
+    msgs = work / "msgs"
+    # the build answers `msg`, `outputs` and `config-replace` itself: it is this session's compositor
+    store = work / "store" / "abc-umbriel-0.1.0"
+    fake_umbriel(store / "bin" / "umbriel", {"options": RESTART_SCHEMA["options"] + [
+        {"path": "layout.new_option", "type": "int", "default": 2}]})
+    script = (store / "bin" / "umbriel").read_text()
+    focus = work / "focused"
+    script = script.replace(
+        "import json, sys", f"import json, os, sys\nopen({str(msgs)!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')", 1)
+    # its windows: the one of UmbrielMod (its parent process); the focus moves with `msg window-focus`
+    script = script.replace("else:\n    sys.exit(2)", f"""\
+elif args == ["subscribe", "windows"]:
+    print(json.dumps({{"event": "windows", "data": [{{"id": "w7", "app_id": "io.github.umbrielmod",
+                                                     "pid": os.getppid(), "focused": True}}]}}), flush=True)
+elif args == ["focused-window", "--json"]:
+    print(json.dumps({{"id": open({str(focus)!r}).read()}}) if os.path.exists({str(focus)!r}) else "null")
+elif args[:2] == ["msg", "window-focus"]:
+    open({str(focus)!r}, "w").write(args[2])
+else:
+    sys.exit(2)""", 1)
+    (store / "bin" / "umbriel").write_text(script)
+    testdrive.FOCUS_FOLLOW_UP = 0.3
+
+    # a variable that names no build: an error, never the real configuration
+    os.environ[testdrive.SESSION_ENV] = str(work / "nothing")
+    os.environ[testdrive.AUTOSTART_ENV] = "1"
+    app = app_mod.App(cfg_path)
+    app._lang_set = True  # as with --lang: English, whatever the system language
+    app.register(None)
+    app.activate()
+    spin(300)
+    status = next(w for w in descendants(app.get_active_window()) if isinstance(w, Adw.StatusPage))
+    assert status.get_title() == "UmbrielMod cannot start" and "cannot be read" in status.get_description(), \
+        (status.get_title(), status.get_description())
+    assert not umbriel.in_test_session()
+    app.get_active_window().close()
+    spin()
+
+    assert testdrive.AUTOSTART_ENV not in os.environ and not focus.exists()  # nothing to bring forward
+
+    os.environ[testdrive.SESSION_ENV] = str(ok.path)
+    os.environ[testdrive.AUTOSTART_ENV] = "1"  # as `umbriel -s` of the start script starts it
+    app.activate()  # started again, now in the build's test session
+    spin(400)
+    # its window comes to the front through the build's IPC, looked at once more, then left alone
+    for _ in range(40):
+        if focus.exists():
+            break
+        spin(50)
+    spin(int(testdrive.FOCUS_FOLLOW_UP * 1000) + 400)
+    assert [line for line in msgs.read_text().splitlines() if "window-focus" in line] == ["msg window-focus w7"]
+    assert testdrive.AUTOSTART_ENV not in os.environ  # programs started from UmbrielMod do not inherit it
+    win = MainWindow._current
+    ctx = win.ctx
+    assert umbriel.in_test_session() and umbriel.session_binary() == str(ok.binary)
+    assert ctx.build.id == ok.id and ctx.cfg.main.path == ok.config and ctx.live
+    assert "layout.new_option" in ctx.schema.options
+    assert umbriel.running_config() == str(ok.session_config) and preview.is_active(ctx.cfg)
+    assert win.build_banner.get_revealed() and win.build_banner.get_title().startswith("Test session of PR #753")
+    assert not win.build_banner.get_button_label()
+    umbriel.msg("focus-left")
+    assert "msg focus-left" in msgs.read_text()  # talks to the build, the compositor of this session
+    # no way back from here
+    errors = []
+    win.error_dialog = lambda heading, body, **kw: errors.append(heading)
+    win.edit_for(None)
+    assert errors == ["Cannot switch in a test session"] and MainWindow._current is win
+    win.activate_action("win.show-test-drive", None) if not win._row_of("testdrive").get_visible() else None
+    win.sidebar.select_row(win._row_of("testdrive"))
+    spin()
+    page = win._pages["testdrive"]
+    assert not page.edit_for.get_sensitive() and page.edit_for.get_selected() == 1
+    built = next(r for r in page._build_rows if isinstance(r, Adw.ExpanderRow) and r.get_title().startswith("PR"))
+    titles = [r.get_title() for r in descendants(built) if isinstance(r, Adw.ButtonRow)]
+    assert "Edit for this build" not in titles, titles
+    # saving writes the copy, which this session's compositor loads through the session file
+    ctx.set(ctx.cfg.main, ("layout", "gap"), 12)
+    assert win.save()
+    assert "gap = 12" in ok.config.read_text() and cfg_path.read_text() == real_text
+    assert ok.session_config.is_file()
     win.close()
     spin()
 

@@ -40,9 +40,10 @@ def default_config_path() -> Path:
 
 def packaged_config() -> Path | None:
     """The file Umbriel falls back to without a user configuration: each
-    ``$XDG_CONFIG_DIRS/umbriel/config.toml``, then the packaged one."""
+    ``$XDG_CONFIG_DIRS/umbriel/config.toml``, then the one packaged with the
+    selected Umbriel (``umbriel.binary()``, which may be a test build)."""
     dirs = [Path(d) / "umbriel" for d in os.environ.get("XDG_CONFIG_DIRS", "/etc/xdg").split(":") if d]
-    binary = shutil.which(umbriel.BINARY)
+    binary = shutil.which(umbriel.binary())
     if binary:
         dirs.append(Path(os.path.realpath(binary)).parent.parent / "share" / "umbriel")
     data_dirs = [d for d in os.environ.get("XDG_DATA_DIRS", "").split(":") if d]
@@ -835,28 +836,80 @@ class Config:
             with tempfile.TemporaryDirectory(prefix="umbrielmod-") as tmp:
                 tmp = os.path.realpath(tmp)  # Umbriel reports resolved paths
                 root = Path(tmp) / "umbriel"
-                _copy_config_dir(src, root)
-                outside: dict[Path, Path] = {}  # edited files outside the config dir -> scratch copy
-                for real, text in overrides.items():
-                    rel = self._in_config_dir(Path(real), files)
-                    if rel is None:
-                        if not any(f.real_path == Path(os.path.realpath(real)) for f in files):
-                            continue  # a shader file outside: the config refers to it by its own path
-                        target = Path(tmp) / "outside" / str(len(outside)) / Path(real).name
-                        outside[Path(os.path.realpath(real))] = target
-                        text = _absolute_includes(text, self._linked_dir(Path(real), files), src, root)
-                    else:
-                        target = root / rel
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_text(text, encoding="utf-8")
-                self._pin_outside_includes(src, root, outside, files)
-                result = umbriel.check(str(root / self._in_config_dir(self.main.real_path, files)))
+                main, outside = self._write_copy(root, Path(tmp) / "outside", overrides, files)
+                result = umbriel.check(str(main))
                 for real, copy in outside.items():
                     result.replace_path(str(copy), str(real))
                 result.replace_path(str(root), str(src))
                 return result
+        except CopyTooLarge as exc:  # not validated; saving asks, as for warnings
+            message = _("Not validated: {reason}").format(reason=exc)
+            return umbriel.Validation([umbriel.Diagnostic("warning", message)], message)
         except OSError as exc:
             return umbriel.Validation([umbriel.Diagnostic("error", str(exc))], str(exc))
+
+    def _write_copy(self, root: Path, outside_dir: Path, overrides: dict[Path, str],
+                    files: tuple[TomlFile, ...], exclude: tuple[Path, ...] = ()) -> tuple[Path, dict[Path, Path]]:
+        """Copy the config directory to ``root`` (which must not exist yet) with
+        the texts of ``overrides`` written over it; the files of the
+        configuration outside the config directory go to ``outside_dir/<n>/``
+        (with their text from ``overrides`` or from disk). Includes are pinned
+        so the copy reads only itself. Returns the copy of the main file and
+        {real path outside: its copy}."""
+        src = self.dir
+        _copy_config_dir(src, root, exclude)
+        # every file outside the config dir is copied too (as on disk unless given), so the
+        # includes between them point into the copy and an edit of a nested one is seen
+        overrides = dict(overrides)
+        for f in files:
+            if f.real_path not in overrides and self._in_config_dir(f.real_path, files) is None:
+                try:
+                    overrides[f.real_path] = f.real_path.read_text(encoding="utf-8")
+                except (OSError, ValueError):
+                    continue  # a missing optional include stays missing
+        outside: dict[Path, Path] = {}  # files outside the config dir -> their copy
+        for real in overrides:
+            resolved = Path(os.path.realpath(real))
+            # a shader file outside is not listed: the config refers to it by its own path
+            if self._in_config_dir(Path(real), files) is None and any(f.real_path == resolved for f in files):
+                outside[resolved] = outside_dir / str(len(outside)) / Path(real).name
+        for real, text in overrides.items():
+            rel = self._in_config_dir(Path(real), files)
+            if rel is None:
+                target = outside.get(Path(os.path.realpath(real)))
+                if target is None:
+                    continue
+                # its includes: into the copy of the config dir, or the copy of another file outside
+                text = _absolute_includes(text, self._linked_dir(Path(real), files), src, root, outside)
+            else:
+                target = root / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        self._pin_outside_includes(src, root, outside, files)
+        return root / self._in_config_dir(self.main.real_path, files), outside
+
+    def copy_to(self, root: Path, exclude: tuple[Path, ...] = ()) -> Path:
+        """A complete, writable copy of the configuration as saved on disk in
+        ``root`` (which must not exist yet): the config directory, plus every
+        included file from outside it in ``root/outside/<n>/``, with the
+        includes pointing into the copy. Read-only sources (a link into
+        ``/etc/xdg`` or the Nix store) become regular, writable files.
+        Without a configuration of one's own the copy starts from the default
+        Umbriel would use. Unsaved edits are not part of it (use a freshly
+        loaded Config). ``exclude``: directories never to copy (see
+        ``_copy_config_dir``, which raises CopyTooLarge). Returns the copy of
+        the main file."""
+        files = tuple(self.files)
+        main, _outside = self._write_copy(root, root / "outside", {}, files, exclude)
+        if not main.exists():
+            main.parent.mkdir(parents=True, exist_ok=True)
+            main.write_text(self.main.text, encoding="utf-8")  # the packaged default, or empty
+        for directory, _dirs, names in os.walk(root):
+            for name in names:  # copies of read-only files must be editable
+                path = os.path.join(directory, name)
+                if not os.path.islink(path):
+                    os.chmod(path, (os.stat(path).st_mode & 0o777) | 0o600)
+        return main
 
     def validate(self, overrides: dict[Path, str] | None = None) -> tuple[bool, str]:
         """(ok, message) of `check`: warnings alone do not make it fail."""
@@ -1050,10 +1103,12 @@ def _include_tables(doc) -> list:
     return [inc] + ([opt] if isinstance(opt, dict) else [])
 
 
-def _absolute_includes(text: str, base: Path, src: Path | None = None, root: Path | None = None) -> str:
+def _absolute_includes(text: str, base: Path, src: Path | None = None, root: Path | None = None,
+                       outside: dict[Path, Path] | None = None) -> str:
     """``text`` with its relative includes made absolute against ``base``
     (for a copy that is validated somewhere else); includes into the config
-    dir ``src`` point at its scratch copy ``root``."""
+    dir ``src`` point at its scratch copy ``root``, includes of files in
+    ``outside`` (real path -> copy) at their copy."""
     try:
         doc = tomlkit.parse(text)
     except Exception:
@@ -1061,6 +1116,9 @@ def _absolute_includes(text: str, base: Path, src: Path | None = None, root: Pat
 
     def pinned(p: Path) -> Path:
         p = p if p.is_absolute() else Path(os.path.normpath(base / p))
+        copy = (outside or {}).get(Path(os.path.realpath(p)))
+        if copy is not None:
+            return copy
         inside = _below(p, src) if src is not None and root is not None else None
         return p if inside is None else root / inside
 
@@ -1071,28 +1129,101 @@ def _absolute_includes(text: str, base: Path, src: Path | None = None, root: Pat
     return doc.as_string()
 
 
-def _copy_config_dir(src: Path, root: Path) -> None:
-    """Scratch copy for validation. Skips what a config cannot need and what
-    would break copying (sockets, symlinks back to a parent directory)."""
+# A copy of the config directory (validation, Umbriel Test Drive) stops here:
+# a configuration is a few files, so more means the directory holds other
+# things too (`umbrielmod -c ~/config.toml` copies the home directory).
+COPY_MAX_FILES = 5000
+COPY_MAX_BYTES = 100 * 1024 * 1024
+
+# never part of a configuration: version control, caches, state, out-links of
+# `nix build` (whole store paths), backups, pictures, UmbrielMod's own files
+_COPY_SKIP_NAMES = frozenset({".git", ".hg", ".svn", ".jj", ".direnv", "__pycache__", "node_modules",
+                              ".cache", "cache", "state", ".umbrielmod-preview.toml"})
+_COPY_SKIP_PATTERNS = ("*.bak", "*.png", "*.gif", "*.jpg")
+_NIX_STORE = "/nix/store/"
+
+
+class CopyTooLarge(OSError):
+    """The config directory holds more than a configuration (COPY_MAX_FILES, COPY_MAX_BYTES)."""
+
+    def __init__(self, src: Path, where: str):
+        super().__init__(_("{dir} holds more than a configuration: over {files} files or {mb} MB, for example in "
+                           "{where}. Keep the configuration in a directory of its own.").format(
+            dir=src, files=COPY_MAX_FILES, mb=COPY_MAX_BYTES // (1024 * 1024), where=where))
+        self.src, self.where = src, where
+
+
+def _copy_config_dir(src: Path, root: Path, exclude: tuple[Path, ...] = ()) -> None:
+    """Copy the config directory to ``root`` (which must not exist yet).
+
+    Copies the whole directory, not only the files the configuration names:
+    Umbriel refers to files by paths in many places (includes, shaders,
+    scripts run by keybinds or autostart), so an unknown directory next to
+    ``config.toml`` may well be part of it. Left out is only what never is:
+    ``_COPY_SKIP_NAMES`` and ``_COPY_SKIP_PATTERNS``, sockets and dangling
+    links; ``root`` itself, the builds of the Test Drive and ``exclude``, also
+    when reached through a link, so a copy never copies itself; the XDG data,
+    state and cache directories when they lie in the config directory itself
+    (not when a link points into them: a shader directory may well be linked
+    in from ``~/.local/share``); and any directory holding one of them. Links
+    to directories are followed, except back to a directory being copied and
+    out-links of ``nix build`` (``result``, ``result-*``) into the Nix store.
+
+    Raises CopyTooLarge beyond COPY_MAX_FILES or COPY_MAX_BYTES, leaving the
+    partial copy for the caller to remove; unreadable files are skipped (the
+    validator reports what is really needed)."""
     if not src.is_dir():
         root.mkdir(parents=True)
         return
-    by_pattern = shutil.ignore_patterns("*.bak", "*.png", "*.gif", "*.jpg", ".git", ".umbrielmod-preview.toml")
+    from .testdrive import builds_dir  # no GTK, no config: a light import
 
-    def ignore(directory: str, names: list[str]) -> set[str]:
-        skip = set(by_pattern(directory, names))
-        here = os.path.realpath(directory)
+    src_real = os.path.realpath(src)
+    always = [os.path.realpath(path) for path in (root, builds_dir(), *exclude)]  # also through links
+    unlinked = []  # only where reached without a link
+    for path in (paths.data_home(), paths.state_home(), paths.cache_home()):
+        real = os.path.realpath(path)
+        if not (src_real == real or src_real.startswith(real + os.sep)):  # not where the config itself lies
+            unlinked.append(real)
+    by_pattern = shutil.ignore_patterns(*_COPY_SKIP_PATTERNS)
+    count = {"files": 0, "bytes": 0}
+
+    def related(real: str, avoid: list[str]) -> bool:
+        return any(real == a or real.startswith(a + os.sep) or a.startswith(real + os.sep) for a in avoid)
+
+    def copy_dir(directory: str, target: str, chain: tuple[str, ...], linked: bool) -> None:
+        os.makedirs(target, mode=0o700, exist_ok=True)
+        try:
+            names = sorted(os.listdir(directory))
+        except OSError:
+            return
+        skipped = set(by_pattern(directory, names)) | (_COPY_SKIP_NAMES & set(names))
         for name in names:
-            p = os.path.join(directory, name)
-            real = os.path.realpath(p)
-            if here == real or here.startswith(real + os.sep) or not (os.path.isfile(p) or os.path.isdir(p)):
-                skip.add(name)
-        return skip
+            path = os.path.join(directory, name)
+            real = os.path.realpath(path)
+            is_link = os.path.islink(path)
+            if name in skipped or related(real, always) or (not (linked or is_link) and related(real, unlinked)):
+                continue
+            if is_link and real.startswith(_NIX_STORE) and (name == "result" or name.startswith("result-")):
+                continue
+            if os.path.isdir(path):
+                if real in chain or any(c.startswith(real + os.sep) for c in chain):
+                    continue  # a link back to a directory being copied
+                copy_dir(path, os.path.join(target, name), (*chain, real), linked or is_link)
+            elif os.path.isfile(path):
+                try:
+                    size = os.stat(path).st_size
+                except OSError:
+                    continue
+                count["files"] += 1
+                count["bytes"] += size
+                if count["files"] > COPY_MAX_FILES or count["bytes"] > COPY_MAX_BYTES:
+                    raise CopyTooLarge(src, directory)
+                try:
+                    shutil.copyfile(path, os.path.join(target, name))
+                except OSError:
+                    pass
 
-    try:
-        shutil.copytree(src, root, ignore=ignore, copy_function=shutil.copyfile, ignore_dangling_symlinks=True)
-    except shutil.Error:
-        pass  # unreadable files: the validator reports whatever is really needed
+    copy_dir(str(src), str(root), (src_real,), False)
     for directory, _dirs, _files in os.walk(root):
         os.chmod(directory, 0o700)  # the source may be read-only (e.g. the Nix store)
 

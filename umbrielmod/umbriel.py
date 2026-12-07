@@ -8,26 +8,84 @@ import re
 import select
 import shutil
 import socket
+import struct
 import subprocess
 import time
 from dataclasses import dataclass, field
 
+# The installed ("system") Umbriel: the running compositor and everything that
+# talks to it (IPC, `msg`, outputs, previews) uses this one – except in the
+# test session of a build, where the build itself is the compositor.
 BINARY = "umbriel"
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+
+# An Umbriel build (Umbriel Test Drive) whose schema and validation are used
+# instead of the system Umbriel's; None for the system Umbriel.
+_build_binary: str | None = None
+# Inside the test session of a build (UmbrielMod started by its start script):
+# the config file that compositor was started with; None everywhere else.
+_session_config: str | None = None
 
 
 class UmbrielError(RuntimeError):
     pass
 
 
+def binary() -> str:
+    """The Umbriel used for the schema, validation and the list of actions."""
+    return _build_binary or BINARY
+
+
+def use_binary(path: str | None) -> None:
+    """Use the Umbriel at ``path`` for schema and validation (None: the system
+    Umbriel again). The running compositor is never switched."""
+    global _build_binary, _mode_keywords
+    _build_binary = str(path) if path else None
+    _mode_keywords = None  # asked of the other binary
+
+
+def using_build() -> bool:
+    """Schema and validation come from a test build, not the system Umbriel."""
+    return _build_binary is not None
+
+
+def enter_test_session(path: str, config: str) -> None:
+    """This process runs in the test session of the build at ``path`` (its
+    ``umbriel``), whose compositor was started with ``config``: the build is
+    used for everything, talking to the running compositor included."""
+    global _session_config
+    use_binary(path)
+    _session_config = str(config)
+
+
+def in_test_session() -> bool:
+    return _session_config is not None
+
+
+def leave_test_session() -> None:
+    """The system Umbriel again (for tests: a real test session lasts as long as the process)."""
+    global _session_config
+    _session_config = None
+    use_binary(None)
+
+
+def session_binary() -> str:
+    """The Umbriel of the running compositor this process talks to."""
+    return _build_binary if _session_config is not None and _build_binary else BINARY
+
+
 def available() -> bool:
-    return shutil.which(BINARY) is not None
+    return shutil.which(binary()) is not None
 
 
-def _run(*args: str, timeout: float = 10.0) -> subprocess.CompletedProcess[str]:
+def _run(*args: str, timeout: float = 10.0, system: bool = False,
+         program: str | None = None) -> subprocess.CompletedProcess[str]:
+    """Run Umbriel's CLI: the selected binary, the running compositor's with
+    ``system`` (to talk to it), or ``program``."""
+    cmd = program or (session_binary() if system else binary())
     try:
         return subprocess.run(
-            [BINARY, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
+            [cmd, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise UmbrielError(str(exc)) from exc
@@ -35,6 +93,17 @@ def _run(*args: str, timeout: float = 10.0) -> subprocess.CompletedProcess[str]:
 
 def version() -> str:
     return _run("--version").stdout.strip()
+
+
+def binary_key() -> str:
+    """Tells binaries apart that report the same version (``umbriel 0.1.0``
+    plus a revision that may be ``unknown`` or ``local``): a short hash of the
+    resolved path of ``binary()``."""
+    import hashlib
+
+    found = shutil.which(binary())
+    real = os.path.realpath(found) if found else binary()
+    return hashlib.sha256(real.encode()).hexdigest()[:12]
 
 
 def schema_json() -> dict:
@@ -163,15 +232,16 @@ def parse_validate_text(text: str, returncode: int) -> Validation:
     return Validation(diags, text.strip(), failed=returncode != 0 and not diags)
 
 
-def check(config_path: str) -> Validation:
+def check(config_path: str, *, program: str | None = None) -> Validation:
     """Run `umbriel config validate --json -c <path>` (plain text on versions
-    without --json). Umbriel also fails on mere warnings; only errors count."""
+    without --json) with the selected binary, or ``program``. Umbriel also
+    fails on mere warnings; only errors count."""
     try:
-        proc = _run("config", "validate", "--json", "-c", config_path)
+        proc = _run("config", "validate", "--json", "-c", config_path, program=program)
         result = parse_validate_json(proc.stdout)
         if result is not None:
             return result
-        proc = _run("config", "validate", "-c", config_path)  # older Umbriel: no --json
+        proc = _run("config", "validate", "-c", config_path, program=program)  # older Umbriel: no --json
     except UmbrielError as exc:
         return Validation([Diagnostic("error", str(exc))], str(exc))
     return parse_validate_text(_ANSI_RE.sub("", proc.stdout + proc.stderr), proc.returncode)
@@ -186,7 +256,7 @@ def validate(config_path: str) -> tuple[bool, str]:
 def msg(action: str, *args: str) -> tuple[bool, str]:
     """Send an action with its arguments (separate words) to the running compositor."""
     try:
-        proc = _run("msg", action, *args)
+        proc = _run("msg", action, *args, system=True)
     except UmbrielError as exc:
         return False, str(exc)
     return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
@@ -375,12 +445,12 @@ def parse_outputs_json(text: str) -> list[Output] | None:
 def outputs() -> list[Output]:
     """Connected outputs: `umbriel outputs --json`, or the text of versions without it."""
     try:
-        proc = _run("outputs", "--json")
+        proc = _run("outputs", "--json", system=True)
         if proc.returncode == 0:
             parsed = parse_outputs_json(proc.stdout)
             if parsed is not None:
                 return parsed
-        proc = _run("outputs")
+        proc = _run("outputs", system=True)
     except UmbrielError:
         return []
     if proc.returncode != 0:
@@ -443,7 +513,7 @@ def mode_keywords() -> tuple[str, ...]:
 def windows() -> list[dict]:
     """Snapshot of open windows (first event of `umbriel subscribe windows`)."""
     try:
-        proc = subprocess.Popen([BINARY, "subscribe", "windows"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen([session_binary(), "subscribe", "windows"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:
         return []
     line = b""
@@ -462,6 +532,21 @@ def windows() -> list[dict]:
         proc.wait()
         proc.stdout.close()
     return parse_windows_event(line.split(b"\n", 1)[0].decode("utf-8", "replace"))
+
+
+def focused_window() -> dict | None:
+    """The window with keyboard focus (`umbriel focused-window --json`), None
+    without one or without a compositor. Unlike ``focused`` in a windows
+    snapshot, which every workspace keeps for its own last window."""
+    try:
+        proc = _run("focused-window", "--json", timeout=3.0, system=True)
+    except UmbrielError:
+        return None
+    try:
+        data = json.loads(proc.stdout) if proc.returncode == 0 else None
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def parse_windows_event(text: str) -> list[dict]:
@@ -526,7 +611,7 @@ def parse_layers_json(text: str) -> list[Layer] | None:
 def layers() -> list[Layer]:
     """Open layer surfaces; empty without a compositor or with an Umbriel that has no `layers --json`."""
     try:
-        proc = _run("layers", "--json")
+        proc = _run("layers", "--json", system=True)
     except UmbrielError:
         return []
     if proc.returncode != 0:
@@ -561,7 +646,11 @@ def running_config() -> str | None:
     """The config file the running compositor (of this user) was started with.
 
     Umbriel cannot be asked which file it has loaded, so this reads its command
-    line. None when there is no compositor or more than one."""
+    line. None when there is no compositor or more than one. In a test session
+    (where the system Umbriel keeps running beside the build) it is the file
+    the build was started with."""
+    if _session_config is not None:
+        return _session_config
     found: dict[str, str] = {}  # real path -> path as given (a link keeps its includes' base)
     uid = os.getuid()
     try:
@@ -590,7 +679,7 @@ def running_config() -> str | None:
 def config_replace(path: str) -> tuple[bool, str]:
     """Make the running compositor load (and watch) another config file."""
     try:
-        proc = _run("config-replace", path)
+        proc = _run("config-replace", path, system=True)
     except UmbrielError as exc:
         return False, str(exc)
     return proc.returncode == 0, _ANSI_RE.sub("", proc.stdout + proc.stderr).strip()
@@ -617,6 +706,33 @@ def socket_path() -> str | None:
     if runtime and display:
         return os.path.join(runtime, f"umbriel-{display}.sock")
     return None
+
+
+def compositor_env(key: str) -> str | None:
+    """``key`` in the environment of the compositor this process talks to:
+    the process listening on its IPC socket, as the kernel reports it
+    (SO_PEERCRED), if it runs as this user. Only that one variable is read.
+    None without a compositor or without the variable. Connecting without a
+    request is fine: Umbriel closes such a connection quietly."""
+    path = socket_path()
+    peercred = getattr(socket, "SO_PEERCRED", None)
+    if not path or peercred is None:
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(1.0)
+            sock.connect(path)
+            creds = sock.getsockopt(socket.SOL_SOCKET, peercred, struct.calcsize("3i"))
+        pid, uid, _gid = struct.unpack("3i", creds)
+        if pid <= 0 or uid != os.getuid():
+            return None
+        with open(f"/proc/{pid}/environ", "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return None
+    prefix = key.encode() + b"="
+    return next((e[len(prefix):].decode("utf-8", "replace") for e in data.split(b"\0") if e.startswith(prefix)),
+                None)
 
 
 _MAX_REPLY = 1 << 20  # what the CLI accepts too

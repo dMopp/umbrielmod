@@ -1,0 +1,592 @@
+"""The "Umbriel Test Drive" page: build an upstream pull request, branch or
+commit with Nix, start it from a TTY, edit and validate its config copy.
+
+Hidden by default (Menu → Show Umbriel Test Drive). The backend is
+``umbrielmod.testdrive``; this page only shows it.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import threading
+from collections.abc import Callable
+
+from gi.repository import Adw, GLib, Gtk, Pango
+
+from .. import testdrive, umbriel
+from ..i18n import _
+from ..testdrive import Build, BuildProcess, Meta, Ref, TestDriveError
+from ..widgets import esc
+
+# Builds started in this process, by id: they outlive the page (a window
+# rebuilt for another language or edit target finds them again).
+RUNNING: dict[str, BuildProcess] = {}
+
+POLL_MS = 500
+LOG_TAIL = 200_000  # characters of a log shown at most
+
+
+def status_text(build: Build) -> str:
+    return {"building": _("Building…"), "ok": _("Built"), "failed": _("Build failed"),
+            "cancelled": _("Build cancelled")}.get(build.status, build.status)
+
+
+def state_text(state: str) -> str:
+    return {"open": _("Open, not merged yet"), "draft": _("Draft"), "merged": _("Merged"),
+            "closed": _("Closed")}.get(state, state)
+
+
+def when_text(iso: str) -> str:
+    try:
+        return _dt.datetime.fromisoformat(iso).strftime("%d.%m.%Y %H:%M")
+    except ValueError:
+        return iso
+
+
+def _in_thread(work: Callable[[], object], done: Callable[[object], None]) -> None:
+    """``work()`` in a thread, ``done(result or exception)`` in the main loop."""
+
+    def run():
+        try:
+            result = work()
+        except Exception as exc:  # shown to the user, never lost
+            result = exc
+        GLib.idle_add(lambda: done(result) or False)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _label(text: str, **kwargs) -> Gtk.Label:
+    return Gtk.Label(label=text, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, **kwargs)
+
+
+class TestDrivePage(Adw.PreferencesPage):
+    __test__ = False
+
+    def __init__(self, ctx, window):
+        super().__init__()
+        self.ctx = ctx
+        self.window = window
+        self._looked_up: tuple[Ref, str, Meta] | None = None
+        self._watched: BuildProcess | None = None
+        self._log_offset = 0
+        self._timer = 0
+        self._preparing = 0  # timer pulsing while the configuration is copied (0: not preparing)
+        self._build_rows: list[Gtk.Widget] = []
+        self._news_asked: set[str] = set()
+        self._syncing = False
+
+        intro = Adw.PreferencesGroup(
+            title=_("Umbriel Test Drive"),
+            description=esc(_("Build a pull request, branch or commit of Umbriel with Nix and start it in a "
+                              "separate session from a TTY. The installed Umbriel and your configuration stay "
+                              "untouched: each build runs on a copy of the configuration.")))
+        self.add(intro)
+        if not testdrive.nix_available():
+            intro.add(Adw.ActionRow(title=_("Nix was not found"), subtitle=esc(_(
+                "This version of the Test Drive builds with Nix (NixOS, or Nix with flakes on another "
+                "system). Source builds for other distributions follow later."))))
+        self.edit_for = Adw.ComboRow(title=_("Edit for"), subtitle=esc(_(
+            "Schema, validation and the configuration edited by UmbrielMod")))
+        self.edit_for.connect("notify::selected", self._on_edit_for)
+        intro.add(self.edit_for)
+
+        # ---- a new build
+        new = Adw.PreferencesGroup(title=_("New build"))
+        self.add(new)
+        self.entry = Adw.EntryRow(title=_("Pull request, branch or commit"), show_apply_button=True,
+                                  sensitive=testdrive.nix_available())
+        self.entry.set_tooltip_text(_("For example #753, main or 1a2b3c4"))
+        self.entry.connect("apply", lambda *_a: self.look_up())
+        self.entry.connect("entry-activated", lambda *_a: self.look_up())
+        new.add(self.entry)
+        self.lookup_spinner = Adw.Spinner(visible=False)
+        self.entry.add_suffix(self.lookup_spinner)
+
+        self.preview = Adw.PreferencesGroup(title=_("Before building"), visible=False)
+        self.add(self.preview)
+        self.p_title = Adw.ActionRow(use_markup=False)
+        self.p_title.set_subtitle_selectable(True)
+        self.p_state = Adw.ActionRow(title=_("State"), use_markup=False)
+        self.p_commit = Adw.ActionRow(title=_("Commit"), use_markup=False, subtitle_selectable=True)
+        self.p_commit.add_css_class("property")
+        diff = Gtk.Button(label=_("Show changes"), valign=Gtk.Align.CENTER)
+        diff.update_property([Gtk.AccessibleProperty.LABEL], [_("Show the changes on GitHub")])
+        diff.connect("clicked", lambda *_a: self._looked_up and self.ctx.open_uri(self._looked_up[2].diff_url))
+        self.p_commit.add_suffix(diff)
+        self.p_warning = Adw.ActionRow(use_markup=False, css_classes=["warning"])
+        self.p_warning.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic",
+                                            accessible_role=Gtk.AccessibleRole.PRESENTATION))
+        self.p_warning.set_subtitle(_("Building and starting it runs that code. Only build what you trust."))
+        for row in (self.p_title, self.p_state, self.p_commit, self.p_warning):
+            self.preview.add(row)
+        self.build_btn = Gtk.Button(label=_("Build…"), halign=Gtk.Align.END, margin_top=12,
+                                    css_classes=["suggested-action", "pill"])
+        self.build_btn.connect("clicked", lambda *_a: self.confirm_build())
+        self.preview.add(self.build_btn)
+
+        # ---- the running build
+        self.progress = Adw.PreferencesGroup(title=_("Build in progress"), visible=False)
+        self.add(self.progress)
+        self.bar = Gtk.ProgressBar(pulse_step=0.05, margin_bottom=6, show_text=True)
+        self.bar.update_property([Gtk.AccessibleProperty.LABEL], [_("Build progress")])
+        self.progress.add(self.bar)
+        self.log_view = Gtk.TextView(editable=False, cursor_visible=False, monospace=True,
+                                     wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=6, bottom_margin=6,
+                                     left_margin=8, right_margin=8)
+        self.log_view.update_property([Gtk.AccessibleProperty.LABEL], [_("Build log")])
+        self.log_scroll = Gtk.ScrolledWindow(child=self.log_view, min_content_height=220, max_content_height=220,
+                                             css_classes=["card"])
+        self.progress.add(self.log_scroll)
+        self.cancel_btn = Gtk.Button(label=_("Cancel build"), halign=Gtk.Align.END, margin_top=12,
+                                     css_classes=["destructive-action", "pill"])
+        self.cancel_btn.connect("clicked", lambda *_a: self.cancel_build())
+        self.progress.add(self.cancel_btn)
+
+        # ---- builds
+        self.builds_group = Adw.PreferencesGroup(title=_("Builds"))
+        self.add(self.builds_group)
+        self.refresh()
+        running = next((p for p in RUNNING.values() if p.poll() is None), None)
+        if running is not None:
+            self._watch(running)
+
+    # ----------------------------------------------------------------- list
+
+    def refresh(self) -> None:
+        for row in self._build_rows:
+            self.builds_group.remove(row)
+        self._build_rows.clear()
+        builds = testdrive.list_builds()
+        for build in builds:
+            row = self._build_row(build)
+            self.builds_group.add(row)
+            self._build_rows.append(row)
+        if not builds:
+            row = Adw.ActionRow(title=_("No builds yet"))
+            self.builds_group.add(row)
+            self._build_rows.append(row)
+        self._sync_edit_for(builds)
+
+    def _sync_edit_for(self, builds: list[Build]) -> None:
+        if umbriel.in_test_session() and self.ctx.build is not None:
+            # this session runs the build: UmbrielMod edits for it until the session ends
+            self._edit_builds = [self.ctx.build]
+            self._syncing = True
+            self.edit_for.set_model(Gtk.StringList.new([_("System Umbriel"), self.ctx.build.label()]))
+            self.edit_for.set_selected(1)
+            self._syncing = False
+            self.edit_for.set_sensitive(False)
+            self.edit_for.set_subtitle(esc(_("This test session runs this build. To edit for the system "
+                                             "Umbriel, log out and use UmbrielMod in your normal session.")))
+            return
+        self._edit_builds = [b for b in builds if b.status == "ok"]
+        labels = [_("System Umbriel")] + [b.label() for b in self._edit_builds]
+        current = self.ctx.build
+        selected = next((i + 1 for i, b in enumerate(self._edit_builds) if current and b.id == current.id), 0)
+        self._syncing = True
+        self.edit_for.set_model(Gtk.StringList.new(labels))
+        self.edit_for.set_selected(selected)
+        self._syncing = False
+
+    def _on_edit_for(self, *_a) -> None:
+        if self._syncing:
+            return
+        idx = self.edit_for.get_selected()
+        build = self._edit_builds[idx - 1] if 0 < idx <= len(self._edit_builds) else None
+        if (build.id if build else None) == (self.ctx.build.id if self.ctx.build else None):
+            return
+        self._syncing = True  # back to the current one until the switch really happens
+        self.edit_for.set_selected(next((i + 1 for i, b in enumerate(self._edit_builds)
+                                         if self.ctx.build and b.id == self.ctx.build.id), 0))
+        self._syncing = False
+        self.window.edit_for(build)
+
+    def _build_row(self, build: Build) -> Gtk.Widget:
+        title = f"{build.label()}: {build.title}" if build.title else build.label()
+        parts = [status_text(build), when_text(build.created)]
+        if build.status == "ok":
+            parts.append(testdrive.human_size(build.size()))
+        if self.ctx.build and self.ctx.build.id == build.id:
+            parts.insert(0, _("Editing for this build"))
+        row = Adw.ExpanderRow(title=title, subtitle=" · ".join(parts), use_markup=False)
+        icon = {"ok": "object-select-symbolic", "building": "content-loading-symbolic",
+                "failed": "dialog-error-symbolic", "cancelled": "process-stop-symbolic"}.get(build.status)
+        if icon:
+            image = Gtk.Image(icon_name=icon)
+            image.update_property([Gtk.AccessibleProperty.LABEL], [status_text(build)])
+            row.add_prefix(image)
+        details = [build.sha]
+        if build.author:
+            details.append(_("by {author}").format(author=build.author))
+        if build.state:
+            details.append(state_text(build.state))
+        info = Adw.ActionRow(title=_("Commit"), subtitle=" · ".join(details), use_markup=False,
+                             subtitle_selectable=True)
+        if build.diff_url:
+            link = Gtk.Button(label=_("Show changes"), valign=Gtk.Align.CENTER, css_classes=["flat"])
+            link.update_property([Gtk.AccessibleProperty.LABEL], [_("Show the changes on GitHub")])
+            link.connect("clicked", lambda *_a: self.ctx.open_uri(build.diff_url))
+            info.add_suffix(link)
+        row.add_row(info)
+
+        news = Adw.ActionRow(visible=False, use_markup=False, css_classes=["warning"])
+        news.add_prefix(Gtk.Image(icon_name="software-update-available-symbolic",
+                                  accessible_role=Gtk.AccessibleRole.PRESENTATION))
+        row.add_row(news)  # its buttons follow from what upstream says (_show_news)
+
+        if build.status == "ok":
+            script = build.start_script.is_file() or build.write_start_script()
+            start = Adw.ActionRow(title=_("Start from a TTY"), use_markup=False, subtitle=_(
+                "Switch to a free text console (for example Ctrl+Alt+F3), log in and run this command. "
+                "Log out of it to get back; your normal session stays as it is."))
+            row.add_row(start)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=12, margin_end=12,
+                          margin_top=6, margin_bottom=6)
+            box.append(self.window._command_row(build.start_path() if script else build.start_command()))
+            if script:  # what the script runs, for transparency
+                runs = Gtk.Label(label=_("It runs: {command}").format(command=build.start_command()),
+                                 wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
+                                 margin_start=12, css_classes=["dim-label", "monospace"])
+                small = Pango.AttrList()
+                small.insert(Pango.attr_scale_new(0.8))  # the caption class does not shrink monospace text
+                runs.set_attributes(small)
+                box.append(runs)
+            row.add_row(Gtk.ListBoxRow(activatable=False, child=box))
+            self._autostart_rows(row, build)
+            self._button_row(row, _("Check configuration"), "emblem-ok-symbolic", lambda: self.check(build))
+            if not umbriel.in_test_session() and not (self.ctx.build and self.ctx.build.id == build.id):
+                self._button_row(row, _("Edit for this build"), "document-edit-symbolic",
+                                 lambda: self.window.edit_for(build))
+            self._button_row(row, _("Session entry for NixOS"), "list-add-symbolic", lambda: self.show_snippet(build))
+        elif build.status in ("failed", "cancelled"):
+            self._button_row(row, _("Build again"), "view-refresh-symbolic", lambda: self.rebuild(build))
+        if build.status == "building" and build.id not in RUNNING:
+            self._button_row(row, _("Cancel build"), "process-stop-symbolic", lambda: self.cancel_build(build))
+        self._button_row(row, _("Show log"), "text-x-generic-symbolic", lambda: self.show_log(build))
+        if build.status != "building":
+            remove = self._button_row(row, _("Remove"), "user-trash-symbolic", lambda: self.remove(build))
+            remove.add_css_class("destructive-action")
+        if build.status == "ok" and build.kind != "commit" and build.id not in self._news_asked:
+            self._news_asked.add(build.id)
+            _in_thread(lambda: testdrive.news(build), lambda found: self._show_news(news, build, found))
+        return row
+
+    def _autostart_rows(self, row: Adw.ExpanderRow, build: Build) -> None:
+        """A switch per autostart entry of the config copy: started in the test
+        session or not (all off at first; UmbrielMod always starts)."""
+        testdrive.set_autostart_keys(build, testdrive.autostart_keys(self.ctx.schema))
+        commands = list(dict.fromkeys(c for _k, c in testdrive.autostart_entries(build)))
+        head = Adw.ActionRow(title=_("Autostart in the test session"), use_markup=False, subtitle=_(
+            "Programs your configuration starts with the session. Only those switched on start in the test "
+            "session, so the session you left keeps running undisturbed; UmbrielMod always starts. The "
+            "configuration copy keeps all of them.") if commands else _(
+            "Your configuration starts no programs with the session. UmbrielMod always starts."))
+        row.add_row(head)
+        switches: list[tuple[str, Adw.SwitchRow]] = []
+
+        def changed(*_a) -> None:
+            testdrive.set_autostart(build, [c for c, sw in switches if sw.get_active()])
+
+        for command in commands:
+            program, args = testdrive.autostart_label(command)
+            sw = Adw.SwitchRow(title=program, subtitle=args, use_markup=False, active=command in build.autostart,
+                               tooltip_text=command, subtitle_lines=1)
+            sw.update_property([Gtk.AccessibleProperty.DESCRIPTION], [_("Start in the test session")])
+            sw.connect("notify::active", changed)
+            switches.append((command, sw))
+            row.add_row(sw)
+
+    def _button_row(self, row: Adw.ExpanderRow, title: str, icon: str, action: Callable[[], None]) -> Adw.ButtonRow:
+        button = Adw.ButtonRow(title=title, start_icon_name=icon)
+        button.connect("activated", lambda *_a: action())
+        row.add_row(button)
+        return button
+
+    def _show_news(self, row: Adw.ActionRow, build: Build, found) -> None:
+        """What changed upstream, with what can be built of it: the new head of
+        the pull request or branch, and the branch a pull request was merged into."""
+        if not (isinstance(found, testdrive.News) and found):
+            return
+        row.set_title(found.message(build))
+        if found.new_head:
+            ref = f"#{build.ref}" if build.kind == "pr" else build.ref
+            btn = Gtk.Button(label=_("Build new state…"), valign=Gtk.Align.CENTER)
+            btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Build the new state of {build}").format(
+                build=build.label())])
+            btn.connect("clicked", lambda *_a: self._look_up_text(ref, then_build=True))
+            row.add_suffix(btn)
+        if found.state == "merged" and found.base:
+            btn = Gtk.Button(label=_("Build {branch}…").format(branch=found.base), valign=Gtk.Align.CENTER)
+            btn.connect("clicked", lambda *_a: self._look_up_text(found.base, then_build=True))
+            row.add_suffix(btn)
+        row.set_visible(True)
+
+    # ----------------------------------------------------------------- look up and build
+
+    def _look_up_text(self, text: str, *, then_build: bool = False) -> None:
+        """Look ``text`` up as if typed; ``then_build``: ask to build it right away."""
+        self.entry.set_text(text)
+        self.look_up(then_build=then_build)
+        self.entry.grab_focus()
+
+    def look_up(self, *, then_build: bool = False) -> None:
+        text = self.entry.get_text()
+        try:
+            ref = testdrive.parse_ref(text)
+        except TestDriveError as exc:
+            self.ctx.toast(str(exc))
+            return
+        self.lookup_spinner.set_visible(True)
+        self.entry.set_sensitive(False)
+
+        def work():
+            sha = testdrive.resolve(ref)
+            return ref, sha, testdrive.metadata(ref, sha)
+
+        _in_thread(work, lambda result: self._looked_up_done(result, then_build=then_build))
+
+    def _looked_up_done(self, result, *, then_build: bool = False) -> None:
+        self.lookup_spinner.set_visible(False)
+        self.entry.set_sensitive(True)
+        if isinstance(result, Exception):
+            self.preview.set_visible(False)
+            self._looked_up = None
+            self.ctx.toast(str(result))
+            return
+        ref, sha, meta = result
+        self._looked_up = result
+        self.p_title.set_title(f"{ref.label()}: {meta.title}" if meta.title else
+                               _("{ref} (GitHub could not be asked for details)").format(ref=ref.label()))
+        by = [_("by {author}").format(author=meta.author)] if meta.author else []
+        if meta.base:
+            by.append(_("into {branch}").format(branch=meta.base))
+        self.p_title.set_subtitle(" · ".join(by))
+        self.p_state.set_subtitle(state_text(meta.state) if meta.state else "—")
+        self.p_state.set_visible(ref.kind == "pr")
+        self.p_commit.set_subtitle(sha)
+        self.p_warning.set_title(self._warning(meta))
+        self.preview.set_visible(True)
+        self.build_btn.grab_focus()
+        if then_build:  # the preview, filled above, is what the question is about
+            self.scroll_to_top()
+            self.confirm_build()
+
+    @staticmethod
+    def _warning(meta: Meta) -> str:
+        return (_("This runs code from {author} with your user rights.").format(author=meta.author) if meta.author
+                else _("This runs code of an unknown author with your user rights."))
+
+    def confirm_build(self) -> None:
+        if self._looked_up is None:
+            return
+        ref, sha, meta = self._looked_up
+        if self._preparing or any(p.poll() is None for p in RUNNING.values()):
+            self.ctx.toast(_("A build is running already – wait for it or cancel it."))
+            return
+        self.window._ask(
+            _("Build {ref}?").format(ref=ref.label()),
+            self._warning(meta) + "\n\n" + _(
+                "Nix builds commit {sha} locally; the first build may take several minutes and some hundred "
+                "megabytes. Your configuration is copied for it.").format(sha=sha[:12]),
+            [("cancel", _("Cancel")), ("build", _("Build"))],
+            lambda r: r == "build" and self.start_build(ref, sha, meta), suggested="build")
+
+    def rebuild(self, build: Build) -> None:
+        meta = Meta(title=build.title, author=build.author, state=build.state, base=build.base, url=build.url,
+                    diff_url=build.diff_url)
+        self._looked_up = (build.ref_obj, build.sha, meta)
+        self.confirm_build()
+
+    def start_build(self, ref: Ref, sha: str, meta: Meta) -> None:
+        """Copy the configuration and start `nix build`, in a thread: a large
+        config directory must not freeze the window."""
+        if self._preparing:
+            return
+        config_path = self.ctx.system_config
+        self.build_btn.set_sensitive(False)
+        self.log_view.get_buffer().set_text("")
+        self.bar.set_text(_("Copying your configuration for {ref}").format(ref=ref.label()))
+        self.cancel_btn.set_sensitive(False)
+        self.progress.set_visible(True)
+        self._preparing = GLib.timeout_add(POLL_MS, lambda: self.bar.pulse() or True)
+
+        def work():
+            build = testdrive.prepare_build(ref, sha, meta, config_path)
+            proc = BuildProcess(build)
+            proc.start()
+            return proc
+
+        _in_thread(work, self._build_started)
+
+    def _build_started(self, result) -> None:
+        GLib.source_remove(self._preparing)
+        self._preparing = 0
+        self.build_btn.set_sensitive(True)
+        if isinstance(result, Exception):
+            self.progress.set_visible(self._watched is not None)
+            self.refresh()
+            if self.get_root() is not None:
+                self.window.error_dialog(_("Cannot build"), str(result))
+            else:
+                self.ctx.toast(str(result))
+            return
+        proc = result
+        build = proc.build
+        RUNNING[build.id] = proc
+        self.preview.set_visible(False)
+        self.entry.set_text("")
+        self._watch(proc)
+        self.refresh()
+
+    def _watch(self, proc: BuildProcess) -> None:
+        self._watched = proc
+        self._log_offset = 0
+        self.log_view.get_buffer().set_text("")
+        self.bar.set_text(_("Building {build}").format(build=proc.build.label()))
+        self.progress.set_visible(True)
+        self.cancel_btn.set_sensitive(True)
+        if not self._timer:
+            self._timer = GLib.timeout_add(POLL_MS, self._poll)
+        self._poll()
+
+    def _poll(self) -> bool:
+        proc = self._watched
+        if proc is None or self.get_root() is None:  # the page is gone (window rebuilt)
+            self._timer = 0
+            return False
+        self.bar.pulse()
+        self._append_log(proc.build)
+        status = proc.poll()
+        if status is None:
+            return True
+        self._timer = 0
+        self._watched = None
+        RUNNING.pop(proc.build.id, None)
+        self.progress.set_visible(False)
+        older = testdrive.older_builds(proc.build) if status == "ok" else []
+        if older:
+            self._offer_removing(proc.build, older)
+        else:
+            self.ctx.toast({"ok": _("{build} is built"), "failed": _("Building {build} failed – see its log"),
+                            "cancelled": _("Build of {build} cancelled")}.get(status, "{build}").format(
+                build=proc.build.label()))
+        self.refresh()
+        return False
+
+    def _offer_removing(self, built: Build, older: list[Build]) -> Adw.Toast:
+        """After building a new state: offer to remove the older builds of the same
+        pull request or branch (a toast with a button; nothing is removed unasked)."""
+        title = (_("{build} is built. Remove the older build {old}?").format(
+            build=built.label(), old=older[0].label()) if len(older) == 1 else
+            _("{build} is built. Remove the {n} older builds of it?").format(build=built.label(), n=len(older)))
+        toast = Adw.Toast(title=esc(title), button_label=_("Remove…"), timeout=15)
+        toast.connect("button-clicked", lambda *_a: self.remove(*older))
+        self.window.toasts.add_toast(toast)
+        return toast
+
+    def _append_log(self, build: Build) -> None:
+        try:
+            with build.log_path.open("rb") as fh:
+                fh.seek(self._log_offset)
+                data = fh.read()
+        except OSError:
+            return
+        if not data:
+            return
+        self._log_offset += len(data)
+        buf = self.log_view.get_buffer()
+        buf.insert(buf.get_end_iter(), data.decode("utf-8", "replace"))
+        if buf.get_char_count() > LOG_TAIL:
+            buf.delete(buf.get_start_iter(), buf.get_iter_at_offset(buf.get_char_count() - LOG_TAIL))
+        adj = self.log_scroll.get_vadjustment()
+        GLib.idle_add(lambda: adj.set_value(adj.get_upper()) or False)
+
+    def cancel_build(self, build: Build | None = None) -> None:
+        proc = self._watched if build is None else RUNNING.get(build.id) or testdrive.attach(build)
+        if proc is None:
+            return
+        self.cancel_btn.set_sensitive(False)
+        _in_thread(lambda: proc.cancel(), lambda _r: self._cancelled(proc))
+
+    def _cancelled(self, proc: BuildProcess) -> None:
+        if self._watched is proc:
+            self._poll()
+        else:
+            RUNNING.pop(proc.build.id, None)
+            self.refresh()
+
+    # ----------------------------------------------------------------- build actions
+
+    def check(self, build: Build) -> None:
+        self.ctx.toast(_("Checking the configuration copy with {build}…").format(build=build.label()))
+
+        def done(result) -> None:
+            if isinstance(result, Exception):
+                self.window.error_dialog(_("Could not check the configuration"), str(result))
+                return
+            base = str(build.config_dir)
+            if result.ok and not result.warnings:
+                heading, body = _("{build} accepts the configuration").format(build=build.label()), ""
+            elif result.ok:
+                heading = _("{build} accepts the configuration, with warnings").format(build=build.label())
+                body = result.message(base)
+            else:
+                heading = _("{build} rejects the configuration").format(build=build.label())
+                body = result.message(base)
+            self.window._ask(heading, _("Checked: {path}").format(path=build.config), [("close", _("Close"))],
+                             lambda _r: None, details=body)
+
+        _in_thread(lambda: testdrive.check_config(build), done)
+
+    def remove(self, *builds: Build) -> None:
+        def answered(response: str) -> None:
+            if response != "remove":
+                return
+            for build in builds:
+                try:
+                    testdrive.remove_build(build)
+                except (TestDriveError, OSError) as exc:
+                    self.window.error_dialog(_("Could not remove {build}").format(build=build.label()), str(exc))
+                    self.refresh()
+                    return
+                self.ctx.toast(_("{build} removed").format(build=build.label()))
+            self.refresh()
+
+        self.window._ask(
+            _("Remove {build}?").format(build=", ".join(b.label() for b in builds)),
+            _("Deletes the build, its configuration copy and its log. Nix frees the space at its next garbage "
+              "collection (nix-collect-garbage)."),
+            [("cancel", _("Cancel")), ("remove", _("Remove"))], answered, destructive=("remove",))
+
+    def show_log(self, build: Build) -> None:
+        view = Gtk.TextView(editable=False, cursor_visible=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                            top_margin=8, bottom_margin=8, left_margin=10, right_margin=10)
+        view.update_property([Gtk.AccessibleProperty.LABEL], [_("Build log of {build}").format(build=build.label())])
+        try:
+            text = build.log_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = _("No log yet.")
+        view.get_buffer().set_text(text[-LOG_TAIL:])
+        scroll = Gtk.ScrolledWindow(child=view, vexpand=True)
+        tv = Adw.ToolbarView(content=scroll)
+        tv.add_top_bar(Adw.HeaderBar())
+        dlg = Adw.Dialog(title=_("Build log of {build}").format(build=build.label()), content_width=900,
+                         content_height=600, child=tv)
+        dlg.present(self.window)
+        GLib.idle_add(lambda: scroll.get_vadjustment().set_value(scroll.get_vadjustment().get_upper()) or False)
+
+    def show_snippet(self, build: Build) -> None:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=24, margin_end=24,
+                      margin_top=6, margin_bottom=24)
+        box.append(_label(_(
+            "NixOS builds its session list from the system configuration, so UmbrielMod cannot add an entry. "
+            "To pick this build in the login manager, add it to your configuration as below and rebuild. "
+            "It stays pinned to this commit; remove it from the configuration when you are done.")))
+        box.append(self.window._command_row(build.nixos_snippet()))
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        tv.set_content(Gtk.ScrolledWindow(child=box, propagate_natural_height=True,
+                                          hscrollbar_policy=Gtk.PolicyType.NEVER))
+        Adw.Dialog(title=_("Session entry for NixOS"), content_width=820, child=tv).present(self.window)
+

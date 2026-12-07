@@ -13,7 +13,7 @@ from .. import outputs_confirm as confirm
 from .. import umbriel
 from ..context import AppContext
 from ..i18n import _
-from ..widgets import doc_button, esc, option_row
+from ..widgets import ProblemsGroup, doc_button, esc, option_row, update_diagnostics
 from .schema_page import config_path
 
 SNAP = 40  # logical pixels
@@ -184,6 +184,9 @@ class OutputsPage(Adw.PreferencesPage):
         # closing the window unrealizes it)
         self.connect("realize", self._attach)
         self.connect("unrealize", self._detach)
+        # findings of keys no row here edits (unknown keys of an output, say); first on the page
+        self.problems = ProblemsGroup(ctx, ("output",))
+        self.add(self.problems)
         self.refresh()
 
     def _config_key(self, out: umbriel.Output) -> str:
@@ -246,6 +249,11 @@ class OutputsPage(Adw.PreferencesPage):
             for opt in leaves:
                 g.add(option_row(self.ctx, opt, config_path("output.<name>", ("output", key), opt)))
             self._push(g)
+        self.problems.update(self)
+
+    def update_diagnostics(self):
+        update_diagnostics(self.ctx, self)
+        self.problems.update(self)
 
     def _mode_row(self, out: umbriel.Output, key: str) -> Adw.ComboRow:
         tf = self.ctx.cfg.main
@@ -318,7 +326,8 @@ class OutputsPage(Adw.PreferencesPage):
 
     def _on_saved(self, _result) -> None:
         changes = self._tracker.saved(self.ctx.cfg.files)
-        if changes and not self._reverting:
+        # editing for a test build: the running Umbriel never reads that copy
+        if changes and not self._reverting and self.ctx.live:
             # after the window's own handling of the save (toast, file monitors)
             GLib.idle_add(lambda: self.ask_keep(changes) and False)
 

@@ -222,6 +222,7 @@ FALLBACK_ICONS = {
     "settings": "preferences-system-symbolic",
     "code": "text-x-generic-symbolic",
     "history": "document-open-recent-symbolic",
+    "flask": "system-run-symbolic",
 }
 
 

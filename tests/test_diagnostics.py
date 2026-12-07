@@ -311,7 +311,7 @@ def test_sections_map_to_their_page():
     assert page_for_section("layer_rule") == "layer_rule"
     # every page with its own editor is known here, so its findings do not end up in the raw editor
     from umbrielmod.window import FACTORY_SECTIONS, PAGES
-    factories = {spec for _p, _t, _i, spec, _d in PAGES if isinstance(spec, str)} - {"raw", "backups"}
+    factories = {spec for _p, _t, _i, spec, _d in PAGES if isinstance(spec, str)} - {"raw", "backups", "testdrive"}
     assert factories == set(FACTORY_SECTIONS)
     assert page_for_section(None) == "raw" and page_for_section("no_such_section") == "raw"
 
@@ -324,3 +324,104 @@ def test_only_sections_without_a_page_go_to_general():
 
     sections = ["general", "layout", "input", "output", "keybinds", "window_rule", "layer_rule", "global_shortcuts"]
     assert unassigned_sections(sections) == ["global_shortcuts"]
+
+
+# --------------------------------------------------------------------------- findings with and without a row
+
+ROWLESS = """\
+[general]
+autostart = ["kitty"]
+bogus = 1
+
+[output.HDMI-A-1]
+scale = 1.5
+render_scale = 2
+
+[[window_rule]]
+opacity = 7
+supersample = 2
+[window_rule.match]
+app_id = "^foot$"
+
+[[layer_rule]]
+supersample = true
+"""
+
+
+def _rowless(text: str = ROWLESS, file: str = "/c/config.toml") -> list[dg.Located]:
+    diags = [umbriel.Diagnostic("warning", message, file, line, 1) for message, line in (
+        ("unknown key general.bogus", 3),
+        ("unknown key output.HDMI-A-1.render_scale", 7),
+        ("window_rule[0].opacity = 7 out of range, clamped to 1", 10),
+        ("unknown key window_rule[0].supersample", 11),
+        ("unknown key layer_rule[0].supersample", 16),
+    )]
+    return dg.locate(diags, read_text=lambda f: text, schema=SCHEMA)
+
+
+def test_split_by_row_keeps_every_finding_and_only_exact_rows_count():
+    items = _rowless()
+    by_path = {dg.render_path(it.path): it for it in items}
+    assert set(by_path) == {"general.bogus", "output.HDMI-A-1.render_scale", "window_rule[0].opacity",
+                            "window_rule[0].supersample", "layer_rule[0].supersample"}
+    # what the pages show: option rows of known keys, and the rule entries (collapsed, with a marker)
+    rows = [dg.RowKey(("general", "autostart"), "/c/config.toml"),
+            dg.RowKey(("output", "HDMI-A-1", "scale"), "/c/config.toml"),
+            dg.RowKey(("window_rule", 0), "/c/config.toml"),
+            dg.RowKey(("window_rule", 0, "opacity"), "/c/config.toml"),
+            dg.RowKey(("window_rule", 0, "match", "app_id"), "/c/config.toml"),
+            dg.RowKey(("layer_rule", 0), "/c/config.toml")]
+    shown, unrowed = dg.split_by_row(items, rows)
+    # the badge counts all of them; each is either at its row or listed on its own
+    assert len(shown) + len(unrowed) == len(items) and set(shown).isdisjoint(unrowed)
+    assert [dg.render_path(it.path) for it in shown] == ["window_rule[0].opacity"]
+    # a rule entry around a key is no row of that key: its finding is listed (and the entry marked)
+    assert {dg.render_path(it.path) for it in unrowed} == {
+        "general.bogus", "output.HDMI-A-1.render_scale", "window_rule[0].supersample", "layer_rule[0].supersample"}
+    # the entry itself is a row: a finding about the whole rule is shown there
+    whole = dg.Located(umbriel.Diagnostic("warning", "window_rule[0] matches nothing"), ("window_rule", 0))
+    assert dg.has_row(whole, rows)
+
+
+def test_split_by_row_per_file_for_entries_of_arrays_of_tables():
+    item = dg.Located(umbriel.Diagnostic("warning", "x", "/c/extra.toml", 2, 1), ("window_rule", 0, "opacity"))
+    assert not dg.has_row(item, [dg.RowKey(("window_rule", 0, "opacity"), "/c/config.toml")])
+    assert dg.has_row(item, [dg.RowKey(("window_rule", 0, "opacity"), "/c/extra.toml")])
+    # other keys merge across files: any row of the key shows it
+    plain = dg.Located(umbriel.Diagnostic("warning", "x", "/c/extra.toml", 2, 1), ("layout", "gap"))
+    assert dg.has_row(plain, [dg.RowKey(("layout", "gap"), "/c/config.toml")])
+    # without a path no row can show it
+    assert dg.split_by_row([dg.Located(umbriel.Diagnostic("error", "broken"))], []) == (
+        [], [dg.Located(umbriel.Diagnostic("error", "broken"))])
+
+
+def test_removable_only_for_plain_unknown_keys_of_their_file():
+    items = {dg.render_path(it.path): it for it in _rowless()}
+    assert dg.removable(items["general.bogus"], ROWLESS)
+    assert dg.removable(items["output.HDMI-A-1.render_scale"], ROWLESS)
+    assert dg.removable(items["window_rule[0].supersample"], ROWLESS)
+    assert dg.removable(items["layer_rule[0].supersample"], ROWLESS)
+    # a known key out of range: the row has a reset; nothing to remove here
+    assert not dg.removable(items["window_rule[0].opacity"], ROWLESS)
+    # gone from the text (removed already, or edited since)
+    assert not dg.removable(items["general.bogus"], ROWLESS.replace("bogus = 1\n", ""))
+
+
+def test_removable_refuses_tables_dotted_and_inline_keys_and_unlocated_findings():
+    def item(message: str, path: tuple, line: int | None = 1, file: str | None = "/c/config.toml"):
+        return dg.Located(umbriel.Diagnostic("warning", message, file, line, 1), path)
+
+    table = "[general]\nautostart = []\n\n[fancy]\nx = 1\n"
+    assert not dg.removable(item("unknown key fancy", ("fancy",), 4), table)  # everything below would go
+    dotted = "[general]\nfancy.x = 1\n"
+    assert not dg.removable(item("unknown key general.fancy.x", ("general", "fancy", "x"), 2), dotted)
+    inline = "[general]\nfancy = { x = 1 }\n"
+    assert not dg.removable(item("unknown key general.fancy.x", ("general", "fancy", "x"), 2), inline)
+    assert dg.removable(item("unknown key general.fancy", ("general", "fancy"), 2), inline)
+    plain = "[general]\nbogus = 1\n"
+    # indices of a message without a place count all files together: not this file's
+    assert not dg.removable(item("unknown key general.bogus", ("general", "bogus"), None), plain)
+    assert not dg.removable(item("unknown key general.bogus", ("general", "bogus"), 2, None), plain)
+    # Umbriel's own wording (`unknown key 'gap'`) counts as well; other findings do not
+    assert dg.removable(item("unknown key 'bogus'", ("general", "bogus"), 2), plain)
+    assert not dg.removable(item("ignoring general.bogus (expected boolean)", ("general", "bogus"), 2), plain)

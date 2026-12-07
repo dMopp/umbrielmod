@@ -19,12 +19,14 @@ from . import (
     runtime_overrides,
     search,
     settings,
+    testdrive,
     theme,
+    umbriel,
     updater,
 )
 from . import docs as docsmod
 from .context import AppContext
-from .diagnostics import Located, count_label, line_of
+from .diagnostics import Located, count_label, line_of, render_path
 from .i18n import N_, _
 from .live_check import LiveCheck
 
@@ -36,8 +38,9 @@ from .pages import preview_window as _preview_window  # used for PreviewWindow.c
 from .pages import raw as _raw  # noqa: F401
 from .pages import rules as _rules  # noqa: F401
 from .pages import shaders as _shaders_page  # noqa: F401
+from .pages import testdrive as _testdrive_page  # noqa: F401
 from .pages.schema_page import SchemaPage, entry_summary, group_title
-from .schema import humanize
+from .schema import Schema, humanize
 from .umbriel import split_action
 from .widgets import (
     diagnostics_list,
@@ -69,7 +72,10 @@ PAGES: list[tuple[str, str, str, object, str]] = [
      ["general", "environment", "events", "screencast", "include", "drm", "security_context_rule"], "configuration"),
     ("raw", N_("Raw editor"), "code", "raw", "configuration"),
     ("backups", N_("Backups"), "history", "backups", ""),
+    # hidden unless turned on in the menu (testdrive.SETTING) or a build is edited for
+    ("testdrive", N_("Umbriel Test Drive"), "flask", "testdrive", ""),
 ]
+_GENERAL = next(spec for pid, _t, _i, spec, _d in PAGES if pid == "general")  # before sections are added
 
 UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks (they only offer, never install)
 
@@ -152,6 +158,8 @@ class MainWindow(Adw.ApplicationWindow):
         ctx.request_check = self._live.schedule
         ctx.show_diagnostic = self.show_diagnostic
         ctx.show_location = self.show_location
+        ctx.show_in_raw = self.show_in_raw
+        ctx.remove_key = self.remove_key
         ctx.on_diagnostics(self._on_diagnostics)
         # runtime overrides (`umbriel config set`): asked on start, after saving, when the window
         # becomes active and from the menu – never polled
@@ -168,6 +176,10 @@ class MainWindow(Adw.ApplicationWindow):
         self._index_entries: list[search.Entry] | None = None  # keybinds and rules, rebuilt after edits
 
         # every schema section must be reachable, even ones added after this was written
+        # (from the start for every window: a test build may have other sections)
+        for i, page in enumerate(PAGES):
+            if page[0] == "general":
+                PAGES[i] = (page[0], page[1], page[2], list(_GENERAL), page[4])
         missing = unassigned_sections(ctx.schema.sections())
         if missing:
             for i, page in enumerate(PAGES):
@@ -187,7 +199,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.toasts.set_child(split)
         self.set_content(self.toasts)
         self._install_actions(app)
-        recovered = preview.recover(ctx.cfg)  # a preview survived a crash: back to the real config
+        # a preview survived a crash: back to the config the compositor runs (the system Umbriel's,
+        # or the session file in a test session)
+        recovered = preview.recover(ctx.cfg) if ctx.live else None
         if recovered is not None:
             ok, msg = recovered
             text = (_("A leftover preview configuration was reset") if ok else
@@ -196,6 +210,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._watch_files()
         self.connect("close-request", self._on_close)
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
+        self._update_build_banner()
         self._update_state()
         self._on_diagnostics()  # findings kept in ctx (a window rebuilt for another language)
         if not ctx.refresh_overrides():
@@ -228,6 +243,7 @@ class MainWindow(Adw.ApplicationWindow):
             row.badge = Gtk.Label(valign=Gtk.Align.CENTER, visible=False, margin_end=4, css_classes=["diag-badge"])
             box.append(row.badge)
             row.set_child(box)
+            row.set_visible(pid != "testdrive" or self._show_test_drive())
             self.sidebar.append(row)
         self.sidebar.connect("row-selected", self._on_row)
         tv = Adw.ToolbarView()
@@ -240,6 +256,7 @@ class MainWindow(Adw.ApplicationWindow):
         prefs = Gio.Menu()
         prefs.append(_("Changed options only"), "win.changed-only")
         prefs.append(_("Show changes before saving"), "win.review-changes")
+        prefs.append(_("Show Umbriel Test Drive"), "win.show-test-drive")
         menu.append_section(None, prefs)
         langs = Gio.Menu()
         langs.append(_("System default"), "win.language('')")
@@ -300,7 +317,8 @@ class MainWindow(Adw.ApplicationWindow):
             info = search.PageInfo(page_for_section, lambda pid: titles.get(pid, pid), group_title,
                                    [pid for pid, *_rest in PAGES])
             self._index = (search.option_entries(self.ctx.schema, self.ctx.docs, info, humanize)
-                           + search.page_entries(info))
+                           + [e for e in search.page_entries(info)
+                              if e.page != "testdrive" or self._show_test_drive()])
         if self._index_entries is None:
             titles = {pid: _(title) for pid, title, *_rest in PAGES}
             desc = {a.name: a.description for a in self.ctx.actions}
@@ -476,6 +494,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.overrides_banner = Adw.Banner(button_label=_("Unset all"))
         self.overrides_banner.connect("button-clicked", lambda *_: self.unset_all_overrides())
         tv.add_top_bar(self.overrides_banner)
+        self.build_banner = Adw.Banner(button_label=_("Back to System Umbriel"))
+        self.build_banner.connect("button-clicked", lambda *_: self.edit_for(None))
+        tv.add_top_bar(self.build_banner)
         tv.set_content(self.stack)
         self.content_page = Adw.NavigationPage(title="", child=tv)
         return self.content_page
@@ -505,6 +526,8 @@ class MainWindow(Adw.ApplicationWindow):
         if spec == "backups":
             from .pages.raw import BackupsPage
             return BackupsPage(ctx, self.refresh_all)
+        if spec == "testdrive":
+            return _testdrive_page.TestDrivePage(ctx, self)
         raise ValueError(spec)
 
     def _on_row(self, _lb, row):
@@ -621,6 +644,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.act_review.connect("activate", toggle_review)
         self.add_action(self.act_review)
+        show_td = Gio.SimpleAction.new_stateful("show-test-drive", None, GLib.Variant("b", self._show_test_drive()))
+        show_td.connect("activate", self._toggle_test_drive)
+        self.add_action(show_td)
         lang = Gio.SimpleAction.new_stateful("language", GLib.VariantType.new("s"),
                                              GLib.Variant("s", settings.get("language", "") or ""))
         lang.connect("activate", lambda a, v: self.set_language(a, v.get_string()))
@@ -1093,14 +1119,114 @@ class MainWindow(Adw.ApplicationWindow):
         settings.set("language", code or None)
         i18n.load(code or None)
         # rebuild the window in the new language; config state lives in ctx
-        app, ctx = self.get_application(), self.ctx
-        ctx._listeners.clear()
+        self._rebuild(self.ctx)
+
+    def _rebuild(self, ctx: AppContext, page: str | None = None) -> MainWindow:
+        """Replace this window by a new one for ``ctx`` (showing ``page``)."""
+        app = self.get_application()
+        self.ctx._listeners.clear()
         self._stop_live()
         new = MainWindow(app, ctx)
         new.set_default_size(self.get_width(), self.get_height())
+        row = new._row_of(page) if page else None
+        if row is not None and row.get_visible():
+            new.sidebar.select_row(row)
         new.present()
         self._monitors_cancel()
         self.destroy()
+        return new
+
+    # ----------------------------------------------------------------- Umbriel Test Drive
+
+    @staticmethod
+    def _show_test_drive() -> bool:
+        return settings.get(testdrive.SETTING) is True or umbriel.using_build()
+
+    def _toggle_test_drive(self, action: Gio.SimpleAction, _param) -> None:
+        value = not action.get_state().get_boolean()
+        settings.set(testdrive.SETTING, True if value else None)  # hidden is the default
+        action.set_state(GLib.Variant("b", self._show_test_drive()))
+        row = self._row_of("testdrive")
+        row.set_visible(self._show_test_drive())
+        self._index = None  # the page is found by the search only while it is shown
+        if row.get_visible() and value:
+            self.sidebar.select_row(row)
+        elif not row.get_visible() and self.current_page_id() == "testdrive":
+            self.sidebar.select_row(self.sidebar.get_row_at_index(0))
+
+    def _update_build_banner(self) -> None:
+        build = self.ctx.build
+        if build is None:
+            self.build_banner.set_revealed(False)
+            self.save_btn.set_tooltip_text(_("Validate and save (Ctrl+S) – Umbriel reloads automatically"))
+            return
+        if umbriel.in_test_session():
+            self.build_banner.set_title(esc(_(
+                "Test session of {build}: UmbrielMod edits its config copy, and previews and temporary "
+                "changes act on this session. To get back to the system Umbriel, log out.").format(
+                build=build.label())))
+            self.build_banner.set_button_label(None)  # no switching back from here
+            self.build_banner.set_revealed(True)
+            self.save_btn.set_tooltip_text(_("Validate with the test build and save its config copy; "
+                                             "this session reloads it (Ctrl+S)"))
+            return
+        self.build_banner.set_title(esc(_("Editing for test build {build}: its config copy, schema and "
+                                          "validation. Your configuration is not touched.").format(
+            build=build.label())))
+        self.build_banner.set_revealed(True)
+        self.save_btn.set_tooltip_text(_("Validate with the test build and save its config copy (Ctrl+S)"))
+
+    def edit_for(self, build: testdrive.Build | None) -> None:
+        """Switch schema, validation and the edited configuration to a test build
+        (its config copy) or back to the system Umbriel (None). Unsaved changes
+        are saved or discarded first; the running compositor is not touched."""
+        if umbriel.in_test_session():
+            self.error_dialog(_("Cannot switch in a test session"), _(
+                "This session runs {build}, so UmbrielMod edits for it. Log out of the session to get "
+                "back to the system Umbriel.").format(build=self.ctx.build.label() if self.ctx.build else ""))
+            return
+        raw = self._raw_pending()
+        if raw is not None:
+            raw.confirm_pending(lambda: self.edit_for(build))
+            return
+        if self._dirty():
+            def answered(response: str) -> None:
+                if response == "discard":
+                    self.ctx.cfg.reload()
+                    self._switch_to(build)
+                elif response == "save":
+                    self.save(lambda saved: saved and self._switch_to(build))
+
+            self._ask(_("Unsaved changes"), _("Save the changes before switching?"),
+                      [("cancel", _("Cancel")), ("discard", _("Discard")), ("save", _("Save"))], answered,
+                      suggested="save", destructive=("discard",))
+            return
+        self._switch_to(build)
+
+    def _switch_to(self, build: testdrive.Build | None) -> bool:
+        previous = umbriel.binary() if umbriel.using_build() else None
+        if build is not None and not build.config.is_file():
+            self.error_dialog(_("Cannot edit for {build}").format(build=build.label()),
+                              _("Its configuration copy is missing: {path}").format(path=build.config))
+            return False
+        umbriel.use_binary(str(build.binary) if build is not None else None)
+        try:
+            schema = Schema.load()
+        except umbriel.UmbrielError as exc:
+            umbriel.use_binary(previous)
+            self.error_dialog(_("Could not read the schema of {build}").format(
+                build=build.label() if build else _("System Umbriel")), str(exc))
+            return False
+        _preview_window.PreviewWindow.close_open()  # a preview of the system Umbriel ends with the switch
+        from .config import Config
+
+        ctx = AppContext(Config(build.config if build is not None else self.ctx.system_config), schema,
+                         docsmod.Docs.load(schema.revision))
+        ctx.system_config = self.ctx.system_config
+        ctx.build = build
+        ctx.changed_only = self.ctx.changed_only
+        self._rebuild(ctx, "testdrive")
+        return True
 
     def _monitors_cancel(self):
         for m in self._monitors:
@@ -1258,12 +1384,29 @@ class MainWindow(Adw.ApplicationWindow):
                 if target is not None:
                     reveal_row(target)
                     return
-        if not item.diag.line:
+        if item.diag.line:
+            self.show_in_raw(item)
+
+    def show_in_raw(self, item: Located) -> None:
+        """A finding's line in the raw editor; without one, the line that sets its key."""
+        if item.diag.line:
+            self.sidebar.select_row(self._row_of("raw"))
+            raw = self._pages.get("raw")
+            if raw is not None and self.current_page_id() == "raw":
+                raw.goto(item.diag.file, item.diag.line, item.diag.column)
+        elif item.path is not None:
+            self.show_location(item.diag.file or str(self.ctx.cfg.main.real_path), tuple(item.path))
+
+    def remove_key(self, item: Located) -> None:
+        """"Remove key" of a finding: one undo step, as any other edit; saving writes it."""
+        tf = self.ctx.removable_key(item)
+        raw = self._raw_pending()
+        if tf is None or (raw is not None and raw.pending_file() is tf):
+            self.toast(_("The key cannot be removed here now – edit it in the raw editor"))
             return
-        self.sidebar.select_row(self._row_of("raw"))
-        raw = self._pages.get("raw")
-        if raw is not None and self.current_page_id() == "raw":
-            raw.goto(item.diag.file, item.diag.line, item.diag.column)
+        self.ctx.delete(tf, tuple(item.path), prune=False)
+        self.refresh_all()
+        self.toast(_("{key} removed – Undo brings it back").format(key=render_path(item.path)))
 
     def show_location(self, file: str, path: tuple) -> None:
         """Open ``file`` in the raw editor at the line that sets ``path``."""

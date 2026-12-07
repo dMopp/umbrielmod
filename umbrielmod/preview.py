@@ -39,8 +39,18 @@ def active_config(cfg: cfgmod.Config) -> Path:
 
 
 def is_active(cfg: cfgmod.Config) -> bool:
-    """Is the edited configuration the one the compositor is running?"""
-    return os.path.realpath(active_config(cfg)) == os.path.realpath(cfg.main.abs_path)
+    """Is the edited configuration the one the compositor is running? In a test
+    session the compositor runs the session file, which includes the edited
+    config copy next to it."""
+    active = active_config(cfg)
+    if umbriel.in_test_session():
+        active = active.parent / "config.toml"
+    return os.path.realpath(active) == os.path.realpath(cfg.main.abs_path)
+
+
+def _back_to(cfg: cfgmod.Config) -> Path:
+    """The file to switch back to after a preview."""
+    return active_config(cfg) if umbriel.in_test_session() else cfg.main.abs_path
 
 
 def recover(cfg: cfgmod.Config) -> tuple[bool, str] | None:
@@ -122,6 +132,10 @@ class PreviewSession:
             self.windows = list(windows)
         if self.closed:
             return False, _("The preview was closed.")
+        if umbriel.using_build() and not umbriel.in_test_session():
+            # the compositor runs the system Umbriel, not the build being edited for
+            return False, _("Live previews and temporary changes act on the running Umbriel; "
+                             "they are off while editing for a test build.")
         if not self.cfg.main.exists:  # nothing to switch back to afterwards
             return False, _("Save the configuration once before using the live preview.")
         if not self.replaced and not is_active(self.cfg):
@@ -211,7 +225,7 @@ class PreviewSession:
         self.applied.clear()
         if not self.replaced:
             return True, ""
-        ok, msg = umbriel.config_replace(str(self.cfg.main.abs_path))
+        ok, msg = umbriel.config_replace(str(_back_to(self.cfg)))
         if not ok:
             return False, msg
         self.replaced = False

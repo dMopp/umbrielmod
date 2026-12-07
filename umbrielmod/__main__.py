@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import threading
 import traceback
 from pathlib import Path
 
@@ -13,7 +15,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import __version__, i18n, settings, umbriel  # noqa: E402
+from . import __version__, i18n, settings, testdrive, umbriel  # noqa: E402
 from .config import Config, default_config_path  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .docs import Docs  # noqa: E402
@@ -68,19 +70,35 @@ class App(Adw.Application):
         if i18n.current_language() == i18n.SOURCE_LANG and not getattr(self, "_lang_set", False):
             i18n.load(settings.get("language") or None)
         Gtk.Window.set_default_icon_name(APP_ID)
+        # started by the test session itself (`umbriel -s`): only this first window, never inherited
+        autostarted = os.environ.pop(testdrive.AUTOSTART_ENV, None) == "1"
         if self.version_problem:  # before anything that needs the newer API
             self._fatal(self.version_problem)
             return
         from .theme import Theme
 
         self.theme = Theme(Gdk.Display.get_default())
+        try:  # started by a build's start script: its test session, edited for that build
+            build = testdrive.session_build()
+        except testdrive.TestDriveError as exc:
+            self._fatal(str(exc))
+            return
+        config_path = self.config_path
+        if build is not None:
+            umbriel.enter_test_session(str(build.binary), str(build.session_config))
+            config_path = build.config
         try:
             schema = Schema.load()
         except umbriel.UmbrielError as exc:
             self._fatal(_("Could not read the Umbriel schema:\n{error}\n\nIs `umbriel` installed and on PATH?").format(error=exc))
             return
-        cfg = Config(self.config_path)
+        cfg = Config(config_path)
         ctx = AppContext(cfg, schema, Docs.load(schema.revision))
+        if build is not None:
+            ctx.build = build
+            # only read, as the configuration a new build gets a copy of; going back
+            # to the system Umbriel is not possible from a test session
+            ctx.system_config = self.config_path
         from .window import MainWindow
 
         try:
@@ -90,6 +108,9 @@ class App(Adw.Application):
             traceback.print_exc()
             self._fatal(str(exc))
             return
+        if autostarted and build is not None:  # in front, even if an autostart program maps first
+            threading.Thread(target=testdrive.focus_after_autostart, args=(APP_ID, os.getpid()),
+                             name="focus-after-autostart", daemon=True).start()
         broken = next((f for f in cfg.files if f.error), None)
         if broken is not None:  # start anyway: the raw editor is where it gets fixed
             win.show_broken(broken)

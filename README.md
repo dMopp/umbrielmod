@@ -94,6 +94,9 @@ page opens the matching section of the
 - **Raw editor** for every loaded file with search, undo/redo and a backup
   browser; with GtkSourceView 5 installed it highlights TOML and shows line
   numbers.
+- **Umbriel Test Drive** – build an upstream pull request, branch or commit
+  of Umbriel with Nix and try it on a copy of your configuration (hidden
+  until turned on in the menu; see [below](#umbriel-test-drive)).
 
 ## Configuration safety
 
@@ -117,6 +120,48 @@ page opens the matching section of the
 
 Umbriel watches its config, so saved changes apply at once – except the few
 options marked as needing a restart.
+
+## Umbriel Test Drive
+
+Try an unreleased Umbriel – a pull request, branch or commit – next to your
+installed one. Turn the page on with *Menu → Show Umbriel Test Drive*; this
+first version needs Nix with flakes.
+
+- **Pinned and built.** The ref is pinned to its full commit SHA and built
+  with `nix build --out-link` in the background, with its log and *Cancel*.
+  The out-link keeps the build from garbage collection until you remove it.
+  Building and starting it runs that author's code with your user rights.
+- **Kept up to date.** A build says when its pull request or branch got new
+  commits, was merged (and into which branch) or was closed. *Build new
+  state…* asks to build the new head right away; afterwards UmbrielMod offers
+  to remove the older build.
+- **On a copy.** Each build gets a writable copy of your whole configuration
+  directory, without what is never configuration (version control, caches,
+  backups, `nix build` out-links, UmbrielMod's own data). A directory holding
+  far more than a configuration (over 5,000 files or 100 MB, such as your home
+  directory) is refused. *Check configuration* validates the copy with the
+  build; *Edit for this build* edits it with the build's options (*Try* and
+  live previews are off meanwhile).
+- **Started by you.** UmbrielMod never starts a build. Each build has a
+  start script; from a free text console (e.g. Ctrl+Alt+F3) run the short
+  path the page shows, such as
+  `~/.local/share/umbrielmod/builds/pr-947-8288835/start`. It starts the
+  build's `umbriel` on the copy with its own state, log and D-Bus session.
+  `start-umbriel` is not used: on systemd it starts the installed
+  `umbriel.service` and ignores `-c`.
+- **Quiet autostart.** The programs your configuration autostarts each get a
+  switch on the build, all off at first, so the session you left keeps running
+  undisturbed. The copy keeps the full list; the choice only changes what the
+  test session starts.
+- **UmbrielMod comes along.** The test session opens UmbrielMod on the copy
+  with the build's options, focused and in front. There, previews, *Try* and
+  the display-settings check act on the build itself; log out to get back.
+  It is always the UmbrielMod that wrote the start script, also when you open
+  it from a launcher in the session, never an older one on `PATH`. If that
+  one is gone (a `nix run` collected by the garbage collector), the script
+  says so and starts nothing.
+- **Removed cleanly.** *Remove* deletes the build; the next garbage collection
+  frees it. Builds live in `~/.local/share/umbrielmod/builds/`.
 
 ## Looks like Noctalia
 
