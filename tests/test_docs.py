@@ -1,4 +1,5 @@
-from umbrielmod.docs import _best_anchor
+from umbrielmod.docs import Docs, _best_anchor
+from umbrielmod.schema import Schema
 
 OUTPUTS = [
     ("settings", "Settings", "| `position` | ... |\n| `scale` | ... |\n"),
@@ -19,3 +20,11 @@ def test_heading_with_unrelated_words_keeps_table():
     ]
     assert _best_anchor(secs, "window", "settings", frozenset({"output"})) == "settings"
     assert _best_anchor(OUTPUTS, "scale", "settings") == "settings"
+
+
+def test_null_schema_revision_is_loaded_as_empty():
+    """A schema may report `"revision": null` – packaged Umbriel builds built
+    without git metadata do – and Docs.load must not crash on it."""
+    schema = Schema({"version": "0.1.0", "revision": None, "options": []})
+    assert schema.revision == ""
+    assert Docs.load(schema.revision) is not None

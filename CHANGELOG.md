@@ -10,6 +10,13 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Fixed
+
+- UmbrielMod no longer crashes at startup when Umbriel's schema reports no
+  revision: `"revision": null`, as packaged Umbriel builds built without git
+  metadata report, was passed on as `None` instead of the empty string and
+  crashed the loading of the option descriptions with a `TypeError`.
+
 ## [0.7.0] - 2026-12-05
 
 ### Added
