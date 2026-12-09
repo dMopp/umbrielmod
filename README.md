@@ -40,6 +40,8 @@ touching the code (see [Translations](#translations)).
 | **Window rules** – only the keys a rule sets, more from a searchable list | **Shader catalogue** – community effects with previews, install with one click |
 | ![Shader tuning](media/shader-tuning.png) | ![Shader constants](media/shader-tuning-constants.png) |
 | **Tune a preset** – only the keys Umbriel supports, plus live preview | **Shader controls** – the GLSL constants the collection documents for fine-tuning |
+| ![Global shortcuts](media/global-shortcuts.png) | ![Permissions](media/permissions.png) |
+| **Global shortcuts** – chords for the shortcuts applications register, per application, with conflict check | **Permissions** – approved global shortcuts and input capture, revoked after a confirmation |
 
 ## Every option, straight from Umbriel
 
@@ -323,6 +325,8 @@ Tests, the Nix dev shell and how releases are made:
 ### Requirements
 
 - Umbriel on `PATH` (for the schema, validation and live preview)
+- Umbriel 1.0 is supported, and older versions keep working: pages, options
+  and checks follow the schema of the installed Umbriel
 - Any distribution Umbriel is packaged for works: Arch, Fedora, openSUSE
   Tumbleweed/Slowroll, Debian Trixie or newer, Ubuntu 26.04 or newer, NixOS
 - Python 3.12+, PyGObject with pycairo, GTK ≥ 4.12, libadwaita ≥ 1.7
