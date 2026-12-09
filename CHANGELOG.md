@@ -10,6 +10,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-09
+
 ### Added
 
 - **Binary cache for Nix.** Builds of `main` and of every release are pushed
@@ -623,7 +625,8 @@ that section into the next version.
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/dMopp/umbrielmod/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/dMopp/umbrielmod/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/dMopp/umbrielmod/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/dMopp/umbrielmod/compare/v0.6.0...v0.6.1
