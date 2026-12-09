@@ -20,6 +20,10 @@ changed setting never lands in ``~/.local/state/umbrielmod`` or
 ``~/.config/umbrielmod``. In the Nix build the home directory is not even
 writable (``/homeless-shelter``). Modules that need these directories at a
 known place still set them themselves.
+
+Nothing runs as root either: ``pkexec``, ``sudo``, ``doas`` and ``run0`` are
+stand-ins that fail the test (the Umbriel Test Drive installs packages and
+writes login-screen entries with pkexec; its tests pass stand-ins instead).
 """
 
 from __future__ import annotations
@@ -57,6 +61,26 @@ def _own_xdg_directories(tmp_path, monkeypatch):
     """Point the XDG base directories of each test (and its child processes) into ``tmp_path``."""
     for name in XDG_DIRECTORIES:
         monkeypatch.setenv(name, str(tmp_path / "xdg" / name.lower()))
+
+
+PRIVILEGED = ("pkexec", "sudo", "doas", "run0")
+
+
+@pytest.fixture(autouse=True)
+def _never_root(tmp_path, monkeypatch):
+    """No test may run anything as root (installing packages, writing a
+    login-screen entry): stand-ins for pkexec, sudo, doas and run0 come first
+    on ``PATH`` (also for child processes), fail and leave a mark that fails the test."""
+    bindir = tmp_path / "never-root"
+    bindir.mkdir()
+    mark = tmp_path / "never-root.called"
+    for name in PRIVILEGED:
+        path = bindir / name
+        path.write_text(f'#!/bin/sh\necho "{name} $*" >> "{mark}"\necho "{name} must not run in tests" >&2\nexit 99\n')
+        path.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}")
+    yield
+    assert not mark.exists(), f"a test ran a privileged command: {mark.read_text()}"
 
 
 def pytest_collection_modifyitems(config, items):

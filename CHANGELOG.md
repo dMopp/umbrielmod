@@ -49,6 +49,25 @@ that section into the next version.
   new commits (*Build new state…* looks it up, shows it and asks right away),
   was merged (into which branch, with *Build main…*) or was closed. Once a new
   state is built, a toast offers to remove the older builds of it.
+- **Umbriel Test Drive, phase 2 (source builds).** On Arch Linux, Fedora
+  and openSUSE Tumbleweed/Slowroll without Nix, builds are made from source;
+  where Nix is there too, the page offers the choice (remembered). The commit
+  is fetched into one shared clone without file contents and unpacked with
+  `git archive`. Its build dependencies and their versions are read from its
+  own `meson.build` files (following `subdir()`, leaving out optional and
+  test-only ones) and checked with `pkg-config` before anything is compiled;
+  what is missing or too old is listed with the packages for pacman, dnf
+  (`pkgconfig(…)`) or zypper and the command to copy, and *Install and
+  build* installs them with pkexec only when chosen. `build.sh` runs `meson
+  setup/compile/install` without root into the build's private prefix and
+  removes the object directory after success; log, *Cancel*, picking up a
+  build after a restart, the config copy and removing work as for Nix builds.
+  Outside NixOS a build can be added to the login screen: pkexec writes
+  `umbriel-test-<uid>-<id>.desktop` to `/usr/share/wayland-sessions`, which runs the
+  build's start script; removing the build removes it, and entries whose build
+  is gone are listed for removal. The default session and `umbriel.desktop`
+  are never touched. `tools/source-build-check.sh` builds an upstream state in
+  podman containers of the three distributions.
 - **Edit for a test build.** *Edit for* switches schema, validation and the
   edited file to a build and its config copy, and back to the system Umbriel.
   The schema cache now tells binaries apart, not only versions. Live previews,

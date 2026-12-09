@@ -784,6 +784,39 @@ def test_start_script_refuses_when_its_umbrielmod_is_gone(monkeypatch, tmp_path)
     assert proc.returncode == 1 and str(build.shim) in proc.stderr and not started_marker.exists()
 
 
+def test_start_script_refuses_another_user(monkeypatch, tmp_path):
+    """The login screen lists every user's entries: started by another user,
+    the script stops at once, before it looks at anything of the build."""
+    exe = _program(tmp_path / "result" / "bin" / "umbrielmod")
+    monkeypatch.setenv("UMBRIELMOD_EXE", str(exe))
+    build = _with_copy(tmp_path, "[general]\n")
+    assert build.write_start_script()
+    text = build.start_script.read_text()
+    uid = os.getuid()
+    assert f'if [ "$(id -u)" != "{uid}" ]; then' in text
+    assert text.index("id -u") < text.index("for need in")
+    started_marker = tmp_path / "started"
+    bindir = tmp_path / "fakebin"
+    _program(bindir / "dbus-run-session", f"touch {shlex.quote(str(started_marker))}\n")
+    _program(bindir / "id", f"echo {uid + 1}\n")  # someone else
+    monkeypatch.setenv("PATH", f"{bindir}:{os.environ['PATH']}")
+    proc = subprocess.run([str(build.start_script)], capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 1 and not started_marker.exists() and proc.stdout == ""
+    assert proc.stderr == (f"This test build belongs to {testdrive.user_name()} (uid {uid}); "
+                           "only that user can start it.\n")
+    # the user who built it gets past the check
+    (bindir / "id").unlink()
+    proc = subprocess.run([str(build.start_script)], capture_output=True, text=True, timeout=30)
+    assert "belongs to" not in proc.stderr and started_marker.exists()
+
+
+def test_user_name(monkeypatch):
+    import pwd
+    assert testdrive.user_name() == pwd.getpwuid(os.getuid()).pw_name
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: (_ for _ in ()).throw(KeyError(uid)))
+    assert testdrive.user_name(4242) == "4242"  # a uid without a passwd entry (containers)
+
+
 def test_the_test_session_is_found_through_the_compositor(monkeypatch, tmp_path):
     """UmbrielMod started in a test session without $UMBRIELMOD_TEST_BUILD (by
     a program that dropped it) still edits the copy: its compositor, the one

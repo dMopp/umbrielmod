@@ -78,7 +78,7 @@ jobs:
         # Ubuntu 24.04's shellcheck 0.9 is the oldest version the scripts must pass.
         run: |
           sudo apt-get update && sudo apt-get install -y shellcheck
-          shellcheck install.sh tools/release.sh
+          shellcheck install.sh tools/release.sh tools/source-build-check.sh
 
   audit:
     runs-on: ubuntu-24.04
