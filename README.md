@@ -10,6 +10,7 @@
   [![Release](https://img.shields.io/github/v/release/dMopp/umbrielmod)](https://github.com/dMopp/umbrielmod/releases)
   [![CI](https://github.com/dMopp/umbrielmod/actions/workflows/ci.yml/badge.svg)](https://github.com/dMopp/umbrielmod/actions/workflows/ci.yml)
   [![Nix](https://github.com/dMopp/umbrielmod/actions/workflows/nix.yml/badge.svg)](https://github.com/dMopp/umbrielmod/actions/workflows/nix.yml)
+  [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/zHqg7uDzJZ)
 </div>
 
 Umbriel is configured with a single TOML file. UmbrielMod puts a native
