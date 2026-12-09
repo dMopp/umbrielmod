@@ -246,7 +246,8 @@ def _action_change(old: str, new: str) -> str:
 
 @dataclass(frozen=True)
 class Op:
-    """One edit: ``set`` a value, ``delete`` a key, or ``rename`` a key in place (with a new value)."""
+    """One edit: ``set`` a value, ``delete`` a key, ``move`` a key to the path in ``value`` (with its
+    comment), or ``rename`` a key in place (with a new value)."""
 
     kind: str
     path: Path_
@@ -323,7 +324,7 @@ def _moved(path, names, rd, schema, actions, file) -> Fix | None:
     if rd.has(new):  # set under the new name too: that one wins, the old key goes
         return Fix(CHANGES[change], file, path, target, (Op("delete", path),),
                    N_("The new key is already set in this file; only the old one is removed."))
-    return Fix(CHANGES[change], file, path, target, (Op("set", new, rd.get(path)), Op("delete", path)))
+    return Fix(CHANGES[change], file, path, target, (Op("move", path, new),))
 
 
 def _removed(path, names, rd, schema, actions, file) -> Fix | None:
@@ -460,6 +461,9 @@ def apply(tf, fix: Fix) -> None:
         elif op.kind == "delete":
             if tf.has(op.path):
                 tf.delete(op.path, prune=False)
+        elif op.kind == "move":  # value: the new path
+            if tf.has(op.path):
+                tf.move(op.path, op.value)
         elif op.kind == "rename":
             parent = op.path[:-1] + (op.new_key,)
             if tf.has(parent):

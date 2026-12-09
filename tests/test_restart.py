@@ -13,7 +13,7 @@ from umbrielmod.config import Config
 
 # Wording Umbriel's docs use for options that are not applied on reload.
 RESTART_WORDS = re.compile(
-    r"\brestart|\brelaunch|log (out|in) again|re-?login|not (be )?(live[- ])?reloaded|no(t)? live reload"
+    r"\brestart|\brelaunch(ing)? (umbriel|the compositor)|log (out|in) again|re-?login|not (be )?(live[- ])?reloaded|no(t)? live reload"
     r"|when umbriel starts|\b(at|on|during) startup\b|next start",
     re.I,
 )
@@ -61,7 +61,8 @@ def test_the_docs_check_is_not_vacuous():
             "general.xwayland_xsettings"} <= found
     # ordinary wording about starting things is no restart hint
     for text in ("Time inside the zone before scrolling starts.", "Center or start-align an underfull strip.",
-                 "to start each as a tab group"):
+                 "to start each as a tab group",
+                 "Hide the scratchpad when its last window closes, so the next toggle relaunches."):
         assert not RESTART_WORDS.search(text), text
 
 

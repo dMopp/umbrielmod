@@ -118,7 +118,7 @@ def test_switching_everything_keeps_comments_and_order_and_validates(tmp_path):
     for fix in fixes:
         migrate.apply(tf, fix)
     text = tf.as_string()
-    assert "scroll_wheel_step" not in text and "[layout.scrolling]\nscroll_step = 80" in text
+    assert "scroll_wheel_step" not in text and "[layout.scrolling]\nscroll_step = 80 # coarser wheel steps" in text
     assert "# focus follows the pointer\nfollows_mouse = \"sloppy\"" in text
     assert 'button_glyph = "hover" # symbols' in text and "button_icons" not in text
     assert "wait_for_redraw" not in text and "enabled = false" in text
@@ -205,8 +205,7 @@ def test_scratchpad_modal_and_window_snapping():
     removed = migrate.fix_for(_item(("general", "scratchpad_modal")), tf, schema=NEW)
     assert removed.target == "" and removed.label == "Remove" and removed.change.commit == "65d13967"
     moved = migrate.fix_for(_item(("input", "window_snapping")), tf, schema=NEW)
-    assert moved.ops == (migrate.Op("set", ("layout", "stacking", "drop_zones"), True),
-                         migrate.Op("delete", ("input", "window_snapping")))
+    assert moved.ops == (migrate.Op("move", ("input", "window_snapping"), ("layout", "stacking", "drop_zones")),)
     assert "stacking" in moved.explanation and "b95c1ae5" in moved.explanation
 
 

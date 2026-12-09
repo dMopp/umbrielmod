@@ -33,8 +33,10 @@ from .live_check import LiveCheck
 
 # Import every page up front: a self-update may replace the sources while the
 # app runs, and lazily imported modules would then mix versions.
+from .pages import global_shortcuts as _global_shortcuts  # noqa: F401
 from .pages import keybinds as _keybinds  # noqa: F401
 from .pages import outputs as _outputs  # noqa: F401
+from .pages import permissions as _permissions  # noqa: F401
 from .pages import preview_window as _preview_window  # used for PreviewWindow.close_open()
 from .pages import raw as _raw  # noqa: F401
 from .pages import rules as _rules  # noqa: F401
@@ -61,6 +63,8 @@ PAGES: list[tuple[str, str, str, object, str]] = [
     ("outputs", N_("Outputs"), "device-desktop", "outputs", "outputs"),
     ("input", N_("Input"), "keyboard", ["input"], "input"),
     ("keybinds", N_("Keybinds"), "command", "keybinds", "keybinds"),
+    # only with an Umbriel whose schema has [global_shortcuts] (see MainWindow._sidebar)
+    ("global_shortcuts", N_("Global shortcuts"), "world", "global_shortcuts", "configuration"),
     ("appearance", N_("Appearance"), "palette", ["appearance", "colors"], "appearance"),
     ("layout", N_("Layout"), "layout-columns", ["layout"], "layout"),
     ("workspaces", N_("Workspaces"), "stack-2",
@@ -69,6 +73,7 @@ PAGES: list[tuple[str, str, str, object, str]] = [
     ("window_rule", N_("Window rules"), "app-window", "rules", "window-rules"),
     ("layer_rule", N_("Layer rules"), "layers-subtract", "layer_rules", "layer-rules"),
     ("shaders", N_("Effects & shaders"), "sparkles", "shaders", "effects"),
+    ("permissions", N_("Permissions"), "shield-lock", "permissions", "security"),
     ("general", N_("General"), "settings",
      ["general", "environment", "events", "screencast", "include", "drm", "security_context_rule"], "configuration"),
     ("raw", N_("Raw editor"), "code", "raw", "configuration"),
@@ -80,11 +85,11 @@ _GENERAL = next(spec for pid, _t, _i, spec, _d in PAGES if pid == "general")  # 
 
 UPDATE_INTERVAL = 6 * 60 * 60  # seconds between background update checks (they only offer, never install)
 
-CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule", "layer_rule"}
+CUSTOM_SECTIONS = {"output", "keybinds", "effects", "window_rule", "layer_rule", "global_shortcuts"}
 
 # top-level sections shown by the pages with their own editor (by factory name in PAGES)
 FACTORY_SECTIONS = {"outputs": ("output",), "keybinds": ("keybinds",), "rules": ("window_rule",),
-                    "layer_rules": ("layer_rule",), "shaders": ("effects",)}
+                    "layer_rules": ("layer_rule",), "shaders": ("effects",), "global_shortcuts": ("global_shortcuts",)}
 
 
 def unassigned_sections(sections: list[str]) -> list[str]:
@@ -245,7 +250,7 @@ class MainWindow(Adw.ApplicationWindow):
             row.badge = Gtk.Label(valign=Gtk.Align.CENTER, visible=False, margin_end=4, css_classes=["diag-badge"])
             box.append(row.badge)
             row.set_child(box)
-            row.set_visible(pid != "testdrive" or self._show_test_drive())
+            row.set_visible(self._page_visible(pid))
             self.sidebar.append(row)
         self.sidebar.connect("row-selected", self._on_row)
         tv = Adw.ToolbarView()
@@ -284,6 +289,14 @@ class MainWindow(Adw.ApplicationWindow):
                                                  css_classes=["compact"]), "empty")
         tv.set_content(self.side_stack)
         return Adw.NavigationPage(title="UmbrielMod", child=tv)
+
+    def _page_visible(self, pid: str) -> bool:
+        """Test Drive only when turned on; Global shortcuts only for an Umbriel that has them."""
+        if pid == "testdrive":
+            return self._show_test_drive()
+        if pid == "global_shortcuts":
+            return "global_shortcuts" in self.ctx.schema.sections()
+        return True
 
     # ----------------------------------------------------------------- search
 
@@ -526,6 +539,12 @@ class MainWindow(Adw.ApplicationWindow):
         if spec == "shaders":
             from .pages.shaders import ShadersPage
             return ShadersPage(ctx, self)
+        if spec == "global_shortcuts":
+            from .pages.global_shortcuts import GlobalShortcutsPage
+            return GlobalShortcutsPage(ctx)
+        if spec == "permissions":
+            from .pages.permissions import PermissionsPage
+            return PermissionsPage(ctx, self)
         if spec == "raw":
             from .pages.raw import RawPage
             return RawPage(ctx, self._update_state)

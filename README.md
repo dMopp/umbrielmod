@@ -89,6 +89,17 @@ page opens the matching section of the
   colour pickers for colour vectors, and a **live preview** rendered by Umbriel
   on a preview window. Catalogue entries that set anything besides effects
   (keybinds, autostart, …) or point outside the collection are not offered.
+- **Global shortcuts and permissions** – chords for the shortcuts
+  applications register through Umbriel 1.0, per application, with the
+  keybind recorder and a check against keybinds, reserved chords and other
+  shortcuts; the *Permissions* page lists and revokes approved global
+  shortcuts and input-capture permissions of the running Umbriel.
+- **Ready for Umbriel 1.0** – settings written as older Umbriel versions
+  wrote them (`scroll_wheel_step`, `follows_mouse = true`, `button_icons`,
+  `workspace-switch:2`, …) are found by Umbriel's validation and switched to
+  the new names one by one or all at once, after showing the diff. Older
+  Umbriel versions keep working: everything follows the schema the installed
+  Umbriel reports.
 - **Try before you save** – an option changed but not saved yet has *Try*,
   which applies the value to the running Umbriel without writing it. Values
   set at runtime (`umbriel config set`) show at their option with *Unset*.

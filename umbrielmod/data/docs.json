@@ -40,6 +40,31 @@
    "desc": "Default easing curve.",
    "doc": "animation/?section=defaults#defaults"
   },
+  "animation.dialogs": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/"
+  },
+  "animation.dialogs.curve": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=defaults#defaults"
+  },
+  "animation.dialogs.dim": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=event-tables#event-tables"
+  },
+  "animation.dialogs.duration_ms": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=defaults#defaults"
+  },
+  "animation.dialogs.enabled": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=defaults#defaults"
+  },
   "animation.dim_unfocused": {
    "default_text": "",
    "desc": "",
@@ -170,21 +195,6 @@
    "desc": "",
    "doc": "animation/?section=defaults#defaults"
   },
-  "animation.scratchpad.fullscreen": {
-   "default_text": "",
-   "desc": "Fullscreen",
-   "doc": "ipc/?section=queries#queries"
-  },
-  "animation.scratchpad.maximize": {
-   "default_text": "",
-   "desc": "",
-   "doc": "animation/?section=event-tables#event-tables"
-  },
-  "animation.scratchpad.scale": {
-   "default_text": "",
-   "desc": "",
-   "doc": "animation/?section=event-tables#event-tables"
-  },
   "animation.springs": {
    "default_text": "",
    "desc": "",
@@ -205,9 +215,39 @@
    "desc": "",
    "doc": "animation/?section=defaults#defaults"
   },
+  "animation.windows_drag.coupling": {
+   "default_text": "100.0",
+   "desc": "Rigidity between neighbouring points; low values make the sheet jelly-like.",
+   "doc": "animation/?section=drag-physics#drag-physics"
+  },
+  "animation.windows_drag.damping": {
+   "default_text": "6.5",
+   "desc": "How fast the wobble decays; low values keep the sheet springy.",
+   "doc": "animation/?section=drag-physics#drag-physics"
+  },
+  "animation.windows_drag.max_displacement_px": {
+   "default_text": "200.0",
+   "desc": "Excursion cap in logical pixels.",
+   "doc": "animation/?section=drag-physics#drag-physics"
+  },
   "animation.windows_drag.physics": {
    "default_text": "",
    "desc": "",
+   "doc": "animation/?section=drag-physics#drag-physics"
+  },
+  "animation.windows_drag.pointer_response": {
+   "default_text": "2.0",
+   "desc": "How far a pointer motion loads the sheet; 0 keeps the window rigid.",
+   "doc": "animation/?section=drag-physics#drag-physics"
+  },
+  "animation.windows_drag.settle_after_pause_s": {
+   "default_text": "0.25",
+   "desc": "Rendering pause after which the sheet snaps back to rest. Ordinary frames never trigger it at any refresh rate.",
+   "doc": "animation/?section=drag-physics#drag-physics"
+  },
+  "animation.windows_drag.stiffness": {
+   "default_text": "36.0",
+   "desc": "How strongly each point of the sheet returns to rest.",
    "doc": "animation/?section=drag-physics#drag-physics"
   },
   "animation.windows_in": {
@@ -245,6 +285,31 @@
    "desc": "",
    "doc": "animation/?section=event-tables#event-tables"
   },
+  "animation.windows_minimize": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=event-tables#event-tables"
+  },
+  "animation.windows_minimize.curve": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=defaults#defaults"
+  },
+  "animation.windows_minimize.duration_ms": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=defaults#defaults"
+  },
+  "animation.windows_minimize.enabled": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=defaults#defaults"
+  },
+  "animation.windows_minimize.scale": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=event-tables#event-tables"
+  },
   "animation.windows_move": {
    "default_text": "",
    "desc": "",
@@ -266,6 +331,26 @@
    "doc": "animation/?section=event-tables#event-tables"
   },
   "animation.windows_move.enabled": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=defaults#defaults"
+  },
+  "animation.windows_opacity": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/"
+  },
+  "animation.windows_opacity.curve": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=defaults#defaults"
+  },
+  "animation.windows_opacity.duration_ms": {
+   "default_text": "",
+   "desc": "",
+   "doc": "animation/?section=defaults#defaults"
+  },
+  "animation.windows_opacity.enabled": {
    "default_text": "",
    "desc": "",
    "doc": "animation/?section=defaults#defaults"
@@ -370,6 +455,11 @@
    "desc": "Brightness multiplier from 0.0 to 2.0.",
    "doc": "appearance/?section=blur#blur"
   },
+  "appearance.blur.client_requests": {
+   "default_text": "`true`",
+   "desc": "Default for honoring client blur requests; window rules can override it.",
+   "doc": "appearance/?section=blur#blur"
+  },
   "appearance.blur.contrast": {
    "default_text": "`0.9`",
    "desc": "Contrast multiplier from 0.0 to 2.0.",
@@ -391,7 +481,7 @@
    "doc": "appearance/?section=blur#blur"
   },
   "appearance.blur.passes": {
-   "default_text": "`3`",
+   "default_text": "`2`",
    "desc": "Blur passes from 0 to 8.",
    "doc": "appearance/?section=blur#blur"
   },
@@ -408,32 +498,32 @@
   "appearance.border_width": {
    "default_text": "`2`",
    "desc": "Inner border width in logical pixels.",
-   "doc": "appearance/?section=window-appearance#window-appearance"
+   "doc": "appearance/?section=windows#windows"
   },
   "appearance.corner_radius": {
    "default_text": "`10`",
-   "desc": "Radius of the complete decorated window.",
-   "doc": "appearance/?section=window-appearance#window-appearance"
+   "desc": "Radius of the whole decorated window; `0` keeps it square.",
+   "doc": "appearance/?section=windows#windows"
   },
   "appearance.drag_opacity": {
    "default_text": "`0.75`",
    "desc": "Opacity while dragging a window.",
-   "doc": "appearance/?section=window-appearance#window-appearance"
+   "doc": "appearance/?section=windows#windows"
   },
   "appearance.opaque_fullscreen": {
    "default_text": "`true`",
    "desc": "Draw fullscreen windows over the backdrop and ignore window rule `opacity`.",
-   "doc": "appearance/?section=window-appearance#window-appearance"
+   "doc": "appearance/?section=windows#windows"
   },
   "appearance.outer_border_width": {
    "default_text": "`0`",
    "desc": "Outer ring width in logical pixels.",
-   "doc": "appearance/?section=window-appearance#window-appearance"
+   "doc": "appearance/?section=windows#windows"
   },
   "appearance.prefer_no_csd": {
    "default_text": "`true`",
-   "desc": "Prefer Umbriel's border-only server decoration.",
-   "doc": "appearance/?section=window-appearance#window-appearance"
+   "desc": "Ask applications to leave decorations to Umbriel. The title bar is set separately.",
+   "doc": "appearance/?section=windows#windows"
   },
   "appearance.shadow": {
    "default_text": "",
@@ -463,72 +553,152 @@
   "appearance.tab_bar": {
    "default_text": "",
    "desc": "",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "appearance/"
   },
   "appearance.tab_bar.corner_radius": {
    "default_text": "`-1`",
    "desc": "Slot corner radius; `-1` follows `corner_radius`.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.font": {
    "default_text": "`\"sans 10\"`",
    "desc": "Title font as a Pango description, such as `\"Inter Bold 9\"`.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
+  },
+  "appearance.tab_bar.gap": {
+   "default_text": "`-1`",
+   "desc": "Space between the bar and its window, from 0 to 500; `-1` follows the layout `gap`.",
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.height": {
    "default_text": "`24`",
-   "desc": "Thickness in logical pixels, from 2 to 400: the bar's height on the top or bottom, its width on the left or right. The group reserves the bar and one `gap` beside it. Give a side bar with titles room for them, such as `160`.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "desc": "Thickness in logical pixels, from 2 to 400: the bar's height on the top or bottom, its width on the left or right. The group reserves the bar and its `gap` beside it. Give a side bar with titles room for them, such as `160`.",
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.hide_when_single": {
    "default_text": "`false`",
    "desc": "Draw no bar, and reserve no space, while a tab group holds one window. It stays a group, so the next window to join becomes a tab.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.max_tabs": {
    "default_text": "`0`",
    "desc": "Slots the bar shows at once, from 0 to 64; `0` shows every tab.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.overflow": {
    "default_text": "`\"scroll\"`",
    "desc": "What a bar does with more tabs than `max_tabs`. `\"scroll\"` keeps the slots at their size and shows a run of tabs that follows the active one, with a `‹` and a `›` button at the ends that select the previous and next tab. `\"shrink\"` narrows the slots until every tab fits.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.padding": {
    "default_text": "`8`",
    "desc": "Space a title keeps from either end of its slot.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.position": {
    "default_text": "`\"top\"`",
    "desc": "The group edge the bar sits on: `\"top\"`, `\"bottom\"`, `\"left\"`, or `\"right\"`. On the top or bottom the slots sit side by side; on the left or right they stack, a vertical tab list whose titles still read across.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.style": {
    "default_text": "`\"titles\"`",
    "desc": "`\"titles\"` shows each tab's title in its slot. `\"indicator\"` draws the slots alone; pair it with a small `height` for a thin strip.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.tab_gap": {
    "default_text": "`2`",
    "desc": "Space between neighbouring slots.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.title_align": {
    "default_text": "`\"center\"`",
    "desc": "`\"left\"`, `\"center\"`, or `\"right\"` within the slot.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.title_format": {
    "default_text": "`\"{title}\"`",
    "desc": "Slot label. `{title}`, `{app_id}`, and `{index}` (from 1) are replaced; a window without a title shows its app id.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
   },
   "appearance.tab_bar.visible": {
    "default_text": "`true`",
    "desc": "Draw bars. `false` hides the bar of every group that has not shown its own with `column-show-tab-bar` or `column-toggle-tab-bar`; the tabs take its space and keep working from the keyboard. Those actions hide or show one group's bar whatever this says.",
-   "doc": "appearance/?section=tab-bar#tab-bar"
+   "doc": "tab-groups/?section=tab-bar#tab-bar"
+  },
+  "appearance.title_bar": {
+   "default_text": "",
+   "desc": "",
+   "doc": "appearance/"
+  },
+  "appearance.title_bar.button_background": {
+   "default_text": "`true`",
+   "desc": "Draw colored button backgrounds; `false` leaves only the symbols.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.button_corner_radius": {
+   "default_text": "`-1`",
+   "desc": "Button corner radius, 0 to 100; `-1` follows the window's `corner_radius`. Large values make circles.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.button_gap": {
+   "default_text": "`8`",
+   "desc": "Space between buttons, 0 to 100.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.button_glyph": {
+   "default_text": "`\"hover\"`",
+   "desc": "When to draw the button symbols: `\"always\"`, `\"hover\"` (while hovered or pressed), or `\"never\"`.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.button_glyph_size": {
+   "default_text": "`-1`",
+   "desc": "Symbol size in logical pixels, 1 to 128; `-1` is half the button.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.button_glyph_stroke": {
+   "default_text": "`-1`",
+   "desc": "Symbol line width, 0.5 to 16; `-1` is a twelfth of the button.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.button_padding": {
+   "default_text": "`-1`",
+   "desc": "Space between the buttons and the bar's edge, 0 to 100; `-1` matches the space above the buttons.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.button_position": {
+   "default_text": "`\"right\"`",
+   "desc": "`\"left\"` or `\"right\"`.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.button_size": {
+   "default_text": "`-1`",
+   "desc": "Button size in logical pixels, 1 to `height`; `-1` derives it from `height`.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.buttons": {
+   "default_text": "`[\"minimize\", \"maximize\", \"close\"]`",
+   "desc": "Buttons from the title outward; the last sits at the edge. Each may appear once; `[]` for none.",
+   "doc": "title-bars/?section=buttons#buttons"
+  },
+  "appearance.title_bar.font": {
+   "default_text": "`\"sans 10\"`",
+   "desc": "Pango font description.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.height": {
+   "default_text": "`28`",
+   "desc": "Bar height in logical pixels, 16 to 128.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.mode": {
+   "default_text": "`\"off\"`",
+   "desc": "See Modes.",
+   "doc": "title-bars/?section=settings#settings"
+  },
+  "appearance.title_bar.title_align": {
+   "default_text": "`\"left\"`",
+   "desc": "`\"left\"`, `\"center\"`, or `\"right\"`. Centered titles move aside only as far as needed to clear the buttons.",
+   "doc": "title-bars/?section=settings#settings"
   },
   "colors.accent_primary": {
    "default_text": "",
@@ -583,42 +753,42 @@
   "colors.tab_bar.active": {
    "default_text": "",
    "desc": "The active tab's slot in the focused column.",
-   "doc": "appearance/?section=tab-bar-colors#tab-bar-colors"
+   "doc": "tab-groups/?section=tab-bar-colors#tab-bar-colors"
   },
   "colors.tab_bar.active_text": {
    "default_text": "",
    "desc": "Its title.",
-   "doc": "appearance/?section=tab-bar-colors#tab-bar-colors"
+   "doc": "tab-groups/?section=tab-bar-colors#tab-bar-colors"
   },
   "colors.tab_bar.active_unfocused": {
    "default_text": "",
    "desc": "The active tab's slot in any other column.",
-   "doc": "appearance/?section=tab-bar-colors#tab-bar-colors"
+   "doc": "tab-groups/?section=tab-bar-colors#tab-bar-colors"
   },
   "colors.tab_bar.active_unfocused_text": {
    "default_text": "",
    "desc": "Its title.",
-   "doc": "appearance/?section=tab-bar-colors#tab-bar-colors"
+   "doc": "tab-groups/?section=tab-bar-colors#tab-bar-colors"
   },
   "colors.tab_bar.background": {
    "default_text": "",
    "desc": "Slots of tabs that are neither active nor urgent.",
-   "doc": "appearance/?section=tab-bar-colors#tab-bar-colors"
+   "doc": "tab-groups/?section=tab-bar-colors#tab-bar-colors"
   },
   "colors.tab_bar.text": {
    "default_text": "",
    "desc": "Their titles.",
-   "doc": "appearance/?section=tab-bar-colors#tab-bar-colors"
+   "doc": "tab-groups/?section=tab-bar-colors#tab-bar-colors"
   },
   "colors.tab_bar.urgent": {
    "default_text": "",
    "desc": "The slot of a hidden tab that asks for attention.",
-   "doc": "appearance/?section=tab-bar-colors#tab-bar-colors"
+   "doc": "tab-groups/?section=tab-bar-colors#tab-bar-colors"
   },
   "colors.tab_bar.urgent_text": {
    "default_text": "",
    "desc": "Its title.",
-   "doc": "appearance/?section=tab-bar-colors#tab-bar-colors"
+   "doc": "tab-groups/?section=tab-bar-colors#tab-bar-colors"
   },
   "colors.text_muted": {
    "default_text": "",
@@ -629,6 +799,71 @@
    "default_text": "",
    "desc": "Primary text.",
    "doc": "appearance/?section=colors#colors"
+  },
+  "colors.title_bar.background": {
+   "default_text": "",
+   "desc": "Bar background of the focused and other windows.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.background_unfocused": {
+   "default_text": "",
+   "desc": "Bar background of the focused and other windows.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.close": {
+   "default_text": "",
+   "desc": "Button backgrounds.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.close_glyph": {
+   "default_text": "",
+   "desc": "Button symbols at rest.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.close_glyph_hover": {
+   "default_text": "",
+   "desc": "Button symbols while hovered or pressed.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.maximize": {
+   "default_text": "",
+   "desc": "Button backgrounds.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.maximize_glyph": {
+   "default_text": "",
+   "desc": "Button symbols at rest.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.maximize_glyph_hover": {
+   "default_text": "",
+   "desc": "Button symbols while hovered or pressed.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.minimize": {
+   "default_text": "",
+   "desc": "Button backgrounds.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.minimize_glyph": {
+   "default_text": "",
+   "desc": "Button symbols at rest.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.minimize_glyph_hover": {
+   "default_text": "",
+   "desc": "Button symbols while hovered or pressed.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.text": {
+   "default_text": "",
+   "desc": "Title text of the focused and other windows.",
+   "doc": "title-bars/?section=colors#colors"
+  },
+  "colors.title_bar.text_unfocused": {
+   "default_text": "",
+   "desc": "Title text of the focused and other windows.",
+   "doc": "title-bars/?section=colors#colors"
   },
   "colors.warning": {
    "default_text": "",
@@ -652,12 +887,17 @@
   },
   "effects": {
    "default_text": "",
-   "desc": "",
-   "doc": "effects/?section=inspect-selections#inspect-selections"
+   "desc": "A screen, window, or animation effect is drawing on the output.",
+   "doc": "display-features/?section=direct-scanout#direct-scanout"
   },
   "effects.border": {
    "default_text": "`\"\"`",
-   "desc": "Border preset or pool for the focused window.",
+   "desc": "Border preset or pool for the focused window, and for eligible unfocused windows allowed by `border_unfocused` or a window rule's `border_effect_unfocused`.",
+   "doc": "effects/?section=settings#settings"
+  },
+  "effects.border_unfocused": {
+   "default_text": "`false`",
+   "desc": "Draw the border effect on decorated, non-urgent, non-fullscreen windows without focus. Window rules can override this with the boolean `border_effect_unfocused`.",
    "doc": "effects/?section=settings#settings"
   },
   "effects.cursor": {
@@ -667,7 +907,7 @@
   },
   "effects.in_capture": {
    "default_text": "`false`",
-   "desc": "Include window, screen, and cursor effects in screencopy and image-copy captures. Border effects always appear, and an export-dmabuf capture always sees the same frame as the display, regardless of this setting.",
+   "desc": "Include backdrop, window, screen, and cursor effects in screencopy and image-copy captures. Border effects always appear. Raw export-DMA-BUF is not advertised; use screencopy or image-copy clients.",
    "doc": "effects/?section=settings#settings"
   },
   "effects.max_fps": {
@@ -766,6 +1006,11 @@
    "desc": "Screen preset or pool applied to every output.",
    "doc": "effects/?section=settings#settings"
   },
+  "effects.screen_cast": {
+   "default_text": "`\"\"`",
+   "desc": "Screen preset or pool that replaces `screen` on an output while a client captures that output whole, as a portal screen share does. Other outputs keep theirs. It reaches viewers only with `in_capture`.",
+   "doc": "effects/?section=settings#settings"
+  },
   "effects.window": {
    "default_text": "`\"\"`",
    "desc": "Window preset or pool applied to every window.",
@@ -796,6 +1041,11 @@
    "desc": "",
    "doc": "configuration/?section=general#general"
   },
+  "general.attach_modal_dialogs": {
+   "default_text": "`true`",
+   "desc": "Attach a modal dialog to its parent, so it follows the parent and holds its input. See Dialogs.",
+   "doc": "configuration/?section=general#general"
+  },
   "general.autostart": {
    "default_text": "`[]`",
    "desc": "Commands started once with the session. Changes require a restart.",
@@ -816,6 +1066,11 @@
    "desc": "Modifier represented by `Mod` in keybinds.",
    "doc": "configuration/?section=general#general"
   },
+  "general.nvidia_sync_workaround": {
+   "default_text": "`true`",
+   "desc": "Wait for GPU completion on composed NVIDIA outputs without explicit synchronization. Applies on reload. See NVIDIA synchronization.",
+   "doc": "configuration/?section=general#general"
+  },
   "general.show_cheatsheet": {
    "default_text": "`true`",
    "desc": "Show the keybind cheatsheet when Umbriel starts.",
@@ -829,6 +1084,11 @@
   "general.xwayland_native_resolution": {
    "default_text": "`false`",
    "desc": "Show outputs to X11 applications at their physical resolution, so they render sharp on scaled outputs. Changes require a restart.",
+   "doc": "configuration/?section=general#general"
+  },
+  "general.xwayland_primary_output": {
+   "default_text": "`\"\"`",
+   "desc": "Connector or monitor identity to publish as the X11 primary monitor. Applies on reload. Empty leaves primary selection unmanaged.",
    "doc": "configuration/?section=general#general"
   },
   "general.xwayland_xsettings": {
@@ -933,42 +1193,52 @@
   "input.client_window_drag": {
    "default_text": "",
    "desc": "",
-   "doc": "input/?section=settings#settings"
+   "doc": "input/"
   },
   "input.cursor": {
    "default_text": "",
    "desc": "",
-   "doc": "input/?section=cursor#cursor"
+   "doc": "input/"
   },
   "input.cursor.follows_focus": {
-   "default_text": "",
-   "desc": "Follow keyboard-driven window focus.",
-   "doc": "input/?section=cursor#cursor"
+   "default_text": "`false`",
+   "desc": "Move the cursor to the window focused from the keyboard.",
+   "doc": "pointer-and-focus/?section=cursor#cursor"
   },
   "input.cursor.hardware_cursor": {
-   "default_text": "",
+   "default_text": "`true`",
    "desc": "Use a hardware cursor plane when available.",
-   "doc": "input/?section=cursor#cursor"
+   "doc": "pointer-and-focus/?section=cursor#cursor"
+  },
+  "input.cursor.hide_on_touch": {
+   "default_text": "`true`",
+   "desc": "Hide the cursor while using the touchscreen.",
+   "doc": "pointer-and-focus/?section=cursor#cursor"
   },
   "input.cursor.hide_timeout_ms": {
-   "default_text": "",
-   "desc": "Hide after inactivity; `0` disables the timeout.",
-   "doc": "input/?section=cursor#cursor"
+   "default_text": "`0`",
+   "desc": "Hide after this many idle milliseconds, up to 3600000; `0` never.",
+   "doc": "pointer-and-focus/?section=cursor#cursor"
   },
   "input.cursor.hide_when_typing": {
-   "default_text": "",
-   "desc": "Hide after a non-modifier key press.",
-   "doc": "input/?section=cursor#cursor"
+   "default_text": "`false`",
+   "desc": "Hide the cursor after a non-modifier key press.",
+   "doc": "pointer-and-focus/?section=cursor#cursor"
   },
   "input.cursor.size": {
-   "default_text": "",
-   "desc": "Cursor size in logical pixels.",
-   "doc": "input/?section=cursor#cursor"
+   "default_text": "`24`",
+   "desc": "Cursor size in logical pixels, 1 to 512.",
+   "doc": "pointer-and-focus/?section=cursor#cursor"
   },
   "input.cursor.theme": {
-   "default_text": "",
+   "default_text": "`\"\"`",
    "desc": "Xcursor theme; empty uses the environment default.",
-   "doc": "input/?section=cursor#cursor"
+   "doc": "pointer-and-focus/?section=cursor#cursor"
+  },
+  "input.cursor.warp_on_open": {
+   "default_text": "`false`",
+   "desc": "Move the cursor to a new window that takes focus as it opens.",
+   "doc": "pointer-and-focus/?section=cursor#cursor"
   },
   "input.device": {
    "default_text": "",
@@ -977,26 +1247,39 @@
   },
   "input.device[].accel_profile": {
    "default_text": "",
-   "desc": "Use `\"flat\"`, `\"adaptive\"`, or a custom acceleration curve.",
+   "desc": "`\"flat\"`, `\"adaptive\"`, or a custom curve, as for the mouse.",
    "doc": "input/?section=touchpad#touchpad",
    "inherited": "input.touchpad.accel_profile"
   },
   "input.device[].click_method": {
    "default_text": "",
-   "desc": "Use `\"button_areas\"` or `\"clickfinger\"`.",
+   "desc": "`\"button_areas\"` or `\"clickfinger\"`.",
    "doc": "input/?section=touchpad#touchpad",
    "inherited": "input.touchpad.click_method"
   },
   "input.device[].disable_while_typing": {
    "default_text": "",
-   "desc": "Disable the touchpad during keyboard input.",
+   "desc": "Ignore the touchpad during keyboard input.",
    "doc": "input/?section=touchpad#touchpad",
    "inherited": "input.touchpad.disable_while_typing"
   },
+  "input.device[].drag_lock": {
+   "default_text": "",
+   "desc": "After a tap-and-drag: `\"off\"`, `\"timeout\"` to end shortly after lifting, or `\"sticky\"` to hold until the next tap.",
+   "doc": "input/?section=touchpad#touchpad",
+   "inherited": "input.touchpad.drag_lock"
+  },
+  "input.device[].enabled": {
+   "default_text": "",
+   "desc": "Enable touchpad input.",
+   "doc": "input/?section=touchpad#touchpad",
+   "inherited": "input.touchpad.enabled"
+  },
   "input.device[].layout": {
    "default_text": "",
-   "desc": "",
-   "doc": "input/?section=keyboard#keyboard"
+   "desc": "XKB layouts, comma-separated for several. Empty uses the system keymap.",
+   "doc": "input/?section=keyboard#keyboard",
+   "inherited": "input.keyboard.layout"
   },
   "input.device[].left_handed": {
    "default_text": "",
@@ -1006,8 +1289,9 @@
   },
   "input.device[].model": {
    "default_text": "",
-   "desc": "",
-   "doc": "input/?section=keyboard#keyboard"
+   "desc": "XKB keyboard model.",
+   "doc": "input/?section=keyboard#keyboard",
+   "inherited": "input.keyboard.model"
   },
   "input.device[].name": {
    "default_text": "",
@@ -1016,48 +1300,63 @@
   },
   "input.device[].natural_scroll": {
    "default_text": "",
-   "desc": "Reverse scrolling and three-finger gesture direction.",
+   "desc": "Reverse scrolling and the content direction of `\"workspaces\"` swipes.",
    "doc": "input/?section=touchpad#touchpad",
    "inherited": "input.touchpad.natural_scroll"
   },
   "input.device[].options": {
    "default_text": "",
-   "desc": "",
-   "doc": "input/?section=keyboard#keyboard"
+   "desc": "XKB options, such as `caps:escape` or `compose:ralt`.",
+   "doc": "input/?section=keyboard#keyboard",
+   "inherited": "input.keyboard.options"
   },
   "input.device[].repeat_delay": {
    "default_text": "",
-   "desc": "Delay before a held key repeats.",
+   "desc": "Milliseconds before a held key repeats, 0 to 10000.",
    "doc": "input/?section=keyboard#keyboard",
    "inherited": "input.keyboard.repeat_delay"
   },
   "input.device[].repeat_rate": {
    "default_text": "",
-   "desc": "Key repeats per second; `0` disables repeat.",
+   "desc": "Key repeats per second, 0 to 1000; `0` disables repeat.",
    "doc": "input/?section=keyboard#keyboard",
    "inherited": "input.keyboard.repeat_rate"
   },
   "input.device[].scroll_button": {
    "default_text": "",
-   "desc": "",
-   "doc": "input/?section=mouse#mouse"
+   "desc": "Scroll by moving the mouse while this button is held: `MouseLeft`, `MouseRight`, `MouseMiddle`, `MouseBack`, or `MouseForward`.",
+   "doc": "input/?section=mouse#mouse",
+   "inherited": "input.mouse.scroll_button"
   },
   "input.device[].scroll_button_lock": {
    "default_text": "",
-   "desc": "",
-   "doc": "input/?section=mouse#mouse"
+   "desc": "Toggle `scroll_button` scrolling with a press instead of holding.",
+   "doc": "input/?section=mouse#mouse",
+   "inherited": "input.mouse.scroll_button_lock"
+  },
+  "input.device[].scroll_method": {
+   "default_text": "",
+   "desc": "`\"two_finger\"`, `\"edge\"`, or `\"none\"`.",
+   "doc": "input/?section=touchpad#touchpad",
+   "inherited": "input.touchpad.scroll_method"
   },
   "input.device[].sensitivity": {
    "default_text": "",
-   "desc": "Pointer speed from -1.0 to 1.0.",
+   "desc": "Pointer speed, -1.0 to 1.0.",
    "doc": "input/?section=touchpad#touchpad",
    "inherited": "input.touchpad.sensitivity"
   },
   "input.device[].tap": {
    "default_text": "",
-   "desc": "Enable tap-to-click.",
+   "desc": "Tap to click.",
    "doc": "input/?section=touchpad#touchpad",
    "inherited": "input.touchpad.tap"
+  },
+  "input.device[].tap_and_drag": {
+   "default_text": "",
+   "desc": "Keep dragging after a tap when the finger stays down and moves.",
+   "doc": "input/?section=touchpad#touchpad",
+   "inherited": "input.touchpad.tap_and_drag"
   },
   "input.device[].tap_button_map": {
    "default_text": "",
@@ -1067,48 +1366,64 @@
   },
   "input.device[].variant": {
    "default_text": "",
-   "desc": "",
-   "doc": "input/?section=keyboard#keyboard"
+   "desc": "XKB variants, one per layout.",
+   "doc": "input/?section=keyboard#keyboard",
+   "inherited": "input.keyboard.variant"
   },
   "input.drag_edge_scroll": {
    "default_text": "",
    "desc": "",
-   "doc": "input/?section=drag-edge-scroll#drag-edge-scroll"
+   "doc": "input/"
   },
   "input.drag_edge_scroll.delay_ms": {
-   "default_text": "",
-   "desc": "Time inside the zone before scrolling starts.",
-   "doc": "input/?section=drag-edge-scroll#drag-edge-scroll"
+   "default_text": "`100`",
+   "desc": "Time in the zone before scrolling starts, 0 to 10000.",
+   "doc": "pointer-and-focus/?section=drag-edge-scroll#drag-edge-scroll"
   },
   "input.drag_edge_scroll.enabled": {
-   "default_text": "",
-   "desc": "Enable edge scrolling during a data drag or a tiled window move.",
-   "doc": "input/?section=drag-edge-scroll#drag-edge-scroll"
+   "default_text": "`true`",
+   "desc": "Turn edge scrolling on or off.",
+   "doc": "pointer-and-focus/?section=drag-edge-scroll#drag-edge-scroll"
   },
   "input.drag_edge_scroll.max_speed": {
-   "default_text": "",
-   "desc": "Peak scroll speed in logical pixels per second.",
-   "doc": "input/?section=drag-edge-scroll#drag-edge-scroll"
+   "default_text": "`1500.0`",
+   "desc": "Peak speed in logical pixels per second, 1.0 to 100000.0.",
+   "doc": "pointer-and-focus/?section=drag-edge-scroll#drag-edge-scroll"
   },
   "input.drag_edge_scroll.trigger_zone": {
-   "default_text": "",
-   "desc": "Width of the zone at each end, in logical pixels.",
-   "doc": "input/?section=drag-edge-scroll#drag-edge-scroll"
+   "default_text": "`30`",
+   "desc": "Width of the zone at each end in logical pixels, 1 to 1000.",
+   "doc": "pointer-and-focus/?section=drag-edge-scroll#drag-edge-scroll"
   },
   "input.focus": {
    "default_text": "",
    "desc": "",
-   "doc": "input/?section=focus#focus"
+   "doc": "input/"
   },
   "input.focus.follows_mouse": {
-   "default_text": "",
-   "desc": "",
-   "doc": "input/?section=focus#focus"
+   "default_text": "`\"off\"`",
+   "desc": "One of the values above.",
+   "doc": "pointer-and-focus/?section=focus-follows-mouse#focus-follows-mouse"
   },
   "input.focus.follows_mouse_max_scroll": {
-   "default_text": "",
-   "desc": "",
-   "doc": "input/?section=focus#focus"
+   "default_text": "unset",
+   "desc": "How far, in viewport widths, the layout may scroll to reveal a hovered window. `0.0` allows only fully visible windows. Unset means no limit.",
+   "doc": "pointer-and-focus/?section=focus-follows-mouse#focus-follows-mouse"
+  },
+  "input.focus.hover_raise_delay_ms": {
+   "default_text": "`0`",
+   "desc": "Milliseconds to stay over a window before raising it, 0 to 10000. Focus still changes immediately. Ignored when hover raising is disabled.",
+   "doc": "pointer-and-focus/?section=focus-follows-mouse#focus-follows-mouse"
+  },
+  "input.focus.hover_raises": {
+   "default_text": "`true`",
+   "desc": "Raise the hovered window above its neighbors. `false` keeps hover to focus only; clicks and keybinds still raise.",
+   "doc": "pointer-and-focus/?section=focus-follows-mouse#focus-follows-mouse"
+  },
+  "input.focus.refocus_raises": {
+   "default_text": "`true`",
+   "desc": "Raise the refocused window above its neighbors. Applies on workspace/output switch, layer unfocus, or closing a floating window. `false` keeps refocus to focus only.",
+   "doc": "pointer-and-focus/?section=focus-follows-mouse#focus-follows-mouse"
   },
   "input.keyboard": {
    "default_text": "",
@@ -1116,49 +1431,54 @@
    "doc": "input/?section=keyboard#keyboard"
   },
   "input.keyboard.layout": {
-   "default_text": "",
-   "desc": "",
+   "default_text": "`\"\"`",
+   "desc": "XKB layouts, comma-separated for several. Empty uses the system keymap.",
    "doc": "input/?section=keyboard#keyboard"
   },
   "input.keyboard.model": {
-   "default_text": "",
-   "desc": "",
+   "default_text": "`\"\"`",
+   "desc": "XKB keyboard model.",
    "doc": "input/?section=keyboard#keyboard"
   },
   "input.keyboard.numlock_toggle": {
-   "default_text": "",
-   "desc": "Enable NumLock when a keyboard connects.",
+   "default_text": "`true`",
+   "desc": "Turn NumLock on for the first keyboard.",
    "doc": "input/?section=keyboard#keyboard"
   },
   "input.keyboard.options": {
-   "default_text": "",
-   "desc": "",
+   "default_text": "`\"\"`",
+   "desc": "XKB options, such as `caps:escape` or `compose:ralt`.",
    "doc": "input/?section=keyboard#keyboard"
   },
   "input.keyboard.repeat_delay": {
-   "default_text": "",
-   "desc": "Delay before a held key repeats.",
+   "default_text": "`600`",
+   "desc": "Milliseconds before a held key repeats, 0 to 10000.",
    "doc": "input/?section=keyboard#keyboard"
   },
   "input.keyboard.repeat_rate": {
-   "default_text": "",
-   "desc": "Key repeats per second; `0` disables repeat.",
+   "default_text": "`25`",
+   "desc": "Key repeats per second, 0 to 1000; `0` disables repeat.",
    "doc": "input/?section=keyboard#keyboard"
   },
   "input.keyboard.track_layout": {
-   "default_text": "",
-   "desc": "Choose session-wide or per-window layout tracking.",
+   "default_text": "`\"global\"`",
+   "desc": "`\"global\"` for one layout for the session, or `\"window\"` to remember the layout per focused window.",
    "doc": "input/?section=keyboard#keyboard"
   },
   "input.keyboard.variant": {
-   "default_text": "",
-   "desc": "",
+   "default_text": "`\"\"`",
+   "desc": "XKB variants, one per layout.",
    "doc": "input/?section=keyboard#keyboard"
   },
   "input.middle_click_paste": {
    "default_text": "",
    "desc": "",
-   "doc": "input/?section=settings#settings"
+   "doc": "input/?section=clipboard#clipboard"
+  },
+  "input.mod_right_double_click": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/"
   },
   "input.mouse": {
    "default_text": "",
@@ -1166,43 +1486,49 @@
    "doc": "input/?section=mouse#mouse"
   },
   "input.mouse.accel_profile": {
-   "default_text": "",
-   "desc": "Use `\"flat\"`, `\"adaptive\"`, or a custom acceleration curve.",
-   "doc": "input/?section=touchpad#touchpad",
-   "inherited": "input.touchpad.accel_profile"
+   "default_text": "device default",
+   "desc": "`\"flat\"`, `\"adaptive\"`, or a custom libinput curve such as `\"custom 0.2 0.0 0.5 1.0 2.0\"`.",
+   "doc": "input/?section=mouse#mouse"
   },
   "input.mouse.left_handed": {
-   "default_text": "",
+   "default_text": "device default",
    "desc": "Swap the primary and secondary buttons.",
-   "doc": "input/?section=touchpad#touchpad",
-   "inherited": "input.touchpad.left_handed"
+   "doc": "input/?section=mouse#mouse"
   },
   "input.mouse.natural_scroll": {
-   "default_text": "",
-   "desc": "Reverse scrolling and three-finger gesture direction.",
-   "doc": "input/?section=touchpad#touchpad",
-   "inherited": "input.touchpad.natural_scroll"
+   "default_text": "device default",
+   "desc": "Reverse wheel direction.",
+   "doc": "input/?section=mouse#mouse"
   },
   "input.mouse.scroll_button": {
-   "default_text": "",
-   "desc": "",
+   "default_text": "unset",
+   "desc": "Scroll by moving the mouse while this button is held: `MouseLeft`, `MouseRight`, `MouseMiddle`, `MouseBack`, or `MouseForward`.",
    "doc": "input/?section=mouse#mouse"
   },
   "input.mouse.scroll_button_lock": {
-   "default_text": "",
-   "desc": "",
+   "default_text": "`false`",
+   "desc": "Toggle `scroll_button` scrolling with a press instead of holding.",
    "doc": "input/?section=mouse#mouse"
   },
-  "input.mouse.scroll_wheel_step": {
+  "input.mouse.scroll_factor": {
+   "default_text": "unset",
+   "desc": "Application wheel scroll multiplier, 0.1 to 10.0, or per axis: `{ horizontal = 2.0, vertical = 1.5 }`.",
+   "doc": "input/?section=mouse#mouse"
+  },
+  "input.mouse.scroll_factor.horizontal": {
    "default_text": "",
    "desc": "",
-   "doc": "input/?section=mouse#mouse"
+   "doc": "input/?section=touchpad#touchpad"
+  },
+  "input.mouse.scroll_factor.vertical": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=touchpad#touchpad"
   },
   "input.mouse.sensitivity": {
-   "default_text": "",
-   "desc": "Pointer speed from -1.0 to 1.0.",
-   "doc": "input/?section=touchpad#touchpad",
-   "inherited": "input.touchpad.sensitivity"
+   "default_text": "`0.0`",
+   "desc": "Pointer speed, -1.0 to 1.0.",
+   "doc": "input/?section=mouse#mouse"
   },
   "input.tablet": {
    "default_text": "",
@@ -1239,6 +1565,11 @@
    "desc": "Confine the tablet to a connector or monitor name.",
    "doc": "input/?section=tablet#tablet"
   },
+  "input.tiled_edge_resize": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/"
+  },
   "input.touch": {
    "default_text": "",
    "desc": "",
@@ -1260,69 +1591,149 @@
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.accel_profile": {
-   "default_text": "",
-   "desc": "Use `\"flat\"`, `\"adaptive\"`, or a custom acceleration curve.",
+   "default_text": "device default",
+   "desc": "`\"flat\"`, `\"adaptive\"`, or a custom curve, as for the mouse.",
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.click_method": {
-   "default_text": "",
-   "desc": "Use `\"button_areas\"` or `\"clickfinger\"`.",
+   "default_text": "device default",
+   "desc": "`\"button_areas\"` or `\"clickfinger\"`.",
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.disable_on_external_mouse": {
-   "default_text": "",
-   "desc": "Disable the touchpad while an external mouse is connected.",
+   "default_text": "device default",
+   "desc": "Ignore the touchpad while an external mouse is connected.",
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.disable_while_typing": {
-   "default_text": "",
-   "desc": "Disable the touchpad during keyboard input.",
+   "default_text": "device default",
+   "desc": "Ignore the touchpad during keyboard input.",
    "doc": "input/?section=touchpad#touchpad"
   },
-  "input.touchpad.left_handed": {
+  "input.touchpad.drag_lock": {
+   "default_text": "device default",
+   "desc": "After a tap-and-drag: `\"off\"`, `\"timeout\"` to end shortly after lifting, or `\"sticky\"` to hold until the next tap.",
+   "doc": "input/?section=touchpad#touchpad"
+  },
+  "input.touchpad.enabled": {
+   "default_text": "`true`",
+   "desc": "Enable touchpad input.",
+   "doc": "input/?section=touchpad#touchpad"
+  },
+  "input.touchpad.gestures": {
    "default_text": "",
+   "desc": "",
+   "doc": "input/"
+  },
+  "input.touchpad.gestures.four_finger": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/"
+  },
+  "input.touchpad.gestures.four_finger.down": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=touchpad-gestures#touchpad-gestures"
+  },
+  "input.touchpad.gestures.four_finger.left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=touchpad-gestures#touchpad-gestures"
+  },
+  "input.touchpad.gestures.four_finger.right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=touchpad-gestures#touchpad-gestures"
+  },
+  "input.touchpad.gestures.four_finger.up": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=touchpad-gestures#touchpad-gestures"
+  },
+  "input.touchpad.gestures.three_finger": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/"
+  },
+  "input.touchpad.gestures.three_finger.down": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=touchpad-gestures#touchpad-gestures"
+  },
+  "input.touchpad.gestures.three_finger.left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=touchpad-gestures#touchpad-gestures"
+  },
+  "input.touchpad.gestures.three_finger.right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=touchpad-gestures#touchpad-gestures"
+  },
+  "input.touchpad.gestures.three_finger.up": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=touchpad-gestures#touchpad-gestures"
+  },
+  "input.touchpad.left_handed": {
+   "default_text": "device default",
    "desc": "Swap the primary and secondary buttons.",
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.natural_scroll": {
-   "default_text": "",
-   "desc": "Reverse scrolling and three-finger gesture direction.",
+   "default_text": "device default",
+   "desc": "Reverse scrolling and the content direction of `\"workspaces\"` swipes.",
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.scroll_factor": {
-   "default_text": "",
-   "desc": "Application scroll multiplier from 0.1 to 10.0.",
+   "default_text": "unset",
+   "desc": "Application scroll multiplier, 0.1 to 10.0, or per axis: `{ horizontal = 2.0, vertical = 1.5 }`.",
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.scroll_factor.horizontal": {
    "default_text": "",
-   "desc": "Lanes run top to bottom; windows sit left to right.",
-   "doc": "layout/?section=horizontal-and-vertical-scrolling#horizontal-and-vertical-scrolling"
+   "desc": "",
+   "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.scroll_factor.vertical": {
    "default_text": "",
-   "desc": "Columns run left to right; windows stack top to bottom.",
-   "doc": "layout/?section=horizontal-and-vertical-scrolling#horizontal-and-vertical-scrolling"
+   "desc": "",
+   "doc": "input/?section=touchpad#touchpad"
+  },
+  "input.touchpad.scroll_method": {
+   "default_text": "device default",
+   "desc": "`\"two_finger\"`, `\"edge\"`, or `\"none\"`.",
+   "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.sensitivity": {
-   "default_text": "",
-   "desc": "Pointer speed from -1.0 to 1.0.",
+   "default_text": "device default",
+   "desc": "Pointer speed, -1.0 to 1.0.",
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.tap": {
-   "default_text": "",
-   "desc": "Enable tap-to-click.",
+   "default_text": "device default",
+   "desc": "Tap to click.",
+   "doc": "input/?section=touchpad#touchpad"
+  },
+  "input.touchpad.tap_and_drag": {
+   "default_text": "device default",
+   "desc": "Keep dragging after a tap when the finger stays down and moves.",
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.touchpad.tap_button_map": {
-   "default_text": "",
+   "default_text": "device default",
    "desc": "Buttons for one-, two-, and three-finger taps: `\"left_right_middle\"` or `\"left_middle_right\"`.",
    "doc": "input/?section=touchpad#touchpad"
   },
   "input.window_drag_toggle": {
    "default_text": "",
    "desc": "",
-   "doc": "input/?section=settings#settings"
+   "doc": "input/"
+  },
+  "input.x11_input_allow": {
+   "default_text": "",
+   "desc": "",
+   "doc": "input/?section=input-capture-and-controllers#input-capture-and-controllers"
   },
   "keybinds": {
    "default_text": "",
@@ -1332,7 +1743,7 @@
   "keybinds.<name>.action": {
    "default_text": "",
    "desc": "",
-   "doc": "keybinds/?section=repeat#repeat"
+   "doc": "keybinds/?section=release-bindings#release-bindings"
   },
   "keybinds.<name>.allow_when_inhibited": {
    "default_text": "",
@@ -1349,6 +1760,11 @@
    "desc": "",
    "doc": "keybinds/?section=cooldown#cooldown"
   },
+  "keybinds.<name>.release": {
+   "default_text": "",
+   "desc": "",
+   "doc": "keybinds/?section=release-bindings#release-bindings"
+  },
   "keybinds.<name>.repeat": {
    "default_text": "",
    "desc": "",
@@ -1363,6 +1779,11 @@
    "default_text": "",
    "desc": "",
    "doc": "layer-rules/"
+  },
+  "layer_rule[].block_capture": {
+   "default_text": "",
+   "desc": "Leave the surface out of screenshots and recordings; see Hide a layer from screenshots.",
+   "doc": "layer-rules/?section=effects#effects"
   },
   "layer_rule[].blur": {
    "default_text": "",
@@ -1384,6 +1805,11 @@
    "desc": "Enable/disable blur for descendant XDG popups.",
    "doc": "layer-rules/?section=effects#effects"
   },
+  "layer_rule[].dim_behind": {
+   "default_text": "",
+   "desc": "Darken content below this layer on its output; `0.0`–`1.0`, default `0.0`.",
+   "doc": "layer-rules/?section=dim-behind#dim-behind"
+  },
   "layer_rule[].match": {
    "default_text": "",
    "desc": "",
@@ -1404,6 +1830,11 @@
    "desc": "Match the layer surface namespace.",
    "doc": "layer-rules/?section=matching#matching"
   },
+  "layer_rule[].supersample": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layer-rules/"
+  },
   "layout": {
    "default_text": "",
    "desc": "",
@@ -1411,88 +1842,153 @@
   },
   "layout.client_maximize": {
    "default_text": "`\"column\"`",
-   "desc": "What a tiled window's own maximize button does: `\"column\"` fills the column like `window-toggle-maximize`, `\"edges\"` fills the usable area without struts, gaps, or borders like `window-toggle-maximize-to-edges`. See Maximize and fullscreen.",
-   "doc": "layout/?section=shared-settings#shared-settings"
+   "desc": "What a tiled or stacking window's own maximize button does: `\"column\"` uses normal layout maximize like `window-toggle-maximize`, `\"edges\"` fills the usable area without struts, gaps, or borders like `window-toggle-maximize-to-edges`. See Maximize and fullscreen.",
+   "doc": "layout/?section=settings-for-every-layout#settings-for-every-layout"
   },
   "layout.dwindle": {
    "default_text": "",
    "desc": "",
-   "doc": "layout/?section=choose-a-layout#choose-a-layout"
+   "doc": "layout/?section=dwindle#dwindle"
   },
   "layout.dwindle.new_toward_cursor": {
    "default_text": "`false`",
    "desc": "Place a new window on the half of the focused tile nearer the pointer.",
-   "doc": "layout/?section=settings#settings"
+   "doc": "layout-dwindle/?section=settings#settings"
   },
   "layout.dwindle.preserve_split": {
    "default_text": "`false`",
    "desc": "Keep each split direction fixed after creation.",
-   "doc": "layout/?section=settings#settings"
+   "doc": "layout-dwindle/?section=settings#settings"
   },
   "layout.extent_presets": {
    "default_text": "`[0.333, 0.5, 0.667]`",
-   "desc": "Fractions used by primary and secondary extent cycle actions, in any order; cycling steps by size.",
-   "doc": "layout/?section=shared-settings#shared-settings"
+   "desc": "Fractions used by primary and secondary extent cycle actions, in any order; cycling steps by size. Values run `0.1` to `4.0`; above `1.0` they apply only to scrolling columns (see Wide columns).",
+   "doc": "layout/?section=settings-for-every-layout#settings-for-every-layout"
   },
   "layout.gap": {
    "default_text": "`8`",
    "desc": "Gap between windows in logical pixels.",
-   "doc": "layout/?section=shared-settings#shared-settings"
+   "doc": "layout/?section=settings-for-every-layout#settings-for-every-layout"
   },
   "layout.master": {
    "default_text": "",
    "desc": "",
-   "doc": "layout/?section=choose-a-layout#choose-a-layout"
+   "doc": "layout/?section=master#master"
   },
   "layout.master.default_width_fraction": {
    "default_text": "`0.55`",
    "desc": "Initial master-area fraction.",
-   "doc": "layout/?section=settings#settings"
+   "doc": "layout-master/?section=settings#settings"
   },
   "layout.master.new_becomes_master": {
    "default_text": "`false`",
    "desc": "Give the master slot to each new window.",
-   "doc": "layout/?section=settings#settings"
+   "doc": "layout-master/?section=settings#settings"
   },
   "layout.master.new_on_top": {
    "default_text": "`true`",
    "desc": "Put new stack windows at the top.",
-   "doc": "layout/?section=settings#settings"
+   "doc": "layout-master/?section=settings#settings"
   },
   "layout.master.position": {
    "default_text": "`\"left\"`",
    "desc": "Use `\"left\"`, `\"right\"`, or `\"center\"`.",
-   "doc": "layout/?section=settings#settings"
+   "doc": "layout-master/?section=settings#settings"
   },
   "layout.mode": {
    "default_text": "",
-   "desc": "",
-   "doc": "layout/?section=choose-a-layout#choose-a-layout"
+   "desc": "Use `\"scrolling\"`, `\"dwindle\"`, `\"master\"`, or `\"stacking\"`.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "layout.new_exits_fullscreen": {
    "default_text": "`[]`",
    "desc": "Kinds of arriving window that make a fullscreen window on the workspace leave fullscreen. See Leaving fullscreen.",
-   "doc": "layout/?section=shared-settings#shared-settings"
+   "doc": "layout/?section=settings-for-every-layout#settings-for-every-layout"
   },
   "layout.scrolling": {
    "default_text": "",
    "desc": "",
-   "doc": "layout/?section=choose-a-layout#choose-a-layout"
+   "doc": "layout/?section=scrolling#scrolling"
   },
   "layout.scrolling.center_focused": {
    "default_text": "`\"never\"`",
    "desc": "Use `\"never\"`, `\"always\"`, or `\"on_overflow\"` to control focus centering.",
-   "doc": "layout/?section=settings#settings"
+   "doc": "layout-scrolling/?section=settings#settings"
+  },
+  "layout.scrolling.center_on_overview_select": {
+   "default_text": "`false`",
+   "desc": "Center the column picked in the overview on close, like `column-center`, whatever `center_focused` says.",
+   "doc": "layout-scrolling/?section=settings#settings"
   },
   "layout.scrolling.center_underfull_strip": {
    "default_text": "`true`",
    "desc": "Center a strip narrower than the viewport.",
-   "doc": "layout/?section=settings#settings"
+   "doc": "layout-scrolling/?section=settings#settings"
   },
   "layout.scrolling.default_extent_fraction": {
    "default_text": "unset",
-   "desc": "Initial column extent from 0.1 to 1.0. The packaged config uses `0.5`.",
-   "doc": "layout/?section=settings#settings"
+   "desc": "Initial column extent from 0.1 to 4.0 (above 1.0 spans several viewports; see Wide columns). The packaged config uses `0.5`.",
+   "doc": "layout-scrolling/?section=settings#settings"
+  },
+  "layout.scrolling.scroll_step": {
+   "default_text": "`60`",
+   "desc": "Logical pixels the strip moves per `layout-scroll-*` action, 1 to 1000. Global only. Scrolling inside applications is unaffected.",
+   "doc": "layout-scrolling/?section=settings#settings"
+  },
+  "layout.stacking": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/?section=stacking#stacking"
+  },
+  "layout.stacking.drop_zone_actions": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/"
+  },
+  "layout.stacking.drop_zone_actions.bottom": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/?section=struts#struts"
+  },
+  "layout.stacking.drop_zone_actions.bottom_left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/"
+  },
+  "layout.stacking.drop_zone_actions.bottom_right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/"
+  },
+  "layout.stacking.drop_zone_actions.left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/?section=struts#struts"
+  },
+  "layout.stacking.drop_zone_actions.right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/?section=struts#struts"
+  },
+  "layout.stacking.drop_zone_actions.top": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/?section=struts#struts"
+  },
+  "layout.stacking.drop_zone_actions.top_left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/"
+  },
+  "layout.stacking.drop_zone_actions.top_right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "layout/"
+  },
+  "layout.stacking.drop_zones": {
+   "default_text": "",
+   "desc": "Enable edge and corner drag previews and placement in stacking; defaults to `true`.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "layout.struts": {
    "default_text": "",
@@ -1522,32 +2018,32 @@
   "layout.tabs": {
    "default_text": "",
    "desc": "",
-   "doc": "layout/?section=tab-groups#tab-groups"
+   "doc": "layout/"
   },
   "layout.tabs.default_display": {
    "default_text": "`\"normal\"`",
    "desc": "How new columns and master areas show their windows: `\"normal\"`, or `\"tabbed\"` to start each as a tab group.",
-   "doc": "layout/?section=tab-groups#tab-groups"
+   "doc": "tab-groups/?section=tab-groups#tab-groups"
   },
   "layout.tabs.middle_click_closes": {
    "default_text": "`false`",
    "desc": "Close a tab with a middle click on its slot.",
-   "doc": "layout/?section=tab-groups#tab-groups"
+   "doc": "tab-groups/?section=tab-groups#tab-groups"
   },
   "layout.tabs.new_tab_position": {
    "default_text": "`\"end\"`",
    "desc": "Where a consumed, pulled, or dropped window joins a tab group: `\"end\"`, or `\"after_active\"` beside the active tab.",
-   "doc": "layout/?section=tab-groups#tab-groups"
+   "doc": "tab-groups/?section=tab-groups#tab-groups"
   },
   "layout.tabs.scroll_switches_tabs": {
    "default_text": "`true`",
    "desc": "Step through tabs with the wheel over the bar.",
-   "doc": "layout/?section=tab-groups#tab-groups"
+   "doc": "tab-groups/?section=tab-groups#tab-groups"
   },
   "layout.tabs.wrap_focus": {
    "default_text": "`true`",
    "desc": "Wrap `column-focus-tab-next` and `column-focus-tab-previous` at the ends.",
-   "doc": "layout/?section=tab-groups#tab-groups"
+   "doc": "tab-groups/?section=tab-groups#tab-groups"
   },
   "output": {
    "default_text": "",
@@ -1557,7 +2053,12 @@
   "output.<name>.bit_depth": {
    "default_text": "`8`",
    "desc": "Render bit depth for SDR output: `8` or `10`.",
-   "doc": "outputs/?section=bit-depth#bit-depth"
+   "doc": "outputs/?section=settings#settings"
+  },
+  "output.<name>.color_profile": {
+   "default_text": "`\"none\"`",
+   "desc": "SDR panel characterization: `\"none\"`, `\"edid\"`, or a path to an ICC profile.",
+   "doc": "outputs/?section=settings#settings"
   },
   "output.<name>.cyclic_workspaces": {
    "default_text": "`false`",
@@ -1567,7 +2068,7 @@
   "output.<name>.direct_scanout": {
    "default_text": "`true`",
    "desc": "Allow eligible fullscreen buffers to bypass composition.",
-   "doc": "outputs/?section=direct-scanout#direct-scanout"
+   "doc": "outputs/?section=settings#settings"
   },
   "output.<name>.enabled": {
    "default_text": "`true`",
@@ -1582,12 +2083,17 @@
   "output.<name>.hdr": {
    "default_text": "`\"off\"`",
    "desc": "HDR activation policy.",
-   "doc": "outputs/?section=hdr#hdr"
+   "doc": "outputs/?section=hdr-vrr-and-tearing#hdr-vrr-and-tearing"
   },
   "output.<name>.layout": {
    "default_text": "",
    "desc": "",
-   "doc": "outputs/"
+   "doc": "outputs/?section=layout-mode#layout-mode"
+  },
+  "output.<name>.layout.mode": {
+   "default_text": "",
+   "desc": "Use `\"scrolling\"`, `\"dwindle\"`, `\"master\"`, or `\"stacking\"`.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "output.<name>.layout.scrolling": {
    "default_text": "",
@@ -1595,9 +2101,9 @@
    "doc": "outputs/"
   },
   "output.<name>.layout.scrolling.default_extent_fraction": {
-   "default_text": "inherited",
-   "desc": "Initial scrolling-column extent on this output.",
-   "doc": "outputs/?section=settings#settings"
+   "default_text": "",
+   "desc": "Set the initial scrolling-column extent.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "output.<name>.min_workspaces": {
    "default_text": "`1`",
@@ -1606,23 +2112,38 @@
   },
   "output.<name>.mode": {
    "default_text": "preferred",
-   "desc": "Resolution and optional refresh rate, such as `\"2560x1440@165\"`.",
-   "doc": "outputs/?section=settings#settings"
+   "desc": "Resolution and optional refresh rate, such as `\"2560x1440@165\"`, or a mode keyword.",
+   "doc": "outputs/?section=mode-keywords#mode-keywords"
   },
   "output.<name>.position": {
    "default_text": "automatic",
    "desc": "Top-left position in logical coordinates.",
    "doc": "outputs/?section=position-and-scale#position-and-scale"
   },
+  "output.<name>.render_scale": {
+   "default_text": "",
+   "desc": "",
+   "doc": "outputs/"
+  },
   "output.<name>.scale": {
    "default_text": "`1.0`",
    "desc": "Output scale from 0.25 to 4.0.",
    "doc": "outputs/?section=position-and-scale#position-and-scale"
   },
+  "output.<name>.screen_cast_effect": {
+   "default_text": "inherited",
+   "desc": "Replace `effects.screen_cast` with a screen preset or pool, or `\"off\"` to disable it on this output.",
+   "doc": "outputs/?section=settings#settings"
+  },
   "output.<name>.screen_effect": {
    "default_text": "inherited",
    "desc": "Replace `effects.screen` with a screen preset or pool, or `\"off\"` to disable it on this output.",
    "doc": "outputs/?section=screen-effect#screen-effect"
+  },
+  "output.<name>.sdr_gamut": {
+   "default_text": "`\"native\"`",
+   "desc": "SDR gamut policy while a characterization is active: `\"native\"` or `\"srgb\"`.",
+   "doc": "outputs/?section=settings#settings"
   },
   "output.<name>.sdr_transfer": {
    "default_text": "`\"gamma22\"`",
@@ -1631,23 +2152,28 @@
   },
   "output.<name>.sdr_white": {
    "default_text": "`203`",
-   "desc": "SDR reference white in cd/m² while HDR is active.",
+   "desc": "SDR reference white in cd/m² while HDR is active, from 80 to 1000.",
    "doc": "outputs/?section=settings#settings"
+  },
+  "output.<name>.supersample_fullscreen": {
+   "default_text": "",
+   "desc": "",
+   "doc": "outputs/"
   },
   "output.<name>.tearing": {
    "default_text": "`false`",
    "desc": "Allow eligible fullscreen windows to use asynchronous page flips.",
-   "doc": "outputs/?section=tearing#tearing"
+   "doc": "outputs/?section=hdr-vrr-and-tearing#hdr-vrr-and-tearing"
   },
   "output.<name>.transform": {
-   "default_text": "`\"normal\"`",
-   "desc": "Rotation or reflection.",
-   "doc": "outputs/?section=settings#settings"
+   "default_text": "",
+   "desc": "The buffer's transform differs from the output's.",
+   "doc": "display-features/?section=direct-scanout#direct-scanout"
   },
   "output.<name>.vrr": {
    "default_text": "`\"disabled\"`",
    "desc": "Variable refresh rate policy.",
-   "doc": "outputs/?section=variable-refresh-rate#variable-refresh-rate"
+   "doc": "outputs/?section=hdr-vrr-and-tearing#hdr-vrr-and-tearing"
   },
   "output.<name>.workspace_axis": {
    "default_text": "`\"vertical\"`",
@@ -1656,8 +2182,8 @@
   },
   "output.<name>.workspaces": {
    "default_text": "`\"dynamic\"`",
-   "desc": "Workspace inventory for this output.",
-   "doc": "outputs/?section=cyclic-workspaces#cyclic-workspaces"
+   "desc": "What this output holds; see Workspace setups.",
+   "doc": "outputs/?section=workspaces#workspaces"
   },
   "overview": {
    "default_text": "",
@@ -1667,6 +2193,11 @@
   "overview.background_blur": {
    "default_text": "`true`",
    "desc": "Blur the desktop behind the overview.",
+   "doc": "workspaces-overview/?section=settings-and-behavior#settings-and-behavior"
+  },
+  "overview.close_buttons": {
+   "default_text": "`true`",
+   "desc": "Show a close button on each card.",
    "doc": "workspaces-overview/?section=settings-and-behavior#settings-and-behavior"
   },
   "overview.scroll_factor_horizontal": {
@@ -1689,6 +2220,26 @@
    "desc": "Show and accept keyboard shortcut badges.",
    "doc": "workspaces-overview/?section=keyboard-shortcuts#keyboard-shortcuts"
   },
+  "overview.spread": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces-overview/"
+  },
+  "overview.spread.all_outputs": {
+   "default_text": "`true`",
+   "desc": "Gather windows from every output onto the invoking one. `false` spreads each output's windows on that output.",
+   "doc": "spread-overview/?section=settings#settings"
+  },
+  "overview.spread.all_workspaces": {
+   "default_text": "`true`",
+   "desc": "Include every workspace. `false` includes only the active workspace on each output, with its pinned windows.",
+   "doc": "spread-overview/?section=settings#settings"
+  },
+  "overview.titles": {
+   "default_text": "`true`",
+   "desc": "Show each window's title along the bottom of its card.",
+   "doc": "workspaces-overview/?section=settings-and-behavior#settings-and-behavior"
+  },
   "overview.workspace_wallpaper": {
    "default_text": "`true`",
    "desc": "Show each output's background inside its workspace previews.",
@@ -1702,17 +2253,242 @@
   "scratchpad": {
    "default_text": "",
    "desc": "",
-   "doc": "scratchpads/?section=assigning-new-windows-automatically#assigning-new-windows-automatically"
+   "doc": "scratchpads/?section=window-rules#window-rules"
+  },
+  "scratchpad[].hide_when_empty": {
+   "default_text": "",
+   "desc": "Hide the scratchpad when its last window closes, so the next toggle relaunches.",
+   "doc": "scratchpads/?section=launching-into-the-open-scratchpad#launching-into-the-open-scratchpad"
+  },
+  "scratchpad[].layout": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.client_maximize": {
+   "default_text": "",
+   "desc": "Choose `\"column\"` or `\"edges\"` for a tiled or stacking window's own maximize request; see Maximize and fullscreen.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.dwindle": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.dwindle.new_toward_cursor": {
+   "default_text": "",
+   "desc": "Open new windows on the pointer's side of the split.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.dwindle.preserve_split": {
+   "default_text": "",
+   "desc": "Keep split directions fixed.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.extent_presets": {
+   "default_text": "",
+   "desc": "Set extent-cycle fractions.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.gap": {
+   "default_text": "",
+   "desc": "Set the window gap.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.master": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.master.default_width_fraction": {
+   "default_text": "",
+   "desc": "Set the master-area fraction.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.master.new_becomes_master": {
+   "default_text": "",
+   "desc": "Give the master slot to new windows.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.master.new_on_top": {
+   "default_text": "",
+   "desc": "Place new stack windows at the top or bottom.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.master.position": {
+   "default_text": "",
+   "desc": "Place the master area left, right, or center.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.mode": {
+   "default_text": "",
+   "desc": "Use `\"scrolling\"`, `\"dwindle\"`, `\"master\"`, or `\"stacking\"`.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.new_exits_fullscreen": {
+   "default_text": "",
+   "desc": "Choose which arriving windows exit fullscreen; see Leaving fullscreen.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.scrolling": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.scrolling.center_focused": {
+   "default_text": "",
+   "desc": "Control when focus changes center a column.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.scrolling.center_on_overview_select": {
+   "default_text": "",
+   "desc": "Center the column picked in the overview.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.scrolling.center_underfull_strip": {
+   "default_text": "",
+   "desc": "Center or start-align an underfull strip.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.scrolling.default_extent_fraction": {
+   "default_text": "",
+   "desc": "Set the initial scrolling-column extent.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.stacking": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.stacking.drop_zone_actions": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.stacking.drop_zone_actions.bottom": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.stacking.drop_zone_actions.bottom_left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.stacking.drop_zone_actions.bottom_right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.stacking.drop_zone_actions.left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.stacking.drop_zone_actions.right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.stacking.drop_zone_actions.top": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.stacking.drop_zone_actions.top_left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.stacking.drop_zone_actions.top_right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.stacking.drop_zones": {
+   "default_text": "",
+   "desc": "Enable edge and corner drag previews and placement in stacking; defaults to `true`.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "scratchpad[].layout.struts": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.struts.bottom": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.struts.left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.struts.right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.struts.top": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/?section=layout#layout"
+  },
+  "scratchpad[].layout.tabs": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.tabs.default_display": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.tabs.middle_click_closes": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.tabs.new_tab_position": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.tabs.scroll_switches_tabs": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].layout.tabs.wrap_focus": {
+   "default_text": "",
+   "desc": "",
+   "doc": "scratchpads/"
+  },
+  "scratchpad[].modal": {
+   "default_text": "",
+   "desc": "A shown scratchpad hides when you click or focus a window behind it. Turn this off to keep it up instead.",
+   "doc": "scratchpads/?section=visibility-and-focus#visibility-and-focus"
   },
   "scratchpad[].name": {
    "default_text": "",
    "desc": "",
    "doc": "scratchpads/?section=named-scratchpads#named-scratchpads"
   },
+  "scratchpad[].proportional_size": {
+   "default_text": "",
+   "desc": "Preserve each window's current size proportions when moving between monitors.",
+   "doc": "scratchpads/?section=proportional-sizing-across-monitors#proportional-sizing-across-monitors"
+  },
   "scratchpad[].spawn_when_empty": {
    "default_text": "",
    "desc": "",
    "doc": "scratchpads/?section=launching-an-application-on-demand#launching-an-application-on-demand"
+  },
+  "scratchpad[].sticky": {
+   "default_text": "",
+   "desc": "A shown scratchpad hides when you switch workspace. Turn this on to keep it up across workspaces.",
+   "doc": "scratchpads/?section=visibility-and-focus#visibility-and-focus"
   },
   "screencast": {
    "default_text": "",
@@ -1754,195 +2530,230 @@
    "desc": "",
    "doc": "window-rules/"
   },
-  "window_rule[].background_render": {
+  "window_rule[].allow_shortcuts_inhibit": {
+   "default_text": "`true`",
+   "desc": "Let the app take over compositor shortcuts. See Keep compositor shortcuts.",
+   "doc": "window-rules-behavior/?section=behavior-keys#behavior-keys"
+  },
+  "window_rule[].attach_to_parent": {
    "default_text": "",
-   "desc": "Keep this window drawing while hidden (default `false`). See Background rendering.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "Let a modal dialog attach to its parent. See Dialogs.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
+  },
+  "window_rule[].backdrop_effect": {
+   "default_text": "off",
+   "desc": "Select a `backdrop` preset behind the client area, translucent Umbriel title bar, and descendant XDG popups, or `\"off\"` to restore native blur settings. Works with `blur` and `blur_popups` disabled.",
+   "doc": "window-rules-appearance/?section=effects#effects"
+  },
+  "window_rule[].background_render": {
+   "default_text": "`false`",
+   "desc": "Keep drawing while hidden. See Keep drawing while hidden.",
+   "doc": "window-rules-behavior/?section=behavior-keys#behavior-keys"
+  },
+  "window_rule[].block_capture": {
+   "default_text": "",
+   "desc": "",
+   "doc": "window-rules/?section=common-tasks#common-tasks"
   },
   "window_rule[].blur": {
    "default_text": "",
-   "desc": "Enable or disable window blur.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/?section=common-tasks#common-tasks"
+  },
+  "window_rule[].blur_client_requests": {
+   "default_text": "global",
+   "desc": "Honor client blur requests for the window and its popups; overrides `appearance.blur.client_requests`.",
+   "doc": "window-rules-appearance/?section=client-blur-requests#client-blur-requests"
   },
   "window_rule[].blur_ignore_alpha": {
    "default_text": "",
-   "desc": "Skip blur below an alpha threshold.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/?section=common-tasks#common-tasks"
   },
   "window_rule[].blur_optimized": {
    "default_text": "",
-   "desc": "Override the global optimized-blur choice.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/"
   },
   "window_rule[].blur_popups": {
    "default_text": "",
-   "desc": "Apply blur to descendant XDG popups.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/"
   },
   "window_rule[].border_color_focused": {
-   "default_text": "",
+   "default_text": "global",
    "desc": "Override `colors.border.focused`.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
   },
   "window_rule[].border_color_outer": {
-   "default_text": "",
+   "default_text": "global",
    "desc": "Override `colors.border.outer`.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
   },
   "window_rule[].border_color_unfocused": {
-   "default_text": "",
+   "default_text": "global",
    "desc": "Override `colors.border.unfocused`.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
   },
   "window_rule[].border_effect": {
-   "default_text": "",
-   "desc": "Replace `effects.border` with a border preset or pool, or `\"off\"` to disable it.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "default_text": "global",
+   "desc": "Replace `effects.border` with a border preset or pool, or `\"off\"`.",
+   "doc": "window-rules-appearance/?section=effects#effects"
+  },
+  "window_rule[].border_effect_unfocused": {
+   "default_text": "global",
+   "desc": "Override `effects.border_unfocused` with `true` or `false`.",
+   "doc": "window-rules-appearance/?section=effects#effects"
   },
   "window_rule[].border_width": {
    "default_text": "",
-   "desc": "Override `appearance.border_width`, 0 to 100.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/?section=common-tasks#common-tasks"
   },
   "window_rule[].confine_pointer": {
-   "default_text": "",
-   "desc": "Keep the pointer inside this window while it has keyboard focus (default `false`).",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "default_text": "`false`",
+   "desc": "Keep the pointer inside the window while it has keyboard focus. See Games.",
+   "doc": "window-rules-behavior/?section=behavior-keys#behavior-keys"
   },
   "window_rule[].corner_radius": {
    "default_text": "",
-   "desc": "Override `appearance.corner_radius`, 0 to 100.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/?section=common-tasks#common-tasks"
   },
   "window_rule[].default_column_display": {
    "default_text": "",
-   "desc": "Show the column the window opens in as `\"tabbed\"` or `\"normal\"`.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "desc": "Show the column the window opens in stacked or as tabs.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_floating": {
    "default_text": "",
    "desc": "Force floating or tiling.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_floating_size": {
    "default_text": "",
-   "desc": "Fraction of the output usable area.",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "desc": "Floating size as a fraction of the usable area.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_floating_size.height": {
    "default_text": "",
    "desc": "",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "doc": "window-rules/"
   },
   "window_rule[].default_floating_size.width": {
    "default_text": "",
    "desc": "",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "doc": "window-rules/"
   },
   "window_rule[].default_floating_size_px": {
    "default_text": "",
-   "desc": "Logical-pixel size, such as `{ width = 800, height = 600 }`.",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "desc": "Floating size in pixels.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_floating_size_px.height": {
    "default_text": "",
    "desc": "",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "doc": "window-rules/"
   },
   "window_rule[].default_floating_size_px.width": {
    "default_text": "",
    "desc": "",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "doc": "window-rules/"
   },
   "window_rule[].default_focused": {
    "default_text": "",
-   "desc": "Choose whether the new window takes focus.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "desc": "Override whether the new window takes focus.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_fullscreen": {
    "default_text": "",
    "desc": "Open fullscreen.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_maximize": {
    "default_text": "",
-   "desc": "Open maximized within normal layout bounds.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "desc": "Open maximized within the layout's gaps.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_maximize_to_edges": {
    "default_text": "",
    "desc": "Open maximized without gaps, struts, or borders.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_output": {
    "default_text": "",
-   "desc": "Open on a connector or monitor name.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "desc": "Open on this output.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_pinned": {
    "default_text": "",
    "desc": "Open pinned above normal windows.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_position": {
    "default_text": "",
-   "desc": "Position from a named anchor.",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "desc": "Floating position from a named anchor.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_position.anchor": {
    "default_text": "",
    "desc": "",
-   "doc": "window-rules/?section=floating-position#floating-position"
+   "doc": "window-rules/"
   },
   "window_rule[].default_position.x": {
    "default_text": "",
    "desc": "",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "doc": "window-rules/"
   },
   "window_rule[].default_position.y": {
    "default_text": "",
    "desc": "",
-   "doc": "window-rules/?section=floating-position#floating-position"
+   "doc": "window-rules/"
   },
   "window_rule[].default_scratchpad": {
    "default_text": "",
-   "desc": "Store in the implicit or a configured scratchpad.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "desc": "Store in a scratchpad.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_scrolling_column": {
    "default_text": "",
    "desc": "Join matching windows into one named scrolling column.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_scrolling_column_order": {
    "default_text": "",
-   "desc": "Set order inside a named scrolling column.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "desc": "Order inside a named scrolling column.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_scrolling_extent": {
    "default_text": "",
-   "desc": "Initial fractional extent along the strip.",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "desc": "Initial scrolling column width as a fraction of the viewport.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_scrolling_extent_px": {
    "default_text": "",
-   "desc": "Initial logical-pixel extent along the strip.",
-   "doc": "window-rules/?section=size-and-position-rules#size-and-position-rules"
+   "desc": "Initial scrolling column width in pixels.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
   },
   "window_rule[].default_workspace": {
    "default_text": "",
-   "desc": "Open on a one-based position or exact workspace name.",
-   "doc": "window-rules/?section=settings-applied-when-a-window-opens#settings-applied-when-a-window-opens"
+   "desc": "Open on this workspace.",
+   "doc": "window-rules-placement/?section=placement-keys#placement-keys"
+  },
+  "window_rule[].dim_behind": {
+   "default_text": "",
+   "desc": "",
+   "doc": "window-rules/"
   },
   "window_rule[].focus_on_activate": {
    "default_text": "",
-   "desc": "Override activation focus for this window.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/"
   },
   "window_rule[].hdr": {
    "default_text": "",
-   "desc": "Override the focused output's HDR policy.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/"
   },
   "window_rule[].match": {
    "default_text": "",
@@ -1951,98 +2762,288 @@
   },
   "window_rule[].match.app_id": {
    "default_text": "",
-   "desc": "Match the application ID with a regular expression.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "The application ID.",
+   "doc": "window-rules/?section=identity-selectors#identity-selectors"
   },
   "window_rule[].match.at_startup": {
    "default_text": "",
-   "desc": "Match during or after the first 60 seconds.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "Whether the session is within its first 60 seconds.",
+   "doc": "window-rules/?section=identity-selectors#identity-selectors"
   },
   "window_rule[].match.content_type": {
    "default_text": "",
-   "desc": "Match `\"none\"`, `\"photo\"`, `\"video\"`, or `\"game\"`.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "`\"none\"`, `\"photo\"`, `\"video\"`, or `\"game\"`.",
+   "doc": "window-rules/?section=identity-selectors#identity-selectors"
   },
   "window_rule[].match.is_alone": {
    "default_text": "",
-   "desc": "Match whether this is the only tiled window.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "Alone in its workspace's tiled layout. See Rules for a lone window.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
+  },
+  "window_rule[].match.is_cast_target": {
+   "default_text": "",
+   "desc": "Captured by a window share or window screenshot. See Borders that show window state.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
+  },
+  "window_rule[].match.is_dialog": {
+   "default_text": "",
+   "desc": "Whether the application named a parent window for it.",
+   "doc": "window-rules/?section=identity-selectors#identity-selectors"
   },
   "window_rule[].match.is_floating": {
    "default_text": "",
-   "desc": "Match current floating state.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "Floating.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
   },
   "window_rule[].match.is_focused": {
    "default_text": "",
-   "desc": "Match current focus state.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "Focus.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
+  },
+  "window_rule[].match.is_fullscreen": {
+   "default_text": "",
+   "desc": "Fullscreen.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
+  },
+  "window_rule[].match.is_maximized": {
+   "default_text": "",
+   "desc": "Maximized, including maximized to the edges.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
+  },
+  "window_rule[].match.is_maximized_to_edges": {
+   "default_text": "",
+   "desc": "Maximized to the edges.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
   },
   "window_rule[].match.is_only_window": {
    "default_text": "",
-   "desc": "Match whether this is the only window on its workspace, floating ones included.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "The only window on its workspace, floating ones included. See Borders that show window state.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
   },
   "window_rule[].match.is_pinned": {
    "default_text": "",
-   "desc": "Match current pinned state.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "Pinned.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
   },
   "window_rule[].match.is_scratchpad": {
    "default_text": "",
-   "desc": "Match current scratchpad state.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "In a scratchpad.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
+  },
+  "window_rule[].match.layout": {
+   "default_text": "",
+   "desc": "The workspace layout: `\"scrolling\"`, `\"dwindle\"`, `\"master\"`, or `\"stacking\"`.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
+  },
+  "window_rule[].match.output": {
+   "default_text": "",
+   "desc": "The output the window is on, or for an opening window, the output its placement rules select. See Per-monitor rules.",
+   "doc": "window-rules/?section=state-selectors#state-selectors"
   },
   "window_rule[].match.title": {
    "default_text": "",
-   "desc": "Match the window title.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "The window title.",
+   "doc": "window-rules/?section=identity-selectors#identity-selectors"
   },
   "window_rule[].match.xdg_tag": {
    "default_text": "",
-   "desc": "Match a client-defined XDG toplevel tag.",
-   "doc": "window-rules/?section=matching#matching"
+   "desc": "A tag the application sets on its window.",
+   "doc": "window-rules/?section=identity-selectors#identity-selectors"
   },
   "window_rule[].opacity": {
-   "default_text": "",
-   "desc": "Surface opacity from 0.0 to 1.0.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "default_text": "`1.0`",
+   "desc": "Surface opacity, 0.0 to 1.0.",
+   "doc": "window-rules-appearance/?section=transparency-and-blur#transparency-and-blur"
   },
   "window_rule[].outer_border_width": {
    "default_text": "",
-   "desc": "Override `appearance.outer_border_width`, 0 to 100.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/"
   },
   "window_rule[].shadow": {
    "default_text": "",
-   "desc": "Override `appearance.shadow.enabled`.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/?section=common-tasks#common-tasks"
+  },
+  "window_rule[].supersample": {
+   "default_text": "",
+   "desc": "",
+   "doc": "window-rules/"
   },
   "window_rule[].tearing": {
    "default_text": "",
-   "desc": "Request or veto asynchronous presentation.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/?section=common-tasks#common-tasks"
+  },
+  "window_rule[].title_bar": {
+   "default_text": "",
+   "desc": "",
+   "doc": "window-rules/?section=common-tasks#common-tasks"
+  },
+  "window_rule[].title_bar_background": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.background`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_background_unfocused": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.background_unfocused`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_button_background": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.button_background`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_button_corner_radius": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.button_corner_radius`, -1 to 100.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_button_gap": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.button_gap`, 0 to 100.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_button_glyph": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.button_glyph` (`\"always\"`, `\"hover\"`, `\"never\"`).",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_button_glyph_size": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.button_glyph_size`, -1 to 128.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_button_glyph_stroke": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.button_glyph_stroke`, -1.0 to 16.0.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_button_padding": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.button_padding`, -1 to 100.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_button_position": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.button_position` (`\"left\"`, `\"right\"`).",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_button_size": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.button_size`, -1 to 128.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_buttons": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.buttons`: any of `\"minimize\"`, `\"maximize\"`, `\"close\"` from the title outward, or `[]` for none.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_close": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.close`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_close_glyph": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.close_glyph`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_close_glyph_hover": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.close_glyph_hover`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_font": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.font`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_height": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.height`, 16 to 128.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_maximize": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.maximize`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_maximize_glyph": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.maximize_glyph`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_maximize_glyph_hover": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.maximize_glyph_hover`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_minimize": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.minimize`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_minimize_glyph": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.minimize_glyph`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_minimize_glyph_hover": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.minimize_glyph_hover`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_text": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.text`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_text_unfocused": {
+   "default_text": "global",
+   "desc": "Override `colors.title_bar.text_unfocused`.",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].title_bar_title_align": {
+   "default_text": "global",
+   "desc": "Override `appearance.title_bar.title_align` (`\"left\"`, `\"center\"`, `\"right\"`).",
+   "doc": "window-rules-appearance/?section=borders-corners-and-shadow#borders-corners-and-shadow"
+  },
+  "window_rule[].touchpad_scroll_factor": {
+   "default_text": "unset",
+   "desc": "Touchpad scroll speed multiplier, 0.1 to 10.0. See Touchpad scroll speed.",
+   "doc": "window-rules-behavior/?section=behavior-keys#behavior-keys"
   },
   "window_rule[].vrr": {
    "default_text": "",
-   "desc": "Override the focused output's VRR policy.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "desc": "",
+   "doc": "window-rules/?section=common-tasks#common-tasks"
   },
   "window_rule[].window_effect": {
-   "default_text": "",
-   "desc": "Replace `effects.window` with a window preset or pool, or `\"off\"` to disable it.",
-   "doc": "window-rules/?section=settings-updated-while-a-window-is-open#settings-updated-while-a-window-is-open"
+   "default_text": "global",
+   "desc": "Replace `effects.window` with a window preset or pool, or `\"off\"`.",
+   "doc": "window-rules-appearance/?section=effects#effects"
+  },
+  "window_rule[].windowed_fullscreen": {
+   "default_text": "`false`",
+   "desc": "Keep client-requested fullscreen inside the window. See Fullscreen inside a window.",
+   "doc": "window-rules-behavior/?section=behavior-keys#behavior-keys"
   },
   "workspace": {
    "default_text": "",
    "desc": "",
    "doc": "workspaces/"
   },
+  "workspace[].home_output": {
+   "default_text": "",
+   "desc": "Home monitor of a named workspace, by connector or monitor identity.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
   "workspace[].index": {
    "default_text": "",
    "desc": "Select a current one-based position from 1 to 64.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout": {
    "default_text": "",
@@ -2051,8 +3052,8 @@
   },
   "workspace[].layout.client_maximize": {
    "default_text": "",
-   "desc": "Choose `\"column\"` or `\"edges\"` for a tiled window's own maximize request; see Maximize and fullscreen.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "desc": "Choose `\"column\"` or `\"edges\"` for a tiled or stacking window's own maximize request; see Maximize and fullscreen.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.dwindle": {
    "default_text": "",
@@ -2062,22 +3063,22 @@
   "workspace[].layout.dwindle.new_toward_cursor": {
    "default_text": "",
    "desc": "Open new windows on the pointer's side of the split.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.dwindle.preserve_split": {
    "default_text": "",
    "desc": "Keep split directions fixed.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.extent_presets": {
    "default_text": "",
    "desc": "Set extent-cycle fractions.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.gap": {
    "default_text": "",
    "desc": "Set the window gap.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.master": {
    "default_text": "",
@@ -2087,32 +3088,32 @@
   "workspace[].layout.master.default_width_fraction": {
    "default_text": "",
    "desc": "Set the master-area fraction.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.master.new_becomes_master": {
    "default_text": "",
    "desc": "Give the master slot to new windows.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.master.new_on_top": {
    "default_text": "",
    "desc": "Place new stack windows at the top or bottom.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.master.position": {
    "default_text": "",
    "desc": "Place the master area left, right, or center.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.mode": {
    "default_text": "",
-   "desc": "Use `\"scrolling\"`, `\"dwindle\"`, or `\"master\"`.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "desc": "Use `\"scrolling\"`, `\"dwindle\"`, `\"master\"`, or `\"stacking\"`.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.new_exits_fullscreen": {
    "default_text": "",
    "desc": "Choose which arriving windows exit fullscreen; see Leaving fullscreen.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.scrolling": {
    "default_text": "",
@@ -2122,17 +3123,77 @@
   "workspace[].layout.scrolling.center_focused": {
    "default_text": "",
    "desc": "Control when focus changes center a column.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "workspace[].layout.scrolling.center_on_overview_select": {
+   "default_text": "",
+   "desc": "Center the column picked in the overview.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.scrolling.center_underfull_strip": {
    "default_text": "",
    "desc": "Center or start-align an underfull strip.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.scrolling.default_extent_fraction": {
    "default_text": "",
    "desc": "Set the initial scrolling-column extent.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
+  },
+  "workspace[].layout.stacking": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zone_actions": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zone_actions.bottom": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zone_actions.bottom_left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zone_actions.bottom_right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zone_actions.left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zone_actions.right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zone_actions.top": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zone_actions.top_left": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zone_actions.top_right": {
+   "default_text": "",
+   "desc": "",
+   "doc": "workspaces/"
+  },
+  "workspace[].layout.stacking.drop_zones": {
+   "default_text": "",
+   "desc": "Enable edge and corner drag previews and placement in stacking; defaults to `true`.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].layout.struts": {
    "default_text": "",
@@ -2157,7 +3218,7 @@
   "workspace[].layout.struts.top": {
    "default_text": "",
    "desc": "",
-   "doc": "workspaces/?section=examples#examples"
+   "doc": "workspaces/"
   },
   "workspace[].layout.tabs": {
    "default_text": "",
@@ -2191,22 +3252,37 @@
   },
   "workspace[].name": {
    "default_text": "",
-   "desc": "Select an exact name and create it on matching dynamic outputs.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "desc": "",
+   "doc": "workspaces/?section=inspect-workspace-state#inspect-workspace-state"
+  },
+  "workspace[].order": {
+   "default_text": "",
+   "desc": "Place of a named workspace in a monitor's list.",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspace[].output": {
    "default_text": "",
-   "desc": "Restrict the rule to a connector or monitor name.",
-   "doc": "workspaces/?section=available-fields#available-fields"
+   "desc": "",
+   "doc": "workspaces/?section=inspect-workspace-state#inspect-workspace-state"
+  },
+  "workspace[].persistent": {
+   "default_text": "",
+   "desc": "Keep a named workspace when it is empty (`true` by default).",
+   "doc": "workspaces-configuration/?section=available-fields#available-fields"
   },
   "workspaces": {
    "default_text": "",
    "desc": "",
-   "doc": "workspaces/?section=dynamic-workspaces#dynamic-workspaces"
+   "doc": "workspaces/"
   },
   "workspaces.back_and_forth": {
    "default_text": "`false`",
-   "desc": "Selecting the active workspace returns to the previous one on that output.",
+   "desc": "Selecting the active workspace returns to the previous one.",
+   "doc": "workspaces/?section=global-workspace-settings#global-workspace-settings"
+  },
+  "workspaces.cross_output_switch": {
+   "default_text": "`\"focus\"`",
+   "desc": "Switching to a named workspace on another monitor: `\"focus\"` moves focus there; `\"pull\"` moves the workspace onto the current one.",
    "doc": "workspaces/?section=global-workspace-settings#global-workspace-settings"
   },
   "workspaces.empty_above": {
@@ -2217,7 +3293,7 @@
  },
  "pages": {
   "actions": {
-   "intro": "Actions are the compositor's verbs. Bind one under `[keybinds]`, attach it to a hot corner, or run it with `umbriel msg <action>`. `umbriel msg --help` prints this same list, with the same wording and the same grouping. See Keybinds for chord syntax and IPC for the socket behind `umbriel msg`, including the event stream that reports what an action changed.",
+   "intro": "Actions are the compositor's verbs. Bind one under `[keybinds]`, attach it to a hot corner, or run it with `umbriel msg <action>`. `umbriel msg --help` prints this same list, with the same wording and the same grouping. See Keybinds for chord syntax, IPC for the typed request programs send instead of words, and the event stream that reports what an action changed.",
    "title": "Actions"
   },
   "animation": {
@@ -2225,27 +3301,39 @@
    "title": "Animation"
   },
   "appearance": {
-   "intro": "Configure Umbriel's colors, window decorations, blur, and shadows.",
+   "intro": "Configure Umbriel's colors, borders, blur, and shadows. Title bars have their own page, Title bars; the tab group bar is under Tab bar; per-application overrides are Appearance rules.",
    "title": "Appearance"
   },
+  "building": {
+   "intro": "Build Umbriel yourself when no package exists for your distribution or when you want to develop it. Manual installations have no automatic upgrade path, so prefer a distribution package when one is available.",
+   "title": "Building from source"
+  },
   "configuration": {
-   "intro": "The packaged starting configuration is `examples/config.toml`. Copy it before making local changes:",
+   "intro": "Umbriel watches the active configuration and applies valid changes when you save. Most options reload immediately; reference tables identify options that require a restart. If a reload fails, Umbriel keeps the last working configuration and tries again on the next save.",
    "title": "Configuration"
   },
+  "display-features": {
+   "intro": "These per-output settings trade composition work for latency, smoothness, or color range. Each goes in an output's table, as in `[output.DP-1]`; see Outputs for naming outputs and the other output settings.",
+   "title": "HDR, VRR, and tearing"
+  },
   "effects": {
-   "intro": "Effects are GLSL programs Umbriel runs on animation events, on the focused window's border, on windows, on whole outputs, and around the pointer. Every effect is off until you select one. Umbriel ships a small set; each is a preset you include and then name where it should apply.",
+   "intro": "Effects are GLSL programs Umbriel runs on animation events, on window borders, behind and over windows, on whole outputs, and around the pointer. Every effect is off until you select one. Umbriel ships a small set; each is a preset you include and then name where it should apply.",
    "title": "Effects"
   },
+  "getting-started": {
+   "intro": "Installed display-manager sessions start Umbriel through `start-umbriel`. Select Umbriel from your display manager, or start it from a TTY:",
+   "title": "Getting started"
+  },
   "index": {
-   "intro": "Umbriel is a Wayland compositor with scrolling and tiling layouts, independent workspaces per monitor, and configurable visual effects. It works on its own or with Noctalia, a desktop shell designed to integrate with Umbriel.",
+   "intro": "Umbriel is a Wayland compositor. It arranges your windows in scrolling, dwindle, master, or stacking layouts, gives every monitor its own workspaces or shares named ones between them, and draws blur, shadows, and animations without getting in the way. It works on its own or with Noctalia, a desktop shell designed to integrate with Umbriel.",
    "title": "Umbriel"
   },
   "input": {
-   "intro": "Configure keyboard, pointer, touchpad, tablet, cursor, and focus behavior under `[input]`.",
-   "title": "Input"
+   "intro": "Configure keyboards, touchpads, mice, tablets, and touchscreens. Cursor, focus, and mouse window handling are in Pointer and focus; shortcuts are in Keybinds.",
+   "title": "Input devices"
   },
   "installation": {
-   "intro": "Umbriel is packaged for several Linux distributions. Prefer a distribution package when one is available; it provides the simplest installation and upgrade path.",
+   "intro": "Umbriel is packaged for several Linux distributions. Prefer a distribution package when one is available; it provides the simplest installation and upgrade path. Otherwise, build it from source. Once installed, see Getting started.",
    "title": "Installing Umbriel"
   },
   "ipc": {
@@ -2257,58 +3345,130 @@
    "title": "Keybinds"
   },
   "layer-rules": {
-   "intro": "Layer rules apply visual effects to layer-shell surfaces such as bars, launchers, and notifications. Run `umbriel layers` to list active namespaces.",
+   "intro": "Layer rules apply visual effects and capture protection to layer-shell surfaces such as bars, launchers, and notifications. Run `umbriel layers` to list active namespaces.",
    "title": "Layer Rules"
   },
   "layout": {
-   "intro": "Choose one layout mode for each workspace. Configure the default globally, then use workspace rules for exceptions.",
-   "title": "Layout"
+   "intro": "A layout decides how windows share a workspace. Umbriel has four; each workspace uses one, and most people pick one and keep it. The default is scrolling, so you only need to set a layout if you want something else.",
+   "title": "Layouts"
+  },
+  "layout-dwindle": {
+   "intro": "Dwindle recursively splits tiles into independently sized regions.",
+   "title": "Dwindle layout"
+  },
+  "layout-master": {
+   "intro": "Master places one or more primary windows in a master area and the remaining windows in a stack. The master area may sit left, right, or between two stacks.",
+   "title": "Master layout"
+  },
+  "layout-scrolling": {
+   "intro": "Scrolling keeps columns at their configured extents and moves the strip through the output. A column can contain several stacked windows.",
+   "title": "Scrolling layout"
+  },
+  "layout-stacking": {
+   "intro": "Stacking lets windows overlap at their own size and position, the way a traditional desktop does. Pair it with title bars so windows can be moved and closed without a keybind:",
+   "title": "Stacking layout"
   },
   "outputs": {
    "intro": "Output sections configure monitors by connector name, such as `DP-1`, or by monitor identity:",
    "title": "Outputs"
   },
+  "pointer-and-focus": {
+   "intro": "Configure how focus follows the mouse, how the cursor behaves, and how windows are moved and resized with the mouse.",
+   "title": "Pointer and focus"
+  },
   "scratchpad": {
-   "intro": "A scratchpad stores windows outside normal workspaces so they can be shown or hidden quickly. Its windows float and appear together.",
+   "intro": "A scratchpad stores windows outside normal workspaces so they can be shown or hidden quickly. Its windows float by default, or tile with a layout, and appear together.",
    "title": "Scratchpads"
   },
   "security": {
    "intro": "Umbriel keeps the current desktop visible while an `ext-session-lock-v1` client prepares a mapped lock surface for every active output. The client has up to three seconds to provide those surfaces. Umbriel then switches every output to the lock scene and reports the session as locked only after each active output has presented a secure frame.",
    "title": "Security"
   },
+  "spread-overview": {
+   "intro": "The spread overview lays out windows from every workspace and output side by side on one screen, so you can pick any window directly. To see whole workspaces and move windows between them, use the workspace overview instead.",
+   "title": "Spread Overview"
+  },
   "streaming": {
    "intro": "Sunshine streams a desktop to Moonlight clients. Pointed at a virtual output, it streams a monitor that exists only for the session, at the client's resolution and frame rate, while the physical monitors keep their layout.",
    "title": "Game streaming"
   },
+  "tab-groups": {
+   "intro": "A tab group gives each of its windows the same box and shows one of them, the active tab. A bar along one edge of the group has a slot for every window, and the active tab's slot is highlighted. In the scrolling layout a group is one row of its column: it stacks above and below other windows, takes a row's share of the column, and resizes like any row. A column can hold several groups, and a group can hold every window of its column. In the master layout the master area and each stack are tabbed as a whole. Dwindle tiles hold one window each, so they cannot be tabbed.",
+   "title": "Tab groups"
+  },
+  "title-bars": {
+   "intro": "Umbriel can draw a simple title bar with minimize, maximize, and close buttons on windows in every layout.",
+   "title": "Title bars"
+  },
+  "troubleshooting": {
+   "intro": "Configuration warnings and errors appear in a panel on the primary output, and `umbriel config validate` checks a file without a running session. See Diagnostics.",
+   "title": "Troubleshooting"
+  },
   "window-rules": {
-   "intro": "Window rules apply settings to matching applications. Every matching rule contributes its values; when two set the same field, the later rule wins.",
-   "title": "Window Rules"
+   "intro": "A window rule applies settings to the windows it matches.",
+   "title": "Window rules"
+  },
+  "window-rules-appearance": {
+   "intro": "Appearance keys override the global look for the windows a rule matches. They update while the window is open and on config reload.",
+   "title": "Appearance rules"
+  },
+  "window-rules-behavior": {
+   "intro": "Behavior keys change how matching windows interact with input, displays, and capture. They update while the window is open and on config reload.",
+   "title": "Behavior rules"
+  },
+  "window-rules-placement": {
+   "intro": "Placement keys decide where and how a window opens. They apply once, when it opens.",
+   "title": "Placement rules"
+  },
+  "window-states": {
+   "intro": "Primary and secondary extent actions resize along these axes:",
+   "title": "Window sizing and states"
   },
   "workspaces": {
-   "intro": "Each output has its own workspaces. Choose a dynamic or fixed model, then use workspace rules to customize individual entries.",
+   "intro": "Each monitor shows one workspace at a time and can hold up to 64. Umbriel has two kinds of workspace, and every setup is a mix of them:",
    "title": "Workspaces"
   },
+  "workspaces-configuration": {
+   "intro": "The `workspaces` key of an output sets what that monitor holds:",
+   "title": "Workspace configuration"
+  },
+  "workspaces-moving": {
+   "intro": "A workspace moves with all its windows, its layout, and its name. A named workspace exists once, so moving it never leaves a copy behind or clashes with a name on the destination.",
+   "title": "Moving workspaces between monitors"
+  },
   "workspaces-overview": {
-   "intro": "The overview displays every workspace and lets you navigate, focus, close, and move windows.",
-   "title": "Workspaces Overview"
+   "intro": "The workspace overview displays every workspace and lets you navigate, focus, close, and move windows. To pick any window from one flat grid instead, use the spread overview.",
+   "title": "Workspace Overview"
+  },
+  "workspaces-setups": {
+   "intro": "Each setup below is a complete starting point for two monitors, `DP-1` and `DP-2`. Run `umbriel outputs` to find your own connector names, then copy the configuration and keybinds. Only `Mod+1` and `Mod+2` are shown; repeat the pattern for the numbers you use.",
+   "title": "Workspace setups"
+  },
+  "workspaces-switching": {
+   "intro": "Actions such as `workspace-switch`, `window-move-to-workspace`, and `column-move-to-workspace` pick a workspace in one of two ways:",
+   "title": "Switching workspaces"
   }
  },
- "revision": "7ce3efa3ce8b",
+ "revision": "7bf60c5823f2",
  "tables": {
   "<output>": "Connector or monitor name. Bare `dpms-off` and `dpms-on` target every configured output",
   "<scratchpad>": "Scratchpad name. The bare form selects the implicit `default` scratchpad, which exists only when no named scratchpads are configured",
   "<window-id>": "The same id; the bare action targets the focused window",
   "animation.border": "Focus-border color",
-  "animation.dim_unfocused": "Unfocused-window opacity",
+  "animation.dialogs": "Shade over a window while a modal dialog is attached to it",
+  "animation.dim_unfocused": "Unfocused window dimming",
   "animation.layers": "Layer-shell map and unmap",
   "animation.overview": "Overview opening, closing, and filmstrip movement",
-  "animation.scratchpad": "Scratchpad windows and backdrop",
+  "animation.scratchpad": "Scratchpad show and hide, and its backdrop",
   "animation.windows_drag": "Drag physics",
   "animation.windows_in": "Window opening",
+  "animation.windows_minimize": "Floating window minimizing and restoring",
   "animation.windows_move": "Position during moves, reflow, maximize, and restore",
+  "animation.windows_opacity": "Focus changes to window-rule opacity and backdrop blur",
   "animation.windows_out": "Window closing",
   "animation.windows_resize": "Size during the same changes",
   "animation.workspaces": "Workspace switching",
-  "skip-confirmation": "`session-quit` only: quit without the on-screen confirmation"
+  "skip-confirmation": "`session-quit` only: quit without the on-screen confirmation",
+  "spread": "`overview-open` and `overview-toggle`: the window spread instead of the workspace overview"
  }
 }

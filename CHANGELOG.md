@@ -55,15 +55,63 @@ that section into the next version.
   temporary changes (`umbriel config set`) and *Keep these display settings?*
   are off while editing for a build: they act on the running Umbriel.
 
+- **Umbriel 1.0: settings older versions spelled differently are switched.**
+  Umbriel 1.0 renamed, moved or removed several settings and ignores the old
+  spellings. Each such finding gets *Switch to …* at its row or under
+  *Problems Umbriel reports* (one undo step, comments and order kept, written
+  when saving), and a banner *N settings use names from older Umbriel
+  versions – Switch all* shows the diff of every file first. The table
+  (`umbrielmod/migrate.py`) names the Umbriel commit of each change:
+  `input.mouse.scroll_wheel_step` → `layout.scrolling.scroll_step`,
+  `follows_mouse` true/false → `"sloppy"`/`"off"`, `button_icons` and
+  `button_icons_on_hover` → `button_glyph`, title bar mode `"auto"` → `"on"`,
+  layout `"floating"` → `"stacking"`, `input.window_snapping` →
+  `layout.stacking.drop_zones`, the removed `wait_for_redraw`,
+  `animation.scratchpad.{scale,maximize,fullscreen}` and
+  `general.scratchpad_modal`, and keybind and hot-corner actions written
+  `name:arg` (`workspace-switch:2` → `workspace-switch --index 2`,
+  `window-snap` → `window-set-region`, …). Only what the running Umbriel's
+  schema and actions confirm is offered; files UmbrielMod cannot write are
+  only shown. A rule whose match has an unknown key says that Umbriel drops
+  the whole rule, and options whose default changed in 1.0 (dimming of
+  unfocused windows, blur passes) say so while the configuration leaves them
+  unset.
+- **Global shortcuts page.** `[global_shortcuts."<application>"]` has a page
+  of its own (shown when Umbriel's schema has the section): one group per
+  application with what the running Umbriel reports (`umbriel
+  global-shortcuts --json`: running or remembered, the chord, conflicts,
+  pending approval) and the overrides of the configuration. A chord is set,
+  disabled or removed in a dialog with the key recorder of the Keybinds page;
+  it warns about chords Umbriel refuses (mouse, wheel, modifiers alone,
+  submaps) and about clashes with keybinds of the default submap and with
+  Umbriel's reserved chords (they win), with other overrides and with
+  shortcuts other applications hold. *Application editor…* opens the portal's
+  editor (`umbriel global-shortcuts-configure`).
+- **Permissions page.** Lists the applications whose global shortcuts were
+  approved and the remembered input-capture permissions (keyboard, pointer,
+  how long they last) of the running Umbriel and revokes one or all after a
+  question (`global-shortcuts-revoke`, `input-capture-revoke`). An Umbriel
+  without these commands gets a note instead.
+
 ### Changed
 
 - The README is up to date with 0.7.0: shorter, one section on updates for
   every kind of installation, current screenshots taken with an example
   configuration, and new ones of the search and of *Review changes* (also in
   the AppStream metadata).
+- The bundled option descriptions come from Umbriel 1.0.0 (7bf60c58): 400
+  options are described instead of 268.
+- `[global_shortcuts]` is no longer shown on the General page; the key
+  recorder of the keybind dialog is shared with the global shortcut dialog.
 
 ### Fixed
 
+- `python -m umbrielmod.docs <checkout> -v`, as CONTRIBUTING documents it,
+  wrote the descriptions to a file named `-v` instead of
+  `umbrielmod/data/docs.json`. Descriptions taken from Umbriel's example
+  configuration no longer run into each other when commented-out keys follow
+  one another (the `[[scratchpad]]` keys of Umbriel 1.0 got the text of all
+  keys before them).
 - **How to update?** for an installation built with the PKGBUILD no longer
   suggests `paru -Syu umbrielmod` / `yay -Syu umbrielmod`: the package is not
   in the AUR (yet). It now says what the README says – `git pull` in the clone,

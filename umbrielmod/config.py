@@ -441,6 +441,18 @@ class TomlFile:
             if isinstance(parent, (Table, InlineTable)) and len(parent) == 0:
                 self.delete(path[:-1], prune=True)
 
+    def move(self, path: Path_, new_path: Path_) -> None:
+        """Move a value to another place (another table, created as needed) with its trailing
+        comment; comments on lines of their own stay where they are."""
+        old = self.get_item(path)
+        if old is None:
+            raise KeyError(path)
+        self.set(new_path, plain(old))
+        new = self.get_item(new_path)
+        if isinstance(old, Item) and isinstance(new, Item) and not isinstance(new, (Table, AoT)):
+            new.trivia.comment, new.trivia.comment_ws = old.trivia.comment, old.trivia.comment_ws
+        self.delete(path)
+
     def rename(self, path: Path_, new_key: str, value=_MISSING) -> None:
         """Rename a key in place (keeps its position and trailing comment).
 

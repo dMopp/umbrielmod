@@ -2188,6 +2188,253 @@ else:
     spin()
 
 
+MIGRATE_FIX = Path(__file__).resolve().parent / "fixtures" / "migrate"
+SHORTCUTS_EXTRA = '\n[global_shortcuts."org.example.Voice"]\nmute = "Mod+Q"\n'
+
+
+class FakeShortcuts:
+    """A compositor IPC socket that answers the global-shortcut and input-capture commands
+    of Umbriel 1.0 (docs/user/ipc.md) and forgets what is revoked, as Umbriel does."""
+
+    def __init__(self):
+        import json
+        import socketserver
+        import tempfile
+        import threading
+
+        self.old, self.requests = False, []
+        self.apps = [{"application": "org.example.Voice", "live": True, "shortcuts": [
+            {"id": "push-to-talk", "description": "Talk while held", "trigger": "Super+Shift+M", "candidate": None,
+             "source": "stored", "conflict": "none", "session": 3, "pending": False},
+            {"id": "mute", "description": "Mute", "trigger": "Super+Q", "candidate": None, "source": "config",
+             "conflict": "none", "session": 3, "pending": False}]}]
+        self.grants = [{"id": "g1", "application": "org.deskflow.deskflow", "capabilities": 3, "persist_mode": 2},
+                       {"id": "g2", "application": "", "capabilities": 2, "persist_mode": 0}]
+        self.dir = tempfile.mkdtemp(prefix="umb-")
+        self.path = f"{self.dir}/umbriel.sock"
+        fake = self
+
+        class Handler(socketserver.StreamRequestHandler):
+            def handle(self):
+                request = json.loads(self.rfile.readline())
+                fake.requests.append(request)
+                self.wfile.write(json.dumps(fake.answer(request["cmd"], request.get("args") or [])).encode() + b"\n")
+
+        self.server = socketserver.ThreadingUnixStreamServer(self.path, Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def answer(self, cmd: str, args: list[str]) -> dict:
+        if self.old:
+            return {"err": f"unknown command: {cmd}"}
+        if cmd == "global-shortcuts":
+            return {"ok": self.apps}
+        if cmd == "input-capture-permissions":
+            return {"ok": self.grants}
+        if cmd == "global-shortcuts-revoke" and len(args) == 1:
+            self.apps = [a for a in self.apps if args[0] not in ("all", a["application"])]
+            return {"ok": True}
+        if cmd == "input-capture-revoke" and len(args) == 1:
+            if args[0] != "all" and not any(g["id"] == args[0] for g in self.grants):
+                return {"err": "unable to revoke input capture permission (invalid id or state write failed)"}
+            self.grants = [g for g in self.grants if args[0] not in ("all", g["id"])]
+            return {"ok": True}
+        return {"err": f"unknown command: {cmd}"}
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def check_umbriel_1_0(work: Path) -> None:
+    """Umbriel 1.0: settings older versions spelled differently are switched (one at its finding, all
+    from the banner after the diff), the Global shortcuts page, and revoking on the Permissions page."""
+    import json
+    import os
+
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.diagnostics import render_path
+    from umbrielmod.diff_dialog import DiffDialog
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.widgets import ProblemsGroup, find_option_row
+    from umbrielmod.window import MainWindow, page_for_section
+
+    old = (MIGRATE_FIX / "old-config.toml").read_text()
+    recorded = umbriel.parse_validate_json((MIGRATE_FIX / "validate-1.0.0.json").read_text()).diagnostics
+    old_lines = old.splitlines()
+
+    def check(path: str) -> umbriel.Validation:
+        """Umbriel 1.0's findings for the old configuration (recorded), each while its line is still there."""
+        if Path(path).parent.name != "umbriel":
+            return umbriel.Validation([])
+        lines = Path(path).read_text().splitlines()
+        out = []
+        for d in recorded:
+            line = old_lines[d.line - 1]
+            if line in lines:
+                out.append(umbriel.Diagnostic(d.severity, d.message, path, lines.index(line) + 1, d.column))
+        return umbriel.Validation(out)
+
+    umbriel.check = check
+    umbriel.available = lambda: True
+    umbriel.layers = list
+    umbriel.outputs = list
+    fake = FakeShortcuts()
+    os.environ["UMBRIEL_SOCKET"] = fake.path
+    cfg_path = work / "old" / "umbriel" / "config.toml"
+    cfg_path.parent.mkdir(parents=True)
+    text = old + SHORTCUTS_EXTRA
+    cfg_path.write_text(text)
+    ctx = AppContext(Config(cfg_path), Schema(json.loads((MIGRATE_FIX / "schema-1.0.0.json").read_text())),
+                     Docs.load())
+    ctx._actions = umbriel.parse_actions((MIGRATE_FIX / "msg-help-1.0.0.txt").read_text())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest.umbriel10",
+                          flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    toasts: list[str] = []
+    win.toast = toasts.append
+    ctx.toast = toasts.append
+    win.present()
+    wait_for(lambda: len(ctx.diagnostics) == len(recorded))
+
+    def shown() -> Adw.Dialog | None:
+        spin()
+        return win.get_visible_dialog()
+
+    def go(pid: str):
+        win.sidebar.select_row(win._row_of(pid))
+        spin()
+        return win._pages[pid]
+
+    # the banner counts what can be switched: all but the workspace by name and output and the typo,
+    # and the two button_icons keys are one button_glyph
+    n = len(ctx.migrations())
+    assert n == len(recorded) - 3, [render_path(f.path) for f in ctx.migrations()]
+    assert win.migrate_banner.get_revealed()
+    assert win.migrate_banner.get_title() == f"{n} settings use names from older Umbriel versions"
+
+    # one finding without a row: "Switch to …" at it, one undo step, nothing written
+    page = go(page_for_section("input"))
+    rows = [r for g in descendants(page) if isinstance(g, ProblemsGroup) for r in g.rows
+            if r.item.path == ("input", "mouse", "scroll_wheel_step")]
+    (row,) = rows
+    assert row.migrate_button is not None and row.remove_button is None
+    assert "layout.scrolling.scroll_step" in row.migrate_button.get_tooltip_text()
+    row.migrate_button.emit("clicked")
+    assert toasts[-1] == "input.mouse.scroll_wheel_step switched – Undo brings it back", toasts
+    now = ctx.cfg.main.as_string()
+    assert "scroll_wheel_step" not in now and "scroll_step = 80 # coarser wheel steps" in now, now
+    wait_for(lambda: len(ctx.diagnostics) == len(recorded) - 1)
+    assert win.migrate_banner.get_title() == f"{n - 1} settings use names from older Umbriel versions"
+    win.undo()
+    assert ctx.cfg.main.as_string() == text
+    wait_for(lambda: len(ctx.diagnostics) == len(recorded))
+
+    # a changed default is announced at its row while the configuration leaves it unset
+    page = go(page_for_section("animation"))
+    dim = find_option_row(page, ("animation", "dim_unfocused", "enabled"))
+    assert dim is not None
+    assert any("Umbriel changed the default" in (i.get_tooltip_text() or "") for i in hint_icons(dim))
+
+    # "Switch all": the diff first; Cancel changes nothing, "Switch" all in one go
+    win.migrate_banner.emit("button-clicked")
+    dlg = shown()
+    assert isinstance(dlg, DiffDialog) and dlg.mode == "migrate", dlg
+    assert dlg.get_title() == "Switch to the new names?"
+    assert any("1fbc21af" in w.get_label() for w in descendants(dlg) if isinstance(w, Gtk.Label))
+    dlg.buttons["cancel"].emit("clicked")
+    assert shown() is None and ctx.cfg.main.as_string() == text
+    win.migrate_banner.emit("button-clicked")
+    dlg = shown()
+    dlg.buttons["accept"].emit("clicked")
+    assert shown() is None and toasts[-1] == f"{n} settings switched – Undo brings them back", toasts
+    wait_for(lambda: len(ctx.diagnostics) == 2)
+    assert not win.migrate_banner.get_revealed()
+    now = ctx.cfg.main.as_string()
+    assert "# focus follows the pointer" in now and 'follows_mouse = "sloppy"' in now and '"spawn kitty"' in now
+    assert cfg_path.read_text() == text  # nothing saved yet
+    win.undo()
+    assert ctx.cfg.main.as_string() == text
+
+    # Global shortcuts: one group per application, the override's clash with a keybind
+    page = go("global_shortcuts")
+    groups = [g for g in page._groups if hasattr(g, "application")]
+    assert [g.application for g in groups] == ["org.example.Voice"]
+    rows = {r.entry.id: r for r in descendants(groups[0]) if hasattr(r, "entry")}
+    assert set(rows) == {"mute", "push-to-talk"}
+    assert rows["mute"].clash_icon.has_css_class("error")
+    assert "Keybind Mod+Q → window-close has this chord and wins" in rows["mute"].clash_icon.get_tooltip_text()
+    assert not hasattr(rows["push-to-talk"], "clash_icon")
+
+    # a new override: the recorder takes a chord, a bad one cannot be applied, the good one is one edit
+    from umbrielmod.pages.global_shortcuts import ShortcutDialog
+
+    dlg = ShortcutDialog(ctx, None, None, page)
+    dlg.present(win)
+    spin()
+    dlg.app_row.set_text("org.example.Recorder")
+    dlg.id_row.set_text("start")
+    dlg.chord.set_text("Mod+Shift")
+    assert not dlg.apply_btn.get_sensitive() and dlg.problem_rows
+    dlg.recorder.button.set_active(True)
+    dlg.recorder.on_key(None, Gdk.KEY_r, 0, Gdk.ModifierType.SUPER_MASK | Gdk.ModifierType.SHIFT_MASK)
+    assert dlg.chord.get_text() == "Mod+Shift+R" and dlg.apply_btn.get_sensitive()
+    dlg.chord.set_text("Super+Shift+M")  # what org.example.Voice holds now
+    assert [r.get_title() for r in dlg.problem_rows] == ["org.example.Voice / push-to-talk uses this chord now"]
+    dlg.chord.set_text("Mod+Shift+R")
+    dlg.apply_btn.emit("clicked")
+    spin()
+    now = ctx.cfg.main.as_string()
+    assert '[global_shortcuts."org.example.Recorder"]\nstart = "Mod+Shift+R"' in now, now
+    assert [g.application for g in page._groups if hasattr(g, "application")] == [
+        "org.example.Voice", "org.example.Recorder"]
+    win.undo()
+    assert ctx.cfg.main.as_string() == text
+
+    # Permissions: revoking asks first and acts on the running Umbriel
+    page = go("permissions")
+    rows = [r for r in descendants(page) if hasattr(r, "revoke_button")]
+    assert [getattr(r, "application", None) or r.grant_id for r in rows] == ["org.example.Voice", "g1", "g2"]
+    rows[1].revoke_button.emit("clicked")
+    page.question.emit("response", "cancel")
+    page.question.force_close()
+    assert not any(r["cmd"].endswith("revoke") for r in fake.requests)
+    rows[0].revoke_button.emit("clicked")
+    assert page.question.get_heading() == "Revoke the global shortcuts of org.example.Voice?"
+    page.question.emit("response", "revoke")
+    page.question.force_close()
+    spin()
+    assert {"cmd": "global-shortcuts-revoke", "args": ["org.example.Voice"]} in fake.requests
+    assert toasts[-1] == "Global shortcuts of org.example.Voice revoked", toasts
+    rows = [r for r in descendants(page) if hasattr(r, "revoke_button")]
+    assert [r.grant_id for r in rows] == ["g1", "g2"]
+    rows[0].revoke_button.emit("clicked")
+    page.question.emit("response", "revoke")
+    page.question.force_close()
+    spin()
+    assert fake.requests[-3] == {"cmd": "input-capture-revoke", "args": ["g1"]}, fake.requests[-4:]
+    assert toasts[-1] == "Input capture permission of org.deskflow.deskflow revoked"
+    assert ctx.cfg.main.as_string() == text and cfg_path.read_text() == text  # the configuration untouched
+
+    # an Umbriel without these commands: the overrides only, and a note
+    fake.old = True
+    page.refresh()
+    notes = [r.get_title() for r in descendants(page) if isinstance(r, Adw.ActionRow)]
+    assert notes.count("This Umbriel cannot list these permissions.") == 2, notes
+    page = go("global_shortcuts")
+    page.refresh(query=True)
+    assert page.status.get_visible() and "cannot list" in page.status_row.get_title()
+    assert [g.application for g in page._groups if hasattr(g, "application")] == ["org.example.Voice"]
+    win.close()
+    spin()
+    fake.close()
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():
