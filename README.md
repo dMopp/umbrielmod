@@ -96,7 +96,8 @@ page opens the matching section of the
   browser; with GtkSourceView 5 installed it highlights TOML and shows line
   numbers.
 - **Umbriel Test Drive** – build an upstream pull request, branch or commit
-  of Umbriel with Nix and try it on a copy of your configuration (hidden
+  of Umbriel with Nix or from source and try it on a copy of your
+  configuration (hidden
   until turned on in the menu; see [below](#umbriel-test-drive)).
 
 ## Configuration safety
@@ -125,13 +126,22 @@ options marked as needing a restart.
 ## Umbriel Test Drive
 
 Try an unreleased Umbriel – a pull request, branch or commit – next to your
-installed one. Turn the page on with *Menu → Show Umbriel Test Drive*; this
-first version needs Nix with flakes.
+installed one. Turn the page on with *Menu → Show Umbriel Test Drive*. It
+builds with Nix with flakes where Nix is installed, and from source on Arch
+Linux, Fedora and openSUSE Tumbleweed/Slowroll; where both work, you choose.
 
 - **Pinned and built.** The ref is pinned to its full commit SHA and built
-  with `nix build --out-link` in the background, with its log and *Cancel*.
-  The out-link keeps the build from garbage collection until you remove it.
+  in the background, with its log and *Cancel*. With Nix, `nix build
+  --out-link` keeps the build from garbage collection until you remove it.
   Building and starting it runs that author's code with your user rights.
+- **From source, without root.** UmbrielMod fetches exactly that commit (one
+  shared clone without file contents, `git archive` per build), reads the
+  build dependencies and their versions from its `meson.build` and checks
+  them with `pkg-config` before anything is compiled. What is missing is
+  listed with the command for pacman, dnf or zypper; *Install and build*
+  installs it with pkexec, only when you choose it. Meson then builds and
+  installs Umbriel into the build's own prefix in your home directory (about
+  10 MB); the object directory is removed afterwards, the log is kept.
 - **Kept up to date.** A build says when its pull request or branch got new
   commits, was merged (and into which branch) or was closed. *Build new
   state…* asks to build the new head right away; afterwards UmbrielMod offers
@@ -150,6 +160,14 @@ first version needs Nix with flakes.
   build's `umbriel` on the copy with its own state, log and D-Bus session.
   `start-umbriel` is not used: on systemd it starts the installed
   `umbriel.service` and ignores `-c`.
+- **On the login screen.** Outside NixOS, *Add to the login screen…* writes
+  `/usr/share/wayland-sessions/umbriel-test-<uid>-<id>.desktop` with pkexec, named
+  e.g. “Umbriel (test: PR #753 1a2b3c4)”. It runs the same start script, so
+  the copy, the autostart choice and UmbrielMod come along. Your default
+  session and Umbriel's own `umbriel.desktop` are never touched. Removing the
+  build removes its entry; entries whose build is gone are listed with
+  *Remove…*. On NixOS the page shows a snippet for your configuration
+  instead.
 - **Quiet autostart.** The programs your configuration autostarts each get a
   switch on the build, all off at first, so the session you left keeps running
   undisturbed. The copy keeps the full list; the choice only changes what the
@@ -161,8 +179,9 @@ first version needs Nix with flakes.
   it from a launcher in the session, never an older one on `PATH`. If that
   one is gone (a `nix run` collected by the garbage collector), the script
   says so and starts nothing.
-- **Removed cleanly.** *Remove* deletes the build; the next garbage collection
-  frees it. Builds live in `~/.local/share/umbrielmod/builds/`.
+- **Removed cleanly.** *Remove* deletes the build and its login-screen
+  entry; with Nix, the next garbage collection frees it. Builds live in
+  `~/.local/share/umbrielmod/builds/` (the shared clone in `builds/src`).
 
 ## Looks like Noctalia
 
