@@ -14,6 +14,7 @@ from . import (
     diff_dialog,
     diffview,
     i18n,
+    migrate,
     preview,
     restart,
     runtime_overrides,
@@ -160,6 +161,7 @@ class MainWindow(Adw.ApplicationWindow):
         ctx.show_location = self.show_location
         ctx.show_in_raw = self.show_in_raw
         ctx.remove_key = self.remove_key
+        ctx.migrate = self.apply_migration
         ctx.on_diagnostics(self._on_diagnostics)
         # runtime overrides (`umbriel config set`): asked on start, after saving, when the window
         # becomes active and from the menu – never polled
@@ -494,6 +496,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.overrides_banner = Adw.Banner(button_label=_("Unset all"))
         self.overrides_banner.connect("button-clicked", lambda *_: self.unset_all_overrides())
         tv.add_top_bar(self.overrides_banner)
+        # settings written for an older Umbriel (see migrate.py)
+        self.migrate_banner = Adw.Banner(button_label=_("Switch all"))
+        self.migrate_banner.connect("button-clicked", lambda *_: self.migrate_all())
+        tv.add_top_bar(self.migrate_banner)
         self.build_banner = Adw.Banner(button_label=_("Back to System Umbriel"))
         self.build_banner.connect("button-clicked", lambda *_: self.edit_for(None))
         tv.add_top_bar(self.build_banner)
@@ -1371,6 +1377,62 @@ class MainWindow(Adw.ApplicationWindow):
             row.set_tooltip_text("\n".join([text, *lines]) if items else None)
             badge.update_property([Gtk.AccessibleProperty.LABEL], [text])
         self._update_row_hints()
+        self._update_migrate_banner()
+
+    # ----------------------------------------------------------------- settings of older Umbriel versions
+
+    def _update_migrate_banner(self) -> None:
+        """"N settings use names from older Umbriel versions" with "Switch all" (only fixes it can make)."""
+        n = len(self.ctx.migrations())
+        if n:
+            self.migrate_banner.set_title(esc(
+                _("1 setting uses a name from an older Umbriel version") if n == 1 else
+                _("{n} settings use names from older Umbriel versions").format(n=n)))
+        self.migrate_banner.set_revealed(bool(n))
+
+    def _migrate_text(self, fixes: list[migrate.Fix]) -> str:
+        """Each change in Umbriel once: what it is, notes on the way, the commit and how many settings follow it."""
+        return "\n".join(f"• {text}" for text in migrate.summarize(fixes))
+
+    def apply_migration(self, fix: migrate.Fix) -> None:
+        """"Switch to …" of one finding: one undo step, as any other edit; saving writes it."""
+        raw = self._raw_pending()
+        tf = self.ctx.cfg.file_for(fix.file)
+        if tf is None or (raw is not None and raw.pending_file() is tf):
+            self.toast(_("This cannot be switched here now – edit it in the raw editor"))
+            return
+        self.ctx.apply_migrations([fix])
+        self.refresh_all()
+        note = _(fix.note) if fix.note else ""
+        self.toast(" ".join(filter(None, [_("{key} switched – Undo brings it back").format(key=render_path(fix.path)),
+                                          note])))
+
+    def migrate_all(self) -> None:
+        """Banner "Switch all": the changes in the diff dialog first, nothing is changed before "Switch"."""
+        raw = self._raw_pending()
+        fixes = [f for f in self.ctx.migrations()
+                 if raw is None or raw.pending_file() is not self.ctx.cfg.file_for(f.file)]
+        if not fixes:
+            self.toast(_("Nothing to switch"))
+            return
+        groups = self.ctx.files_of(fixes)
+        own = {str(tf.real_path): fs for tf, fs in groups}
+        changes = diffview.edits(self.ctx.cfg, [tf for tf, _fs in groups],
+                                 lambda tf: [migrate.apply(tf, f) for f in own[str(tf.real_path)]])
+
+        def answered(accepted: bool) -> None:
+            if not accepted:
+                return
+            self.ctx.apply_migrations(fixes)
+            self.refresh_all()
+            n = len(fixes)
+            self.toast(_("1 setting switched – Undo brings it back") if n == 1 else
+                       _("{n} settings switched – Undo brings them back").format(n=n))
+
+        body = _("These settings are written as older Umbriel versions wrote them, and Umbriel ignores them now. "
+                 "Switching writes them as Umbriel reads them today; nothing is saved yet.")
+        dlg = diff_dialog.DiffDialog(changes, "migrate", answered, body=f"{body}\n\n{self._migrate_text(fixes)}")
+        dlg.present(self)
 
     def show_diagnostic(self, item: Located) -> None:
         """Go to the option a finding belongs to, else to its line in the raw editor."""

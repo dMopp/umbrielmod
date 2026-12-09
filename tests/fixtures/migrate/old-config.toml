@@ -1,0 +1,52 @@
+# A configuration written for Umbriel before 1.0 (every old spelling UmbrielMod switches).
+
+[input.mouse]
+scroll_wheel_step = 80 # coarser wheel steps
+
+[input.focus]
+# focus follows the pointer
+follows_mouse = true
+
+[input]
+window_snapping = false
+
+[appearance.title_bar]
+mode = "auto"
+button_icons = true # symbols
+button_icons_on_hover = true
+
+[animation.windows_resize]
+enabled = false
+wait_for_redraw = true
+
+[animation.scratchpad]
+dim = 0.4
+scale = 0.8
+
+[layout]
+mode = "floating"
+
+[hot_corners.top_left]
+action = "overview-toggle"
+
+[hot_corners.bottom_left]
+action = "workspace-switch:2"
+
+[keybinds]
+"Mod+T" = "spawn:kitty"
+"Mod+1" = "workspace-switch:1"
+"Mod+Shift+1" = "window-move-to-workspace:1/DP-2"
+"Mod+W" = "workspace-switch:web/DP-2"
+"Mod+L" = "workspace-set-layout:toggle:scrolling,floating"
+"Mod+Left" = "window-snap:left"
+"Mod+U" = "window-unsnap"
+"Mod+R" = { action = "submap:resize", repeat = false }
+"Mod+Q" = "window-close"
+
+[[window_rule]]
+match = { app_id = "^pavucontrol$" }
+title_bar = "auto"
+
+[[window_rule]]
+match = { app_id = "^foot$", tittle = "x" }
+opacity = 0.9
