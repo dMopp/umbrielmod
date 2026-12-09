@@ -285,6 +285,90 @@ class KeybindsPage(Gtk.Box):
         return row
 
 
+class KeyRecorder:
+    """The record button of a key combination field: the next key combination pressed
+    in ``dialog`` is written into ``entry``. With ``modifier_only`` a lone Super press
+    records ``Mod`` (a modifier-only keybind); global shortcuts cannot use that."""
+
+    def __init__(self, dialog: Adw.Dialog, entry: Adw.EntryRow, *, modifier_only: bool = True):
+        self.dialog, self.entry, self.modifier_only = dialog, entry, modifier_only
+        self.title = entry.get_title()
+        self.capturing = False
+        self._lone_mod: str | None = None
+        self.button = Gtk.ToggleButton(icon_name="media-record-symbolic", valign=Gtk.Align.CENTER,
+                                       tooltip_text=_("Record the next key combination"))
+        self.button.add_css_class("flat")
+        self.button.connect("toggled", self._toggle)
+        entry.add_suffix(self.button)
+        keyctl = Gtk.EventControllerKey()
+        keyctl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keyctl.connect("key-pressed", self.on_key)
+        keyctl.connect("key-released", self.on_key_released)
+        dialog.add_controller(keyctl)
+        dialog.connect("closed", lambda *_: self.stop())
+
+    def _surface(self):
+        native = self.dialog.get_native()
+        surface = native.get_surface() if native else None
+        return surface if isinstance(surface, Gdk.Toplevel) else None
+
+    def _toggle(self, btn):
+        if not btn.get_active():
+            self.stop()
+            return
+        self.capturing = True
+        self.entry.set_text("")
+        self.entry.set_title(_("Press the key combination…"))
+        if (surface := self._surface()) is not None:
+            surface.inhibit_system_shortcuts(None)
+
+    def stop(self):
+        if not self.capturing:
+            return
+        self.capturing = False
+        self.entry.set_title(self.title)
+        self.button.set_active(False)
+        if (surface := self._surface()) is not None:
+            surface.restore_system_shortcuts()
+
+    @staticmethod
+    def mods(state) -> list[str]:
+        mods = []
+        if state & Gdk.ModifierType.SUPER_MASK:
+            mods.append("Mod")
+        if state & Gdk.ModifierType.CONTROL_MASK:
+            mods.append("Ctrl")
+        if state & Gdk.ModifierType.ALT_MASK:
+            mods.append("Alt")
+        if state & Gdk.ModifierType.SHIFT_MASK:
+            mods.append("Shift")
+        return mods
+
+    def on_key(self, _ctl, keyval, _code, state):
+        if not self.capturing:
+            return False
+        name = Gdk.keyval_name(Gdk.keyval_to_lower(keyval)) or ""
+        if name in MODIFIER_KEYVALS:
+            self._lone_mod = name
+            return True
+        self._lone_mod = None
+        if len(name) == 1:
+            name = name.upper()
+        else:
+            name = name[:1].upper() + name[1:]
+        self.entry.set_text("+".join(self.mods(state) + [name]))
+        GLib.idle_add(lambda: self.stop() and False)
+        return True
+
+    def on_key_released(self, _ctl, keyval, _code, _state):
+        if self.capturing and self._lone_mod and Gdk.keyval_name(keyval) == self._lone_mod:
+            if self.modifier_only and self._lone_mod.startswith("Super"):
+                self.entry.set_text("Mod")
+                GLib.idle_add(lambda: self.stop() and False)
+            self._lone_mod = None
+        return False
+
+
 class KeybindDialog(Adw.Dialog):
     def __init__(self, ctx: AppContext, key: str | None, on_done):
         super().__init__(title=_("Edit keybind") if key else _("New keybind"),
@@ -294,7 +378,6 @@ class KeybindDialog(Adw.Dialog):
         action, opts = parse_bind(value)
         self.opts = {**OPTION_DEFAULTS, **opts}
         self.actions = list(ctx.actions)
-        self._capturing = False
 
         tv = Adw.ToolbarView()
         header = Adw.HeaderBar(show_end_title_buttons=False, show_start_title_buttons=False)
@@ -315,22 +398,13 @@ class KeybindDialog(Adw.Dialog):
         g.set_header_suffix(doc_button(ctx, section_url("keybinds", "Special keys"), _("Key")))
         self.combo = Adw.EntryRow(title=_("Key combination"), text=key or "")
         self.combo.connect("changed", lambda *_: self._check_conflict())
-        self.record = Gtk.ToggleButton(icon_name="media-record-symbolic", valign=Gtk.Align.CENTER,
-                                       tooltip_text=_("Record the next key combination"))
-        self.record.add_css_class("flat")
-        self.record.connect("toggled", self._toggle_capture)
-        self.combo.add_suffix(self.record)
+        self.recorder = KeyRecorder(self, self.combo)
+        self.record = self.recorder.button
         g.add(self.combo)
         self.conflict_row = Adw.ActionRow(title="", css_classes=["error"])
         self.conflict_row.set_visible(False)
         g.add(self.conflict_row)
         page.add(g)
-
-        keyctl = Gtk.EventControllerKey()
-        keyctl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        keyctl.connect("key-pressed", self._on_key)
-        keyctl.connect("key-released", self._on_key_released)
-        self.add_controller(keyctl)
 
         # --- action
         g = Adw.PreferencesGroup(title=_("Action"))
@@ -378,66 +452,6 @@ class KeybindDialog(Adw.Dialog):
 
         self._sync_arg()
         self._check_conflict()
-        self.connect("closed", lambda *_: self._stop_capture())
-
-    # ----------------------------------------------------------------- capture
-
-    def _toggle_capture(self, btn):
-        if btn.get_active():
-            self._capturing = True
-            self.combo.set_text("")
-            self.combo.set_title(_("Press the key combination…"))
-            surface = self.get_native().get_surface() if self.get_native() else None
-            if isinstance(surface, Gdk.Toplevel):
-                surface.inhibit_system_shortcuts(None)
-        else:
-            self._stop_capture()
-
-    def _stop_capture(self):
-        if not self._capturing:
-            return
-        self._capturing = False
-        self.combo.set_title(_("Key combination"))
-        self.record.set_active(False)
-        surface = self.get_native().get_surface() if self.get_native() else None
-        if isinstance(surface, Gdk.Toplevel):
-            surface.restore_system_shortcuts()
-
-    def _mods(self, state) -> list[str]:
-        mods = []
-        if state & Gdk.ModifierType.SUPER_MASK:
-            mods.append("Mod")
-        if state & Gdk.ModifierType.CONTROL_MASK:
-            mods.append("Ctrl")
-        if state & Gdk.ModifierType.ALT_MASK:
-            mods.append("Alt")
-        if state & Gdk.ModifierType.SHIFT_MASK:
-            mods.append("Shift")
-        return mods
-
-    def _on_key(self, _ctl, keyval, _code, state):
-        if not self._capturing:
-            return False
-        name = Gdk.keyval_name(Gdk.keyval_to_lower(keyval)) or ""
-        if name in MODIFIER_KEYVALS:
-            self._lone_mod = name
-            return True
-        self._lone_mod = None
-        if len(name) == 1:
-            name = name.upper()
-        else:
-            name = name[:1].upper() + name[1:]
-        self.combo.set_text("+".join(self._mods(state) + [name]))
-        GLib.idle_add(lambda: self._stop_capture() and False)
-        return True
-
-    def _on_key_released(self, _ctl, keyval, _code, _state):
-        if self._capturing and getattr(self, "_lone_mod", None) and Gdk.keyval_name(keyval) == self._lone_mod:
-            if self._lone_mod.startswith("Super"):
-                self.combo.set_text("Mod")
-                GLib.idle_add(lambda: self._stop_capture() and False)
-            self._lone_mod = None
-        return False
 
     # ----------------------------------------------------------------- logic
 

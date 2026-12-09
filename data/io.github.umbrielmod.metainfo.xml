@@ -45,6 +45,10 @@
       <li xml:lang="de">Fensterregeln, Layer-Regeln, Arbeitsbereiche, Scratchpads und Geräte</li>
       <li>Community shader catalogue with previews and a live preview rendered by Umbriel</li>
       <li xml:lang="de">Shader-Katalog der Community mit Vorschaubildern und einer Live-Vorschau, die Umbriel selbst zeichnet</li>
+      <li>Global shortcuts per application with conflict check, and a page that revokes approved global shortcuts and input capture</li>
+      <li xml:lang="de">Globale Kürzel je Anwendung mit Konfliktprüfung und eine Seite, die erteilte Freigaben für globale Kürzel und Eingabeübernahme widerruft</li>
+      <li>Settings written as older Umbriel versions spelled them are switched to the new names, after a look at the diff</li>
+      <li xml:lang="de">Einstellungen in der Schreibweise älterer Umbriel-Versionen werden auf die neuen Namen umgestellt, nach einem Blick auf die Änderungen</li>
       <li>Raw editor with search, undo and a backup browser</li>
       <li xml:lang="de">Roh-Editor mit Suche, Rückgängig und einer Übersicht der Sicherungen</li>
       <li>Every save is validated by Umbriel first and backed up</li>
@@ -105,6 +109,16 @@
       <caption>Window rules</caption>
       <caption xml:lang="de">Fensterregeln</caption>
       <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/window-rules.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Global shortcuts of applications</caption>
+      <caption xml:lang="de">Globale Kürzel der Anwendungen</caption>
+      <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/global-shortcuts.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Permissions for global shortcuts and input capture</caption>
+      <caption xml:lang="de">Berechtigungen für globale Kürzel und Eingabeübernahme</caption>
+      <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/permissions.png</image>
     </screenshot>
   </screenshots>
 

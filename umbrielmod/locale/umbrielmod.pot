@@ -46,45 +46,45 @@ msgstr ""
 msgid "Could not read the Umbriel schema:\n{error}\n\nIs `umbriel` installed and on PATH?"
 msgstr ""
 
-#: umbrielmod/config.py:1150
+#: umbrielmod/config.py:1162
 msgid "{dir} holds more than a configuration: over {files} files or {mb} MB, for example in {where}. Keep the configuration in a directory of its own."
 msgstr ""
 
-#: umbrielmod/config.py:846
+#: umbrielmod/config.py:858
 msgid "Not validated: {reason}"
 msgstr ""
 
-#: umbrielmod/config.py:1038
+#: umbrielmod/config.py:1050
 msgid "These files cannot be written (read-only or managed by another tool?):\n{files}"
 msgstr ""
 
-#: umbrielmod/config.py:1027
+#: umbrielmod/config.py:1039
 msgid "Changed outside UmbrielMod since it was loaded:\n{files}"
 msgstr ""
 
-#: umbrielmod/context.py:174
+#: umbrielmod/context.py:205
 #: umbrielmod/pages/shaders.py:169
 #: umbrielmod/preview.py:137
 msgid "Live previews and temporary changes act on the running Umbriel; they are off while editing for a test build."
 msgstr ""
 
-#: umbrielmod/context.py:180
+#: umbrielmod/context.py:211
 msgid "Applied temporarily, not saved"
 msgstr ""
 
-#: umbrielmod/context.py:165
+#: umbrielmod/context.py:196
 msgid "Temporary change removed"
 msgstr ""
 
-#: umbrielmod/context.py:166
+#: umbrielmod/context.py:197
 msgid "Temporary changes removed"
 msgstr ""
 
-#: umbrielmod/context.py:168
+#: umbrielmod/context.py:199
 msgid "Could not unset: {message}"
 msgstr ""
 
-#: umbrielmod/context.py:182
+#: umbrielmod/context.py:213
 msgid "Umbriel refused the value: {message}"
 msgstr ""
 
@@ -109,10 +109,14 @@ msgid "Restore backup?"
 msgstr ""
 
 #: umbrielmod/diff_dialog.py:123
+msgid "Switch to the new names?"
+msgstr ""
+
+#: umbrielmod/diff_dialog.py:124
 #: umbrielmod/pages/shaders.py:187
-#: umbrielmod/window.py:1200
-#: umbrielmod/window.py:1475
-#: umbrielmod/window.py:1094
+#: umbrielmod/window.py:1225
+#: umbrielmod/window.py:1556
+#: umbrielmod/window.py:1119
 msgid "Unsaved changes"
 msgstr ""
 
@@ -120,28 +124,33 @@ msgstr ""
 msgid "Included by {file}"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:151
+#: umbrielmod/diff_dialog.py:152
 msgid "_Don't show this before saving again"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:156
 #: umbrielmod/diff_dialog.py:157
+#: umbrielmod/diff_dialog.py:158
+#: umbrielmod/diff_dialog.py:159
 msgid "_Cancel"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:156
+#: umbrielmod/diff_dialog.py:157
 msgid "_Save"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:157
+#: umbrielmod/diff_dialog.py:158
 msgid "_Restore"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:158
+#: umbrielmod/diff_dialog.py:159
+msgid "S_witch"
+msgstr ""
+
+#: umbrielmod/diff_dialog.py:160
 msgid "_Close"
 msgstr ""
 
-#: umbrielmod/diff_dialog.py:142
+#: umbrielmod/diff_dialog.py:143
 msgid "{file} is not valid TOML and is not saved: {error}"
 msgstr ""
 
@@ -189,8 +198,273 @@ msgstr ""
 msgid "{n} files deleted"
 msgstr ""
 
-#: umbrielmod/docs.py:476
+#: umbrielmod/docs.py:480
 msgid "{count} of {total} options described"
+msgstr ""
+
+#: umbrielmod/migrate.py:347
+msgid "Umbriel now shows the symbols only while a button is hovered unless button_glyph says otherwise; this keeps what the old keys said."
+msgstr ""
+
+#: umbrielmod/migrate.py:494
+msgid "Umbriel ignores the whole rule while its match has a key it does not know."
+msgstr ""
+
+#: umbrielmod/migrate.py:275
+#: umbrielmod/pages/testdrive.py:346
+#: umbrielmod/pages/testdrive.py:236
+#: umbrielmod/pages/testdrive.py:723
+#: umbrielmod/widgets.py:1045
+msgid "Remove"
+msgstr ""
+
+#: umbrielmod/migrate.py:326
+msgid "The new key is already set in this file; only the old one is removed."
+msgstr ""
+
+#: umbrielmod/migrate.py:351
+msgid "The new key is already set in this file; only the old ones are removed."
+msgstr ""
+
+#: umbrielmod/migrate.py:449
+msgid "1 setting"
+msgstr ""
+
+#: umbrielmod/migrate.py:49
+msgid "input.mouse.scroll_wheel_step moved to layout.scrolling.scroll_step."
+msgstr ""
+
+#: umbrielmod/migrate.py:51
+msgid "input.focus.follows_mouse takes “off”, “sloppy” or “always” instead of true or false."
+msgstr ""
+
+#: umbrielmod/migrate.py:53
+msgid "The title bar's button_icons and button_icons_on_hover became button_glyph (“always”, “hover” or “never”)."
+msgstr ""
+
+#: umbrielmod/migrate.py:56
+msgid "animation.windows_resize.wait_for_redraw was removed: Umbriel now always waits for resized windows to redraw."
+msgstr ""
+
+#: umbrielmod/migrate.py:59
+msgid "The scale, maximize and fullscreen keys of animation.scratchpad were removed: window rules place scratchpad windows now (default_floating_size, default_maximize_to_edges, default_fullscreen)."
+msgstr ""
+
+#: umbrielmod/migrate.py:63
+msgid "general.scratchpad_modal was removed: set modal on a named scratchpad instead; the default scratchpad is always modal."
+msgstr ""
+
+#: umbrielmod/migrate.py:66
+msgid "Title bar mode “auto” is called “on” now; the old “on” is called “forced”."
+msgstr ""
+
+#: umbrielmod/migrate.py:68
+msgid "The layout “floating” is called “stacking” now; window-snap and window-unsnap became window-set-region and window-clear-region."
+msgstr ""
+
+#: umbrielmod/migrate.py:71
+msgid "input.window_snapping became layout.stacking.drop_zones; drop zones now work in the stacking layout only."
+msgstr ""
+
+#: umbrielmod/migrate.py:74
+msgid "Actions take their arguments as separate words: “workspace-switch --index 2” instead of “workspace-switch:2”."
+msgstr ""
+
+#: umbrielmod/migrate.py:127
+msgid "Unfocused windows are dimmed by default."
+msgstr ""
+
+#: umbrielmod/migrate.py:128
+msgid "Blur uses 2 passes by default instead of 3."
+msgstr ""
+
+#: umbrielmod/migrate.py:275
+msgid "Switch to {new}"
+msgstr ""
+
+#: umbrielmod/migrate.py:283
+msgid "Umbriel commit {commit}"
+msgstr ""
+
+#: umbrielmod/migrate.py:449
+msgid "{n} settings"
+msgstr ""
+
+#: umbrielmod/migrate.py:451
+msgid "({count}, Umbriel commit {commit})"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:51
+msgid "Set the chord of a shortcut by application and shortcut ID"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:83
+msgid "This Umbriel cannot list the shortcuts applications registered; the overrides in the configuration are shown."
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:43
+#: umbrielmod/pages/permissions.py:31
+msgid "Ask Umbriel again"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:44
+msgid "Application editor…"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:45
+msgid "Open the portal's editor for approved shortcuts (umbriel global-shortcuts-configure)"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:54
+#: umbrielmod/pages/permissions.py:74
+#: umbrielmod/window.py:67
+msgid "Global shortcuts"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:85
+msgid "Umbriel did not say which shortcuts applications registered ({error}); the overrides in the configuration are shown."
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:120
+msgid "Running"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:120
+msgid "Not running – approval remembered"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:121
+msgid "Not reported by Umbriel – only in the configuration"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:188
+#: umbrielmod/pages/keybinds.py:384
+#: umbrielmod/pages/permissions.py:147
+#: umbrielmod/pages/raw.py:296
+#: umbrielmod/pages/rules.py:63
+#: umbrielmod/pages/shaders.py:190
+#: umbrielmod/pages/shaders.py:242
+#: umbrielmod/pages/shaders.py:518
+#: umbrielmod/pages/testdrive.py:566
+#: umbrielmod/pages/testdrive.py:236
+#: umbrielmod/pages/testdrive.py:475
+#: umbrielmod/pages/testdrive.py:723
+#: umbrielmod/pages/testdrive.py:748
+#: umbrielmod/window.py:1074
+#: umbrielmod/window.py:1558
+#: umbrielmod/window.py:893
+#: umbrielmod/window.py:1121
+#: umbrielmod/window.py:1360
+#: umbrielmod/window.py:1226
+#: umbrielmod/window.py:790
+#: umbrielmod/window.py:795
+#: umbrielmod/window.py:818
+msgid "Cancel"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:190
+#: umbrielmod/pages/keybinds.py:386
+#: umbrielmod/pages/raw.py:298
+#: umbrielmod/pages/raw.py:45
+#: umbrielmod/pages/shaders.py:520
+msgid "Apply"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:199
+msgid "Shortcut"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:200
+msgid "Application ID"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:201
+msgid "Shortcut ID"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:212
+#: umbrielmod/pages/global_shortcuts.py:215
+msgid "Chord"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:213
+msgid "Same format as keybinds, e.g. Mod+Shift+M. Mouse buttons, the wheel, modifiers alone and submaps cannot be used."
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:219
+#: umbrielmod/pages/keybinds.py:399
+msgid "Key combination"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:223
+msgid "Disable this shortcut"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:224
+msgid "Umbriel gives it no chord, whatever the application asks for"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:236
+msgid "The application's own chord applies again"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:41
+msgid "Chords for the shortcuts applications register through Umbriel."
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:50
+#: umbrielmod/pages/keybinds.py:152
+#: umbrielmod/pages/schema_page.py:295
+msgid "New"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:141
+msgid "Disabled"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:180
+msgid "Global shortcut"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:180
+msgid "New global shortcut"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:234
+msgid "Remove override"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:122
+#: umbrielmod/pages/permissions.py:92
+msgid "(no application ID)"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:154
+msgid "Set in the configuration"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:172
+msgid "The editor did not open: {error}"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:259
+msgid "Enter a chord, or disable the shortcut"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:104
+msgid "No global shortcuts yet"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:105
+msgid "Applications register them when they start; approve them in Umbriel's prompt. With “New” a chord can be set for a shortcut ID in advance."
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:135
+msgid "set in {file}"
+msgstr ""
+
+#: umbrielmod/pages/global_shortcuts.py:208
+msgid "No chord yet"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:19
@@ -224,7 +498,7 @@ msgstr ""
 
 #: umbrielmod/pages/keybinds.py:21
 #: umbrielmod/pages/schema_page.py:39
-#: umbrielmod/window.py:65
+#: umbrielmod/window.py:70
 msgid "Workspaces"
 msgstr ""
 
@@ -238,13 +512,12 @@ msgstr ""
 msgid "System"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:361
-msgid "Cooldown (ms)"
+#: umbrielmod/pages/keybinds.py:321
+msgid "Press the key combination…"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:400
-#: umbrielmod/pages/keybinds.py:316
-msgid "Key combination"
+#: umbrielmod/pages/keybinds.py:435
+msgid "Cooldown (ms)"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:145
@@ -256,7 +529,7 @@ msgid "Show conflicts only"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:155
-#: umbrielmod/window.py:62
+#: umbrielmod/window.py:65
 msgid "Keybinds"
 msgstr ""
 
@@ -272,117 +545,78 @@ msgstr ""
 msgid "despite inhibit"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:301
-#: umbrielmod/pages/raw.py:296
-#: umbrielmod/pages/rules.py:63
-#: umbrielmod/pages/shaders.py:190
-#: umbrielmod/pages/shaders.py:242
-#: umbrielmod/pages/shaders.py:518
-#: umbrielmod/pages/testdrive.py:566
-#: umbrielmod/pages/testdrive.py:236
-#: umbrielmod/pages/testdrive.py:475
-#: umbrielmod/pages/testdrive.py:723
-#: umbrielmod/pages/testdrive.py:748
-#: umbrielmod/window.py:1049
-#: umbrielmod/window.py:1477
-#: umbrielmod/window.py:868
-#: umbrielmod/window.py:1096
-#: umbrielmod/window.py:1335
-#: umbrielmod/window.py:1201
-#: umbrielmod/window.py:765
-#: umbrielmod/window.py:770
-#: umbrielmod/window.py:793
-msgid "Cancel"
-msgstr ""
-
-#: umbrielmod/pages/keybinds.py:303
-#: umbrielmod/pages/raw.py:298
-#: umbrielmod/pages/raw.py:45
-#: umbrielmod/pages/shaders.py:520
-msgid "Apply"
-msgstr ""
-
-#: umbrielmod/pages/keybinds.py:313
-#: umbrielmod/pages/keybinds.py:315
-msgid "Key"
-msgstr ""
-
-#: umbrielmod/pages/keybinds.py:314
-msgid "Same format as the config, e.g. Mod+Shift+Q, XF86AudioMute, Mod+WheelDown."
-msgstr ""
-
-#: umbrielmod/pages/keybinds.py:319
+#: umbrielmod/pages/keybinds.py:299
 msgid "Record the next key combination"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:336
-#: umbrielmod/pages/keybinds.py:337
-#: umbrielmod/pages/keybinds.py:344
+#: umbrielmod/pages/keybinds.py:396
+#: umbrielmod/pages/keybinds.py:398
+msgid "Key"
+msgstr ""
+
+#: umbrielmod/pages/keybinds.py:397
+msgid "Same format as the config, e.g. Mod+Shift+Q, XF86AudioMute, Mod+WheelDown."
+msgstr ""
+
+#: umbrielmod/pages/keybinds.py:410
+#: umbrielmod/pages/keybinds.py:411
+#: umbrielmod/pages/keybinds.py:418
 msgid "Action"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:350
+#: umbrielmod/pages/keybinds.py:424
 msgid "Argument"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:355
+#: umbrielmod/pages/keybinds.py:429
 msgid "Options"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:356
+#: umbrielmod/pages/keybinds.py:430
 msgid "Repeat while held"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:357
+#: umbrielmod/pages/keybinds.py:431
 msgid "Also on the lock screen"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:358
+#: umbrielmod/pages/keybinds.py:432
 msgid "Also while shortcuts are inhibited"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:363
+#: umbrielmod/pages/keybinds.py:437
 msgid "Submap"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:389
-msgid "Press the key combination…"
-msgstr ""
-
-#: umbrielmod/pages/keybinds.py:469
+#: umbrielmod/pages/keybinds.py:483
 msgid "Replaces {key} → {action}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:469
+#: umbrielmod/pages/keybinds.py:483
 msgid "Already used: {key} → {action}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:477
+#: umbrielmod/pages/keybinds.py:491
 msgid "Enter a key and an action"
-msgstr ""
-
-#: umbrielmod/pages/keybinds.py:152
-#: umbrielmod/pages/schema_page.py:295
-msgid "New"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:255
 msgid "Run: {command}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:290
+#: umbrielmod/pages/keybinds.py:374
 msgid "Edit keybind"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:290
+#: umbrielmod/pages/keybinds.py:374
 msgid "New keybind"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:342
+#: umbrielmod/pages/keybinds.py:416
 msgid "unknown action"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:373
+#: umbrielmod/pages/keybinds.py:447
 msgid "Delete keybind"
 msgstr ""
 
@@ -411,11 +645,11 @@ msgstr ""
 msgid "on release: {action}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:481
+#: umbrielmod/pages/keybinds.py:495
 msgid "The action {action} needs an argument {spec}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:495
+#: umbrielmod/pages/keybinds.py:509
 msgid "{key} already exists – edit it there or delete it first"
 msgstr ""
 
@@ -428,16 +662,16 @@ msgstr ""
 msgid "{n} key combinations conflict"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:453
+#: umbrielmod/pages/keybinds.py:467
 msgid "Argument {spec}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:454
+#: umbrielmod/pages/keybinds.py:468
 msgid "(optional)"
 msgstr ""
 
 #: umbrielmod/pages/keybinds.py:224
-#: umbrielmod/widgets.py:311
+#: umbrielmod/widgets.py:351
 msgid "Overridden by {file}"
 msgstr ""
 
@@ -515,6 +749,159 @@ msgstr ""
 
 #: umbrielmod/pages/outputs.py:356
 msgid "Umbriel applied the new display settings. If the screen does not look right, just wait: the previous settings return in {seconds} s."
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:55
+msgid "This Umbriel cannot list these permissions."
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:148
+msgid "Revoke"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:163
+msgid "Revoke all global shortcut approvals?"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:164
+msgid "Every application's global shortcuts stop working and its sessions close. Applications have to ask again, and you approve them again in Umbriel's prompt."
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:166
+msgid "All global shortcut approvals revoked"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:169
+msgid "Its global shortcuts stop working and its sessions close. When it asks again, you approve it again in Umbriel's prompt. Chords in the configuration stay."
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:176
+msgid "Revoke all input capture permissions?"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:177
+msgid "Every remembered permission is forgotten and running captures stop. Applications have to ask again."
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:183
+msgid "The permission is forgotten and its capture stops at once. The application has to ask again."
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:32
+#: umbrielmod/window.py:76
+msgid "Permissions"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:75
+msgid "Applications whose global shortcuts you approved. Revoking stops their shortcuts and closes their sessions; they have to ask again. Chords set on the Global shortcuts page stay in the configuration."
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:84
+msgid "No application has asked for global shortcuts"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:95
+#: umbrielmod/pages/permissions.py:125
+msgid "Revoke…"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:108
+#: umbrielmod/pages/permissions.py:112
+msgid "Input capture"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:109
+msgid "Applications allowed to take over the keyboard and pointer, such as Deskflow sharing them with another computer. Revoking stops their capture at once."
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:118
+msgid "No application is allowed to capture input"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:121
+msgid "nothing"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:125
+msgid "Forget this permission and stop its capture"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:137
+msgid "Revoke all…"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:179
+msgid "All input capture permissions revoked"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:181
+#: umbrielmod/pages/permissions.py:123
+msgid "Unnamed application"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:28
+msgid "What the running Umbriel allows applications to do. Changes here take effect at once; nothing is saved in the configuration."
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:57
+msgid "Umbriel did not answer: {error}"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:88
+msgid "1 shortcut"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:89
+msgid "running"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:89
+msgid "remembered"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:91
+#: umbrielmod/shortcuts.py:341
+msgid "waiting for approval"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:102
+msgid "Forget the approval of every application"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:132
+msgid "Forget every permission and stop all captures"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:168
+msgid "Revoke the global shortcuts of {app}?"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:171
+msgid "Global shortcuts of {app} revoked"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:182
+msgid "Revoke input capture for {app}?"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:95
+msgid "Forget the approval of {app}"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:122
+msgid "ID {id}"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:158
+msgid "Umbriel refused: {error}"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:184
+msgid "Input capture permission of {app} revoked"
+msgstr ""
+
+#: umbrielmod/pages/permissions.py:88
+msgid "{n} shortcuts"
 msgstr ""
 
 #: umbrielmod/pages/preview_window.py:23
@@ -678,11 +1065,11 @@ msgid "{events} · {ms} ms"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:297
-#: umbrielmod/window.py:1478
-#: umbrielmod/window.py:481
-#: umbrielmod/window.py:869
-#: umbrielmod/window.py:1097
-#: umbrielmod/window.py:1201
+#: umbrielmod/window.py:1559
+#: umbrielmod/window.py:496
+#: umbrielmod/window.py:894
+#: umbrielmod/window.py:1122
+#: umbrielmod/window.py:1226
 msgid "Discard"
 msgstr ""
 
@@ -735,7 +1122,7 @@ msgid "Go to this line"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:485
-#: umbrielmod/window.py:74
+#: umbrielmod/window.py:80
 msgid "Backups"
 msgstr ""
 
@@ -757,14 +1144,14 @@ msgid "Invalid"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:597
-#: umbrielmod/widgets.py:542
+#: umbrielmod/widgets.py:642
+#: umbrielmod/widgets.py:587
 msgid "Error"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:597
-#: umbrielmod/widgets.py:542
+#: umbrielmod/widgets.py:642
+#: umbrielmod/widgets.py:587
 msgid "Warning"
 msgstr ""
 
@@ -796,7 +1183,7 @@ msgstr ""
 #: umbrielmod/pages/raw.py:523
 #: umbrielmod/pages/shaders.py:385
 #: umbrielmod/pages/shaders.py:259
-#: umbrielmod/window.py:896
+#: umbrielmod/window.py:921
 msgid "Error: {message}"
 msgstr ""
 
@@ -857,7 +1244,7 @@ msgid "Rule for layer {namespace} created"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:29
-#: umbrielmod/window.py:71
+#: umbrielmod/window.py:77
 msgid "General"
 msgstr ""
 
@@ -882,12 +1269,12 @@ msgid "DRM / graphics cards"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:35
-#: umbrielmod/window.py:61
+#: umbrielmod/window.py:64
 msgid "Input"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:36
-#: umbrielmod/window.py:63
+#: umbrielmod/window.py:68
 msgid "Appearance"
 msgstr ""
 
@@ -896,7 +1283,7 @@ msgid "Colours"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:38
-#: umbrielmod/window.py:64
+#: umbrielmod/window.py:69
 msgid "Layout"
 msgstr ""
 
@@ -913,17 +1300,17 @@ msgid "Scratchpads"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:44
-#: umbrielmod/window.py:67
+#: umbrielmod/window.py:72
 msgid "Animations"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:45
-#: umbrielmod/window.py:68
+#: umbrielmod/window.py:73
 msgid "Window rules"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:46
-#: umbrielmod/window.py:69
+#: umbrielmod/window.py:74
 msgid "Layer rules"
 msgstr ""
 
@@ -1001,14 +1388,14 @@ msgid "Show all options"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:116
-#: umbrielmod/widgets.py:322
-#: umbrielmod/widgets.py:610
+#: umbrielmod/widgets.py:362
+#: umbrielmod/widgets.py:661
 msgid "Edit"
 msgstr ""
 
 #: umbrielmod/pages/schema_page.py:117
-#: umbrielmod/widgets.py:315
-#: umbrielmod/widgets.py:611
+#: umbrielmod/widgets.py:355
+#: umbrielmod/widgets.py:662
 msgid "Edit {file} in the raw editor"
 msgstr ""
 
@@ -1231,7 +1618,7 @@ msgid "Global effects"
 msgstr ""
 
 #: umbrielmod/pages/shaders.py:141
-#: umbrielmod/window.py:70
+#: umbrielmod/window.py:75
 msgid "Effects & shaders"
 msgstr ""
 
@@ -1244,7 +1631,7 @@ msgid "Update"
 msgstr ""
 
 #: umbrielmod/pages/shaders.py:452
-#: umbrielmod/window.py:969
+#: umbrielmod/window.py:994
 msgid "Install"
 msgstr ""
 
@@ -1281,7 +1668,7 @@ msgid "Include"
 msgstr ""
 
 #: umbrielmod/pages/shaders.py:614
-#: umbrielmod/window.py:727
+#: umbrielmod/window.py:752
 msgid "Details"
 msgstr ""
 
@@ -1451,7 +1838,7 @@ msgid "Closed"
 msgstr ""
 
 #: umbrielmod/pages/testdrive.py:84
-#: umbrielmod/window.py:76
+#: umbrielmod/window.py:82
 msgid "Umbriel Test Drive"
 msgstr ""
 
@@ -1487,7 +1874,7 @@ msgstr ""
 
 #: umbrielmod/pages/testdrive.py:128
 #: umbrielmod/pages/testdrive.py:297
-#: umbrielmod/window.py:253
+#: umbrielmod/window.py:260
 msgid "Show changes"
 msgstr ""
 
@@ -1536,7 +1923,7 @@ msgstr ""
 
 #: umbrielmod/pages/testdrive.py:252
 #: umbrielmod/pages/testdrive.py:244
-#: umbrielmod/window.py:1218
+#: umbrielmod/window.py:1243
 msgid "System Umbriel"
 msgstr ""
 
@@ -1546,13 +1933,6 @@ msgstr ""
 
 #: umbrielmod/pages/testdrive.py:327
 msgid "Check configuration"
-msgstr ""
-
-#: umbrielmod/pages/testdrive.py:346
-#: umbrielmod/pages/testdrive.py:236
-#: umbrielmod/pages/testdrive.py:723
-#: umbrielmod/widgets.py:986
-msgid "Remove"
 msgstr ""
 
 #: umbrielmod/pages/testdrive.py:358
@@ -1786,7 +2166,7 @@ msgid "Checked: {path}"
 msgstr ""
 
 #: umbrielmod/pages/testdrive.py:685
-#: umbrielmod/window.py:731
+#: umbrielmod/window.py:756
 msgid "Close"
 msgstr ""
 
@@ -1909,6 +2289,102 @@ msgstr ""
 
 #: umbrielmod/shaders.py:42
 msgid "Animation"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:331
+msgid "from the configuration"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:331
+msgid "approved"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:332
+msgid "the application's choice"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:333
+msgid "not assigned"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:333
+msgid "disabled"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:333
+msgid "reserved by Umbriel"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:334
+msgid "in use by another shortcut"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:186
+msgid "This session only"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:270
+msgid "Submaps cannot be used for global shortcuts."
+msgstr ""
+
+#: umbrielmod/shortcuts.py:273
+msgid "A global shortcut needs a key besides the modifiers."
+msgstr ""
+
+#: umbrielmod/shortcuts.py:275
+msgid "Mouse buttons and the wheel cannot be used for global shortcuts."
+msgstr ""
+
+#: umbrielmod/shortcuts.py:178
+msgid "Keyboard"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:178
+msgid "Pointer"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:178
+msgid "Touchscreen"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:328
+msgid "{shortcut} uses this chord now"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:186
+msgid "While the application runs"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:186
+msgid "Until revoked"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:323
+msgid "Keybind {key} has this chord and wins"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:325
+msgid "{chord} is reserved by Umbriel"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:327
+msgid "Also set for {shortcut}"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:343
+msgid "active: {chord}"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:138
+msgid "unexpected reply to {command}"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:181
+msgid "other ({mask})"
+msgstr ""
+
+#: umbrielmod/shortcuts.py:345
+msgid "wants {chord}"
 msgstr ""
 
 #: umbrielmod/testdrive.py:473
@@ -2179,52 +2655,60 @@ msgstr ""
 msgid "The release {tag} is not signed by a trusted key. The update was not installed."
 msgstr ""
 
-#: umbrielmod/widgets.py:291
+#: umbrielmod/widgets.py:280
+msgid "Switch"
+msgstr ""
+
+#: umbrielmod/widgets.py:331
 msgid "Not saved yet"
 msgstr ""
 
-#: umbrielmod/widgets.py:308
+#: umbrielmod/widgets.py:348
 msgid "Included files are applied first and the main file last: a value set in the main file overrides this one."
 msgstr ""
 
-#: umbrielmod/widgets.py:410
+#: umbrielmod/widgets.py:452
 msgid "Try temporarily"
 msgstr ""
 
-#: umbrielmod/widgets.py:746
-#: umbrielmod/widgets.py:950
+#: umbrielmod/widgets.py:805
+#: umbrielmod/widgets.py:1009
 msgid "Reset to default (removes the key)"
 msgstr ""
 
-#: umbrielmod/widgets.py:276
+#: umbrielmod/widgets.py:301
+msgid "Umbriel changed the default: now {new}, before {old}"
+msgstr ""
+
+#: umbrielmod/widgets.py:316
 msgid "Unset"
 msgstr ""
 
-#: umbrielmod/widgets.py:276
+#: umbrielmod/widgets.py:316
 msgid "Set with “umbriel config set”, applies until Umbriel exits. Click to unset."
 msgstr ""
 
-#: umbrielmod/widgets.py:292
+#: umbrielmod/widgets.py:332
 msgid "Try"
 msgstr ""
 
-#: umbrielmod/widgets.py:292
+#: umbrielmod/widgets.py:332
 msgid "Apply this value to the running Umbriel now, without saving it. It stays until you unset it or Umbriel exits."
 msgstr ""
 
-#: umbrielmod/widgets.py:312
+#: umbrielmod/widgets.py:352
 msgid "Umbriel uses the value from that file, which is applied later."
 msgstr ""
 
-#: umbrielmod/widgets.py:845
+#: umbrielmod/widgets.py:904
 msgid "Not set"
 msgstr ""
 
-#: umbrielmod/widgets.py:897
+#: umbrielmod/widgets.py:956
 msgid "TOML value, e.g. \"text\", 1.5, [1, 2] or { a = 1 }"
 msgstr ""
 
-#: umbrielmod/widgets.py:992
+#: umbrielmod/widgets.py:1051
 msgid "Add entry"
 msgstr ""
 
@@ -2252,40 +2736,40 @@ msgstr ""
 msgid "{message} (in {file})"
 msgstr ""
 
-#: umbrielmod/widgets.py:272
+#: umbrielmod/widgets.py:312
 msgid "Temporary: {value}"
 msgstr ""
 
-#: umbrielmod/widgets.py:274
+#: umbrielmod/widgets.py:314
 msgid "Temporary ({key})"
 msgstr ""
 
-#: umbrielmod/widgets.py:318
+#: umbrielmod/widgets.py:358
 msgid "Set here"
 msgstr ""
 
-#: umbrielmod/widgets.py:345
+#: umbrielmod/widgets.py:387
 msgid "Takes effect after restarting Umbriel"
 msgstr ""
 
-#: umbrielmod/widgets.py:544
+#: umbrielmod/widgets.py:589
 msgid "Show"
 msgstr ""
 
-#: umbrielmod/widgets.py:545
+#: umbrielmod/widgets.py:590
 msgid "Go to the option or the line in the raw editor"
 msgstr ""
 
-#: umbrielmod/widgets.py:632
+#: umbrielmod/widgets.py:691
 msgid "Problems Umbriel reports"
 msgstr ""
 
-#: umbrielmod/widgets.py:633
+#: umbrielmod/widgets.py:692
 msgid "These entries have no field on this page. “Edit” opens them in the raw editor."
 msgstr ""
 
-#: umbrielmod/widgets.py:941
-#: umbrielmod/widgets.py:968
+#: umbrielmod/widgets.py:1000
+#: umbrielmod/widgets.py:1027
 msgid "empty"
 msgstr ""
 
@@ -2309,479 +2793,515 @@ msgstr ""
 msgid "{message} (in {file}, line {line})"
 msgstr ""
 
-#: umbrielmod/widgets.py:307
+#: umbrielmod/widgets.py:347
 msgid "Set in {file}"
 msgstr ""
 
-#: umbrielmod/widgets.py:705
+#: umbrielmod/widgets.py:764
 msgid "Range: {min} – {max}"
 msgstr ""
 
-#: umbrielmod/widgets.py:845
+#: umbrielmod/widgets.py:904
 msgid "Default ({value})"
 msgstr ""
 
-#: umbrielmod/widgets.py:1044
+#: umbrielmod/widgets.py:1103
 msgid "Add option"
 msgstr ""
 
-#: umbrielmod/widgets.py:319
+#: umbrielmod/widgets.py:359
 msgid "Copy the value into {file} and edit it there; the include stays as it is."
 msgstr ""
 
-#: umbrielmod/widgets.py:617
+#: umbrielmod/widgets.py:676
 msgid "Remove key"
 msgstr ""
 
-#: umbrielmod/widgets.py:619
+#: umbrielmod/widgets.py:678
 msgid "Umbriel does not know this key and ignores it. Remove it from {file}; Undo brings it back."
 msgstr ""
 
-#: umbrielmod/widgets.py:707
-#: umbrielmod/widgets.py:690
+#: umbrielmod/widgets.py:766
+#: umbrielmod/widgets.py:749
 msgid "Default: {value}"
 msgstr ""
 
-#: umbrielmod/widgets.py:712
+#: umbrielmod/widgets.py:771
 msgid "Right-click: try temporarily"
 msgstr ""
 
-#: umbrielmod/widgets.py:972
+#: umbrielmod/widgets.py:1031
 msgid "Entry {n}"
 msgstr ""
 
-#: umbrielmod/widgets.py:692
+#: umbrielmod/widgets.py:751
 msgid "Not set – Umbriel decides"
 msgstr ""
 
-#: umbrielmod/widgets.py:710
+#: umbrielmod/widgets.py:769
 msgid "Description taken from {path}"
 msgstr ""
 
-#: umbrielmod/window.py:60
+#: umbrielmod/window.py:63
 msgid "Outputs"
 msgstr ""
 
-#: umbrielmod/window.py:73
+#: umbrielmod/window.py:79
 msgid "Raw editor"
 msgstr ""
 
-#: umbrielmod/window.py:252
-#: umbrielmod/window.py:765
-msgid "Reload"
-msgstr ""
-
-#: umbrielmod/window.py:254
-msgid "Refresh temporary changes"
-msgstr ""
-
-#: umbrielmod/window.py:255
-msgid "Update schema and descriptions"
-msgstr ""
-
-#: umbrielmod/window.py:257
-msgid "Changed options only"
-msgstr ""
-
-#: umbrielmod/window.py:258
-msgid "Show changes before saving"
+#: umbrielmod/window.py:1451
+msgid "These settings are written as older Umbriel versions wrote them, and Umbriel ignores them now. Switching writes them as Umbriel reads them today; nothing is saved yet."
 msgstr ""
 
 #: umbrielmod/window.py:259
-msgid "Show Umbriel Test Drive"
+#: umbrielmod/window.py:790
+msgid "Reload"
+msgstr ""
+
+#: umbrielmod/window.py:261
+msgid "Refresh temporary changes"
 msgstr ""
 
 #: umbrielmod/window.py:262
-msgid "System default"
+msgid "Update schema and descriptions"
+msgstr ""
+
+#: umbrielmod/window.py:264
+msgid "Changed options only"
 msgstr ""
 
 #: umbrielmod/window.py:265
-msgid "Language"
+msgid "Show changes before saving"
 msgstr ""
 
-#: umbrielmod/window.py:271
-msgid "About UmbrielMod"
-msgstr ""
-
-#: umbrielmod/window.py:884
-msgid "Fetching the Umbriel documentation for the installed version…"
-msgstr ""
-
-#: umbrielmod/window.py:1050
-msgid "Install anyway"
-msgstr ""
-
-#: umbrielmod/window.py:1062
-msgid "Installing an UmbrielMod update…"
-msgstr ""
-
-#: umbrielmod/window.py:1089
-msgid "Restart now"
-msgstr ""
-
-#: umbrielmod/window.py:1177
-msgid "Validate with the test build and save its config copy (Ctrl+S)"
-msgstr ""
-
-#: umbrielmod/window.py:1268
-msgid "Fix it here in the raw editor, apply and save. Until then the other pages do not show its settings."
-msgstr ""
-
-#: umbrielmod/window.py:1333
-msgid "Unset all temporary changes?"
-msgstr ""
-
-#: umbrielmod/window.py:1479
-#: umbrielmod/window.py:479
-#: umbrielmod/window.py:1098
-#: umbrielmod/window.py:1201
-msgid "Save"
-msgstr ""
-
-#: umbrielmod/window.py:207
-msgid "A leftover preview configuration was reset"
-msgstr ""
-
-#: umbrielmod/window.py:268
-msgid "Check for updates"
+#: umbrielmod/window.py:266
+msgid "Show Umbriel Test Drive"
 msgstr ""
 
 #: umbrielmod/window.py:269
-msgid "Check for updates automatically"
-msgstr ""
-
-#: umbrielmod/window.py:290
-msgid "Search options…"
-msgstr ""
-
-#: umbrielmod/window.py:291
-msgid "Search all options"
-msgstr ""
-
-#: umbrielmod/window.py:300
-msgid "Search results"
-msgstr ""
-
-#: umbrielmod/window.py:307
-msgid "Changed only: show the options that differ from the default (set in a file, unsaved or temporary)"
-msgstr ""
-
-#: umbrielmod/window.py:475
-msgid "Undo (Ctrl+Z)"
-msgstr ""
-
-#: umbrielmod/window.py:476
-msgid "Redo (Ctrl+Shift+Z)"
-msgstr ""
-
-#: umbrielmod/window.py:480
-#: umbrielmod/window.py:1161
-msgid "Validate and save (Ctrl+S) – Umbriel reloads automatically"
-msgstr ""
-
-#: umbrielmod/window.py:487
-msgid "The configuration was changed outside UmbrielMod."
-msgstr ""
-
-#: umbrielmod/window.py:488
-msgid "Reload (discards changes)"
-msgstr ""
-
-#: umbrielmod/window.py:494
-#: umbrielmod/window.py:1335
-msgid "Unset all"
-msgstr ""
-
-#: umbrielmod/window.py:497
-msgid "Back to System Umbriel"
-msgstr ""
-
-#: umbrielmod/window.py:821
-msgid "Saving writes these changes. A backup of each file is made first."
-msgstr ""
-
-#: umbrielmod/window.py:828
-msgid "No unsaved changes"
-msgstr ""
-
-#: umbrielmod/window.py:943
-msgid "Checking for updates…"
-msgstr ""
-
-#: umbrielmod/window.py:969
-msgid "How to update?"
-msgstr ""
-
-#: umbrielmod/window.py:997
-msgid "Release notes"
-msgstr ""
-
-#: umbrielmod/window.py:1014
-#: umbrielmod/window.py:1025
-msgid "Copy"
-msgstr ""
-
-#: umbrielmod/window.py:1021
-msgid "Copied"
-msgstr ""
-
-#: umbrielmod/window.py:1045
-msgid "Install an unsigned development build?"
-msgstr ""
-
-#: umbrielmod/window.py:1170
-msgid "Validate with the test build and save its config copy; this session reloads it (Ctrl+S)"
-msgstr ""
-
-#: umbrielmod/window.py:1184
-msgid "Cannot switch in a test session"
-msgstr ""
-
-#: umbrielmod/window.py:1200
-msgid "Save the changes before switching?"
-msgstr ""
-
-#: umbrielmod/window.py:1241
-msgid "Graphical configuration for the Umbriel Wayland compositor"
-msgstr ""
-
-#: umbrielmod/window.py:1311
-msgid "No temporary changes"
-msgstr ""
-
-#: umbrielmod/window.py:1334
-msgid "The file and the defaults apply again."
-msgstr ""
-
-#: umbrielmod/window.py:1345
-msgid "Temporary value still applies"
-msgstr ""
-
-#: umbrielmod/window.py:1345
-msgid "Temporary values still apply"
-msgstr ""
-
-#: umbrielmod/window.py:1405
-msgid "The key cannot be removed here now – edit it in the raw editor"
-msgstr ""
-
-#: umbrielmod/window.py:1476
-msgid "Save the changes before closing?"
+msgid "System default"
 msgstr ""
 
 #: umbrielmod/window.py:272
-msgid "Menu"
+msgid "Language"
 msgstr ""
 
-#: umbrielmod/window.py:280
-msgid "No matches"
+#: umbrielmod/window.py:278
+msgid "About UmbrielMod"
 msgstr ""
 
-#: umbrielmod/window.py:281
-msgid "Try a key such as layout.gap, or another word."
+#: umbrielmod/window.py:909
+msgid "Fetching the Umbriel documentation for the installed version…"
 msgstr ""
 
-#: umbrielmod/window.py:465
-msgid "Changed options: {n}"
-msgstr ""
-
-#: umbrielmod/window.py:693
-#: umbrielmod/window.py:796
-#: umbrielmod/window.py:784
-msgid "Configuration not saved"
-msgstr ""
-
-#: umbrielmod/window.py:734
-msgid "Saved – Umbriel applies the changes automatically"
-msgstr ""
-
-#: umbrielmod/window.py:762
-msgid "Changed outside UmbrielMod"
-msgstr ""
-
-#: umbrielmod/window.py:763
-msgid "The configuration was changed on disk since it was loaded. Overwrite those changes with yours, or reload it from disk (your changes are lost)?"
-msgstr ""
-
-#: umbrielmod/window.py:817
-msgid "Changes are no longer shown before saving – turn it back on in the menu"
-msgstr ""
-
-#: umbrielmod/window.py:866
-msgid "Discard unsaved changes?"
-msgstr ""
-
-#: umbrielmod/window.py:867
-msgid "The configuration will be reloaded from disk."
-msgstr ""
-
-#: umbrielmod/window.py:1081
-msgid "Update failed"
-msgstr ""
-
-#: umbrielmod/window.py:1095
-msgid "Save the changes before restarting?"
-msgstr ""
-
-#: umbrielmod/window.py:1242
-#: umbrielmod/window.py:1242
-msgid "translator-credits"
-msgstr ""
-
-#: umbrielmod/window.py:1267
-msgid "{file} is not valid TOML"
-msgstr ""
-
-#: umbrielmod/window.py:1321
-msgid "1 temporary change"
-msgstr ""
-
-#: umbrielmod/window.py:1346
-msgid "Set with “umbriel config set”, it wins over the file until Umbriel exits."
-msgstr ""
-
-#: umbrielmod/window.py:1348
-msgid "Set with “umbriel config set”, they win over the file until Umbriel exits."
-msgstr ""
-
-#: umbrielmod/window.py:1350
-msgid "Keep"
-msgstr ""
-
-#: umbrielmod/window.py:1369
-msgid "Problems reported by Umbriel: {n}"
-msgstr ""
-
-#: umbrielmod/window.py:1409
-msgid "{key} removed – Undo brings it back"
-msgstr ""
-
-#: umbrielmod/window.py:1464
-msgid "The configuration changed on disk and was reloaded"
-msgstr ""
-
-#: umbrielmod/window.py:208
-msgid "A leftover preview configuration could not be reset: {message}"
-msgstr ""
-
-#: umbrielmod/window.py:667
-msgid "Unsaved: {files}"
-msgstr ""
-
-#: umbrielmod/window.py:768
-msgid "Umbriel reports warnings"
-msgstr ""
-
-#: umbrielmod/window.py:769
-msgid "The configuration is valid, but Umbriel reports problems it will ignore. Save anyway?"
-msgstr ""
-
-#: umbrielmod/window.py:968
-#: umbrielmod/window.py:1004
-msgid "Update {version} available"
-msgstr ""
-
-#: umbrielmod/window.py:1046
-msgid "You follow the branch {branch}. Its builds are not signed: UmbrielMod cannot check who made them, and installing runs their install script. Only continue if you trust every commit on this branch."
-msgstr ""
-
-#: umbrielmod/window.py:1067
-msgid "Another UmbrielMod window is already installing an update."
+#: umbrielmod/window.py:1075
+msgid "Install anyway"
 msgstr ""
 
 #: umbrielmod/window.py:1087
-msgid "UmbrielMod was updated ({version}). Restart to use it."
+msgid "Installing an UmbrielMod update…"
 msgstr ""
 
-#: umbrielmod/window.py:1173
-msgid "Editing for test build {build}: its config copy, schema and validation. Your configuration is not touched."
+#: umbrielmod/window.py:1114
+msgid "Restart now"
 msgstr ""
 
-#: umbrielmod/window.py:1184
-msgid "This session runs {build}, so UmbrielMod edits for it. Log out of the session to get back to the system Umbriel."
+#: umbrielmod/window.py:1202
+msgid "Validate with the test build and save its config copy (Ctrl+S)"
+msgstr ""
+
+#: umbrielmod/window.py:1293
+msgid "Fix it here in the raw editor, apply and save. Until then the other pages do not show its settings."
+msgstr ""
+
+#: umbrielmod/window.py:1358
+msgid "Unset all temporary changes?"
+msgstr ""
+
+#: umbrielmod/window.py:1560
+#: umbrielmod/window.py:494
+#: umbrielmod/window.py:1123
+#: umbrielmod/window.py:1226
+msgid "Save"
+msgstr ""
+
+#: umbrielmod/window.py:214
+msgid "A leftover preview configuration was reset"
+msgstr ""
+
+#: umbrielmod/window.py:275
+msgid "Check for updates"
+msgstr ""
+
+#: umbrielmod/window.py:276
+msgid "Check for updates automatically"
+msgstr ""
+
+#: umbrielmod/window.py:305
+msgid "Search options…"
+msgstr ""
+
+#: umbrielmod/window.py:306
+msgid "Search all options"
+msgstr ""
+
+#: umbrielmod/window.py:315
+msgid "Search results"
+msgstr ""
+
+#: umbrielmod/window.py:322
+msgid "Changed only: show the options that differ from the default (set in a file, unsaved or temporary)"
+msgstr ""
+
+#: umbrielmod/window.py:490
+msgid "Undo (Ctrl+Z)"
+msgstr ""
+
+#: umbrielmod/window.py:491
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr ""
+
+#: umbrielmod/window.py:495
+#: umbrielmod/window.py:1186
+msgid "Validate and save (Ctrl+S) – Umbriel reloads automatically"
+msgstr ""
+
+#: umbrielmod/window.py:502
+msgid "The configuration was changed outside UmbrielMod."
+msgstr ""
+
+#: umbrielmod/window.py:503
+msgid "Reload (discards changes)"
+msgstr ""
+
+#: umbrielmod/window.py:509
+#: umbrielmod/window.py:1360
+msgid "Unset all"
+msgstr ""
+
+#: umbrielmod/window.py:513
+msgid "Switch all"
+msgstr ""
+
+#: umbrielmod/window.py:516
+msgid "Back to System Umbriel"
+msgstr ""
+
+#: umbrielmod/window.py:846
+msgid "Saving writes these changes. A backup of each file is made first."
+msgstr ""
+
+#: umbrielmod/window.py:853
+msgid "No unsaved changes"
+msgstr ""
+
+#: umbrielmod/window.py:968
+msgid "Checking for updates…"
+msgstr ""
+
+#: umbrielmod/window.py:994
+msgid "How to update?"
+msgstr ""
+
+#: umbrielmod/window.py:1022
+msgid "Release notes"
+msgstr ""
+
+#: umbrielmod/window.py:1039
+#: umbrielmod/window.py:1050
+msgid "Copy"
+msgstr ""
+
+#: umbrielmod/window.py:1046
+msgid "Copied"
+msgstr ""
+
+#: umbrielmod/window.py:1070
+msgid "Install an unsigned development build?"
+msgstr ""
+
+#: umbrielmod/window.py:1195
+msgid "Validate with the test build and save its config copy; this session reloads it (Ctrl+S)"
 msgstr ""
 
 #: umbrielmod/window.py:1209
-msgid "Cannot edit for {build}"
+msgid "Cannot switch in a test session"
 msgstr ""
 
-#: umbrielmod/window.py:1210
-msgid "Its configuration copy is missing: {path}"
+#: umbrielmod/window.py:1225
+msgid "Save the changes before switching?"
 msgstr ""
 
-#: umbrielmod/window.py:1350
-msgid "Unset override"
+#: umbrielmod/window.py:1266
+msgid "Graphical configuration for the Umbriel Wayland compositor"
 msgstr ""
 
-#: umbrielmod/window.py:1350
-msgid "Unset overrides"
+#: umbrielmod/window.py:1336
+msgid "No temporary changes"
 msgstr ""
 
-#: umbrielmod/window.py:726
-msgid "Saved – some changes take effect only after restarting Umbriel"
+#: umbrielmod/window.py:1359
+msgid "The file and the defaults apply again."
 msgstr ""
 
-#: umbrielmod/window.py:729
-msgid "Restart Umbriel to apply"
+#: umbrielmod/window.py:1370
+msgid "Temporary value still applies"
 msgstr ""
 
-#: umbrielmod/window.py:730
-msgid "Umbriel reads these options only when it starts. Log out and back in to apply them."
+#: umbrielmod/window.py:1370
+msgid "Temporary values still apply"
 msgstr ""
 
-#: umbrielmod/window.py:765
-msgid "Overwrite"
+#: umbrielmod/window.py:1421
+msgid "This cannot be switched here now – edit it in the raw editor"
 msgstr ""
 
-#: umbrielmod/window.py:789
-msgid "Create your own copy?"
+#: umbrielmod/window.py:1435
+msgid "Nothing to switch"
 msgstr ""
 
-#: umbrielmod/window.py:790
-msgid "These files are links to files you cannot change. UmbrielMod can replace each link with a copy of its own that you can edit; the linked files stay as they are, and a backup is made first. A tool that manages the link (e.g. Home Manager) may complain or put it back."
+#: umbrielmod/window.py:1486
+msgid "The key cannot be removed here now – edit it in the raw editor"
 msgstr ""
 
-#: umbrielmod/window.py:798
-msgid "Umbriel reports errors – configuration not saved"
+#: umbrielmod/window.py:1557
+msgid "Save the changes before closing?"
 msgstr ""
 
-#: umbrielmod/window.py:953
-msgid "Could not check for updates"
+#: umbrielmod/window.py:279
+msgid "Menu"
 msgstr ""
 
-#: umbrielmod/window.py:953
-msgid "UmbrielMod is up to date"
+#: umbrielmod/window.py:287
+msgid "No matches"
 msgstr ""
 
-#: umbrielmod/window.py:989
-msgid "You have {installed}, installed with {manager}. UmbrielMod does not update this installation itself – update it with {manager}:"
+#: umbrielmod/window.py:288
+msgid "Try a key such as layout.gap, or another word."
 msgstr ""
 
-#: umbrielmod/window.py:1164
-msgid "Test session of {build}: UmbrielMod edits its config copy, and previews and temporary changes act on this session. To get back to the system Umbriel, log out."
+#: umbrielmod/window.py:480
+msgid "Changed options: {n}"
 msgstr ""
 
-#: umbrielmod/window.py:1217
-msgid "Could not read the schema of {build}"
+#: umbrielmod/window.py:718
+#: umbrielmod/window.py:821
+#: umbrielmod/window.py:809
+msgid "Configuration not saved"
 msgstr ""
 
-#: umbrielmod/window.py:1322
-msgid "{n} temporary changes"
+#: umbrielmod/window.py:759
+msgid "Saved – Umbriel applies the changes automatically"
 msgstr ""
 
-#: umbrielmod/window.py:1463
-msgid "{file} is not valid TOML – fix it before saving"
+#: umbrielmod/window.py:787
+msgid "Changed outside UmbrielMod"
 msgstr ""
 
-#: umbrielmod/window.py:770
-msgid "Save anyway"
+#: umbrielmod/window.py:788
+msgid "The configuration was changed on disk since it was loaded. Overwrite those changes with yours, or reload it from disk (your changes are lost)?"
+msgstr ""
+
+#: umbrielmod/window.py:842
+msgid "Changes are no longer shown before saving – turn it back on in the menu"
+msgstr ""
+
+#: umbrielmod/window.py:891
+msgid "Discard unsaved changes?"
+msgstr ""
+
+#: umbrielmod/window.py:892
+msgid "The configuration will be reloaded from disk."
+msgstr ""
+
+#: umbrielmod/window.py:1106
+msgid "Update failed"
+msgstr ""
+
+#: umbrielmod/window.py:1120
+msgid "Save the changes before restarting?"
+msgstr ""
+
+#: umbrielmod/window.py:1267
+#: umbrielmod/window.py:1267
+msgid "translator-credits"
+msgstr ""
+
+#: umbrielmod/window.py:1292
+msgid "{file} is not valid TOML"
+msgstr ""
+
+#: umbrielmod/window.py:1346
+msgid "1 temporary change"
+msgstr ""
+
+#: umbrielmod/window.py:1371
+msgid "Set with “umbriel config set”, it wins over the file until Umbriel exits."
+msgstr ""
+
+#: umbrielmod/window.py:1373
+msgid "Set with “umbriel config set”, they win over the file until Umbriel exits."
+msgstr ""
+
+#: umbrielmod/window.py:1375
+msgid "Keep"
+msgstr ""
+
+#: umbrielmod/window.py:1394
+msgid "Problems reported by Umbriel: {n}"
+msgstr ""
+
+#: umbrielmod/window.py:1448
+msgid "1 setting switched – Undo brings it back"
+msgstr ""
+
+#: umbrielmod/window.py:1490
+msgid "{key} removed – Undo brings it back"
+msgstr ""
+
+#: umbrielmod/window.py:1545
+msgid "The configuration changed on disk and was reloaded"
+msgstr ""
+
+#: umbrielmod/window.py:215
+msgid "A leftover preview configuration could not be reset: {message}"
+msgstr ""
+
+#: umbrielmod/window.py:692
+msgid "Unsaved: {files}"
 msgstr ""
 
 #: umbrielmod/window.py:793
+msgid "Umbriel reports warnings"
+msgstr ""
+
+#: umbrielmod/window.py:794
+msgid "The configuration is valid, but Umbriel reports problems it will ignore. Save anyway?"
+msgstr ""
+
+#: umbrielmod/window.py:993
+#: umbrielmod/window.py:1029
+msgid "Update {version} available"
+msgstr ""
+
+#: umbrielmod/window.py:1071
+msgid "You follow the branch {branch}. Its builds are not signed: UmbrielMod cannot check who made them, and installing runs their install script. Only continue if you trust every commit on this branch."
+msgstr ""
+
+#: umbrielmod/window.py:1092
+msgid "Another UmbrielMod window is already installing an update."
+msgstr ""
+
+#: umbrielmod/window.py:1112
+msgid "UmbrielMod was updated ({version}). Restart to use it."
+msgstr ""
+
+#: umbrielmod/window.py:1198
+msgid "Editing for test build {build}: its config copy, schema and validation. Your configuration is not touched."
+msgstr ""
+
+#: umbrielmod/window.py:1209
+msgid "This session runs {build}, so UmbrielMod edits for it. Log out of the session to get back to the system Umbriel."
+msgstr ""
+
+#: umbrielmod/window.py:1234
+msgid "Cannot edit for {build}"
+msgstr ""
+
+#: umbrielmod/window.py:1235
+msgid "Its configuration copy is missing: {path}"
+msgstr ""
+
+#: umbrielmod/window.py:1375
+msgid "Unset override"
+msgstr ""
+
+#: umbrielmod/window.py:1375
+msgid "Unset overrides"
+msgstr ""
+
+#: umbrielmod/window.py:1408
+msgid "1 setting uses a name from an older Umbriel version"
+msgstr ""
+
+#: umbrielmod/window.py:751
+msgid "Saved – some changes take effect only after restarting Umbriel"
+msgstr ""
+
+#: umbrielmod/window.py:754
+msgid "Restart Umbriel to apply"
+msgstr ""
+
+#: umbrielmod/window.py:755
+msgid "Umbriel reads these options only when it starts. Log out and back in to apply them."
+msgstr ""
+
+#: umbrielmod/window.py:790
+msgid "Overwrite"
+msgstr ""
+
+#: umbrielmod/window.py:814
+msgid "Create your own copy?"
+msgstr ""
+
+#: umbrielmod/window.py:815
+msgid "These files are links to files you cannot change. UmbrielMod can replace each link with a copy of its own that you can edit; the linked files stay as they are, and a backup is made first. A tool that manages the link (e.g. Home Manager) may complain or put it back."
+msgstr ""
+
+#: umbrielmod/window.py:823
+msgid "Umbriel reports errors – configuration not saved"
+msgstr ""
+
+#: umbrielmod/window.py:978
+msgid "Could not check for updates"
+msgstr ""
+
+#: umbrielmod/window.py:978
+msgid "UmbrielMod is up to date"
+msgstr ""
+
+#: umbrielmod/window.py:1014
+msgid "You have {installed}, installed with {manager}. UmbrielMod does not update this installation itself – update it with {manager}:"
+msgstr ""
+
+#: umbrielmod/window.py:1189
+msgid "Test session of {build}: UmbrielMod edits its config copy, and previews and temporary changes act on this session. To get back to the system Umbriel, log out."
+msgstr ""
+
+#: umbrielmod/window.py:1242
+msgid "Could not read the schema of {build}"
+msgstr ""
+
+#: umbrielmod/window.py:1347
+msgid "{n} temporary changes"
+msgstr ""
+
+#: umbrielmod/window.py:1449
+msgid "{n} settings switched – Undo brings them back"
+msgstr ""
+
+#: umbrielmod/window.py:1544
+msgid "{file} is not valid TOML – fix it before saving"
+msgstr ""
+
+#: umbrielmod/window.py:795
+msgid "Save anyway"
+msgstr ""
+
+#: umbrielmod/window.py:1409
+msgid "{n} settings use names from older Umbriel versions"
+msgstr ""
+
+#: umbrielmod/window.py:1426
+msgid "{key} switched – Undo brings it back"
+msgstr ""
+
+#: umbrielmod/window.py:818
 msgid "Create copy and save"
 msgstr ""
 
-#: umbrielmod/window.py:933
+#: umbrielmod/window.py:958
 msgid "Updated to {version}"
 msgstr ""
 
@@ -2801,12 +3321,36 @@ msgstr ""
 msgid "Layer-shell surfaces appearing, mapping, closing, moving, resizing, or taking and losing the keyboard"
 msgstr ""
 
-#: umbriel-docs:animation.scratchpad.fullscreen
-msgid "Fullscreen"
+#: umbriel-docs:animation.windows_drag.coupling
+msgid "Rigidity between neighbouring points; low values make the sheet jelly-like."
+msgstr ""
+
+#: umbriel-docs:animation.windows_drag.damping
+msgid "How fast the wobble decays; low values keep the sheet springy."
+msgstr ""
+
+#: umbriel-docs:animation.windows_drag.max_displacement_px
+msgid "Excursion cap in logical pixels."
+msgstr ""
+
+#: umbriel-docs:animation.windows_drag.pointer_response
+msgid "How far a pointer motion loads the sheet; 0 keeps the window rigid."
+msgstr ""
+
+#: umbriel-docs:animation.windows_drag.settle_after_pause_s
+msgid "Rendering pause after which the sheet snaps back to rest. Ordinary frames never trigger it at any refresh rate."
+msgstr ""
+
+#: umbriel-docs:animation.windows_drag.stiffness
+msgid "How strongly each point of the sheet returns to rest."
 msgstr ""
 
 #: umbriel-docs:appearance.blur.brightness
 msgid "Brightness multiplier from 0.0 to 2.0."
+msgstr ""
+
+#: umbriel-docs:appearance.blur.client_requests
+msgid "Default for honoring client blur requests; window rules can override it."
 msgstr ""
 
 #: umbriel-docs:appearance.blur.contrast
@@ -2842,7 +3386,7 @@ msgid "Inner border width in logical pixels."
 msgstr ""
 
 #: umbriel-docs:appearance.corner_radius
-msgid "Radius of the complete decorated window."
+msgid "Radius of the whole decorated window; `0` keeps it square."
 msgstr ""
 
 #: umbriel-docs:appearance.drag_opacity
@@ -2858,7 +3402,7 @@ msgid "Outer ring width in logical pixels."
 msgstr ""
 
 #: umbriel-docs:appearance.prefer_no_csd
-msgid "Prefer Umbriel's border-only server decoration."
+msgid "Ask applications to leave decorations to Umbriel. The title bar is set separately."
 msgstr ""
 
 #: umbriel-docs:appearance.shadow.enabled
@@ -2885,8 +3429,12 @@ msgstr ""
 msgid "Title font as a Pango description, such as `\"Inter Bold 9\"`."
 msgstr ""
 
+#: umbriel-docs:appearance.tab_bar.gap
+msgid "Space between the bar and its window, from 0 to 500; `-1` follows the layout `gap`."
+msgstr ""
+
 #: umbriel-docs:appearance.tab_bar.height
-msgid "Thickness in logical pixels, from 2 to 400: the bar's height on the top or bottom, its width on the left or right. The group reserves the bar and one `gap` beside it. Give a side bar with titles room for them, such as `160`."
+msgid "Thickness in logical pixels, from 2 to 400: the bar's height on the top or bottom, its width on the left or right. The group reserves the bar and its `gap` beside it. Give a side bar with titles room for them, such as `160`."
 msgstr ""
 
 #: umbriel-docs:appearance.tab_bar.hide_when_single
@@ -2927,6 +3475,62 @@ msgstr ""
 
 #: umbriel-docs:appearance.tab_bar.visible
 msgid "Draw bars. `false` hides the bar of every group that has not shown its own with `column-show-tab-bar` or `column-toggle-tab-bar`; the tabs take its space and keep working from the keyboard. Those actions hide or show one group's bar whatever this says."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.button_background
+msgid "Draw colored button backgrounds; `false` leaves only the symbols."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.button_corner_radius
+msgid "Button corner radius, 0 to 100; `-1` follows the window's `corner_radius`. Large values make circles."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.button_gap
+msgid "Space between buttons, 0 to 100."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.button_glyph
+msgid "When to draw the button symbols: `\"always\"`, `\"hover\"` (while hovered or pressed), or `\"never\"`."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.button_glyph_size
+msgid "Symbol size in logical pixels, 1 to 128; `-1` is half the button."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.button_glyph_stroke
+msgid "Symbol line width, 0.5 to 16; `-1` is a twelfth of the button."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.button_padding
+msgid "Space between the buttons and the bar's edge, 0 to 100; `-1` matches the space above the buttons."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.button_position
+msgid "`\"left\"` or `\"right\"`."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.button_size
+msgid "Button size in logical pixels, 1 to `height`; `-1` derives it from `height`."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.buttons
+msgid "Buttons from the title outward; the last sits at the edge. Each may appear once; `[]` for none."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.font
+msgid "Pango font description."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.height
+msgid "Bar height in logical pixels, 16 to 128."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.mode
+msgid "See Modes."
+msgstr ""
+
+#: umbriel-docs:appearance.title_bar.title_align
+msgid "`\"left\"`, `\"center\"`, or `\"right\"`. Centered titles move aside only as far as needed to clear the buttons."
 msgstr ""
 
 #: umbriel-docs:colors.accent_primary
@@ -3003,6 +3607,34 @@ msgstr ""
 msgid "Primary text."
 msgstr ""
 
+#: umbriel-docs:colors.title_bar.background
+#: umbriel-docs:colors.title_bar.background_unfocused
+msgid "Bar background of the focused and other windows."
+msgstr ""
+
+#: umbriel-docs:colors.title_bar.close
+#: umbriel-docs:colors.title_bar.maximize
+#: umbriel-docs:colors.title_bar.minimize
+msgid "Button backgrounds."
+msgstr ""
+
+#: umbriel-docs:colors.title_bar.close_glyph
+#: umbriel-docs:colors.title_bar.maximize_glyph
+#: umbriel-docs:colors.title_bar.minimize_glyph
+msgid "Button symbols at rest."
+msgstr ""
+
+#: umbriel-docs:colors.title_bar.close_glyph_hover
+#: umbriel-docs:colors.title_bar.maximize_glyph_hover
+#: umbriel-docs:colors.title_bar.minimize_glyph_hover
+msgid "Button symbols while hovered or pressed."
+msgstr ""
+
+#: umbriel-docs:colors.title_bar.text
+#: umbriel-docs:colors.title_bar.text_unfocused
+msgid "Title text of the focused and other windows."
+msgstr ""
+
 #: umbriel-docs:colors.warning
 msgid "Warning text and borders."
 msgstr ""
@@ -3015,8 +3647,16 @@ msgstr ""
 msgid "PCI addresses in `domain:bus:slot.function` form."
 msgstr ""
 
+#: umbriel-docs:effects
+msgid "A screen, window, or animation effect is drawing on the output."
+msgstr ""
+
 #: umbriel-docs:effects.border
-msgid "Border preset or pool for the focused window."
+msgid "Border preset or pool for the focused window, and for eligible unfocused windows allowed by `border_unfocused` or a window rule's `border_effect_unfocused`."
+msgstr ""
+
+#: umbriel-docs:effects.border_unfocused
+msgid "Draw the border effect on decorated, non-urgent, non-fullscreen windows without focus. Window rules can override this with the boolean `border_effect_unfocused`."
 msgstr ""
 
 #: umbriel-docs:effects.cursor
@@ -3024,7 +3664,7 @@ msgid "Cursor preset or pool, shared across outputs."
 msgstr ""
 
 #: umbriel-docs:effects.in_capture
-msgid "Include window, screen, and cursor effects in screencopy and image-copy captures. Border effects always appear, and an export-dmabuf capture always sees the same frame as the display, regardless of this setting."
+msgid "Include backdrop, window, screen, and cursor effects in screencopy and image-copy captures. Border effects always appear. Raw export-DMA-BUF is not advertised; use screencopy or image-copy clients."
 msgstr ""
 
 #: umbriel-docs:effects.max_fps
@@ -3079,8 +3719,16 @@ msgstr ""
 msgid "Screen preset or pool applied to every output."
 msgstr ""
 
+#: umbriel-docs:effects.screen_cast
+msgid "Screen preset or pool that replaces `screen` on an output while a client captures that output whole, as a portal screen share does. Other outputs keep theirs. It reaches viewers only with `in_capture`."
+msgstr ""
+
 #: umbriel-docs:effects.window
 msgid "Window preset or pool applied to every window."
+msgstr ""
+
+#: umbriel-docs:general.attach_modal_dialogs
+msgid "Attach a modal dialog to its parent, so it follows the parent and holds its input. See Dialogs."
 msgstr ""
 
 #: umbriel-docs:general.autostart
@@ -3099,6 +3747,10 @@ msgstr ""
 msgid "Modifier represented by `Mod` in keybinds."
 msgstr ""
 
+#: umbriel-docs:general.nvidia_sync_workaround
+msgid "Wait for GPU completion on composed NVIDIA outputs without explicit synchronization. Applies on reload. See NVIDIA synchronization."
+msgstr ""
+
 #: umbriel-docs:general.show_cheatsheet
 msgid "Show the keybind cheatsheet when Umbriel starts."
 msgstr ""
@@ -3109,6 +3761,10 @@ msgstr ""
 
 #: umbriel-docs:general.xwayland_native_resolution
 msgid "Show outputs to X11 applications at their physical resolution, so they render sharp on scaled outputs. Changes require a restart."
+msgstr ""
+
+#: umbriel-docs:general.xwayland_primary_output
+msgid "Connector or monitor identity to publish as the X11 primary monitor. Applies on reload. Empty leaves primary selection unmanaged."
 msgstr ""
 
 #: umbriel-docs:general.xwayland_xsettings
@@ -3128,59 +3784,133 @@ msgid "Enable this corner."
 msgstr ""
 
 #: umbriel-docs:input.cursor.follows_focus
-msgid "Follow keyboard-driven window focus."
+msgid "Move the cursor to the window focused from the keyboard."
 msgstr ""
 
 #: umbriel-docs:input.cursor.hardware_cursor
 msgid "Use a hardware cursor plane when available."
 msgstr ""
 
+#: umbriel-docs:input.cursor.hide_on_touch
+msgid "Hide the cursor while using the touchscreen."
+msgstr ""
+
 #: umbriel-docs:input.cursor.hide_timeout_ms
-msgid "Hide after inactivity; `0` disables the timeout."
+msgid "Hide after this many idle milliseconds, up to 3600000; `0` never."
 msgstr ""
 
 #: umbriel-docs:input.cursor.hide_when_typing
-msgid "Hide after a non-modifier key press."
+msgid "Hide the cursor after a non-modifier key press."
 msgstr ""
 
 #: umbriel-docs:input.cursor.size
-msgid "Cursor size in logical pixels."
+msgid "Cursor size in logical pixels, 1 to 512."
 msgstr ""
 
 #: umbriel-docs:input.cursor.theme
 msgid "Xcursor theme; empty uses the environment default."
 msgstr ""
 
+#: umbriel-docs:input.cursor.warp_on_open
+msgid "Move the cursor to a new window that takes focus as it opens."
+msgstr ""
+
 #: umbriel-docs:input.drag_edge_scroll.delay_ms
-msgid "Time inside the zone before scrolling starts."
+msgid "Time in the zone before scrolling starts, 0 to 10000."
 msgstr ""
 
 #: umbriel-docs:input.drag_edge_scroll.enabled
-msgid "Enable edge scrolling during a data drag or a tiled window move."
+msgid "Turn edge scrolling on or off."
 msgstr ""
 
 #: umbriel-docs:input.drag_edge_scroll.max_speed
-msgid "Peak scroll speed in logical pixels per second."
+msgid "Peak speed in logical pixels per second, 1.0 to 100000.0."
 msgstr ""
 
 #: umbriel-docs:input.drag_edge_scroll.trigger_zone
-msgid "Width of the zone at each end, in logical pixels."
+msgid "Width of the zone at each end in logical pixels, 1 to 1000."
+msgstr ""
+
+#: umbriel-docs:input.focus.follows_mouse
+msgid "One of the values above."
+msgstr ""
+
+#: umbriel-docs:input.focus.follows_mouse_max_scroll
+msgid "How far, in viewport widths, the layout may scroll to reveal a hovered window. `0.0` allows only fully visible windows. Unset means no limit."
+msgstr ""
+
+#: umbriel-docs:input.focus.hover_raise_delay_ms
+msgid "Milliseconds to stay over a window before raising it, 0 to 10000. Focus still changes immediately. Ignored when hover raising is disabled."
+msgstr ""
+
+#: umbriel-docs:input.focus.hover_raises
+msgid "Raise the hovered window above its neighbors. `false` keeps hover to focus only; clicks and keybinds still raise."
+msgstr ""
+
+#: umbriel-docs:input.focus.refocus_raises
+msgid "Raise the refocused window above its neighbors. Applies on workspace/output switch, layer unfocus, or closing a floating window. `false` keeps refocus to focus only."
+msgstr ""
+
+#: umbriel-docs:input.keyboard.layout
+msgid "XKB layouts, comma-separated for several. Empty uses the system keymap."
+msgstr ""
+
+#: umbriel-docs:input.keyboard.model
+msgid "XKB keyboard model."
 msgstr ""
 
 #: umbriel-docs:input.keyboard.numlock_toggle
-msgid "Enable NumLock when a keyboard connects."
+msgid "Turn NumLock on for the first keyboard."
+msgstr ""
+
+#: umbriel-docs:input.keyboard.options
+msgid "XKB options, such as `caps:escape` or `compose:ralt`."
 msgstr ""
 
 #: umbriel-docs:input.keyboard.repeat_delay
-msgid "Delay before a held key repeats."
+msgid "Milliseconds before a held key repeats, 0 to 10000."
 msgstr ""
 
 #: umbriel-docs:input.keyboard.repeat_rate
-msgid "Key repeats per second; `0` disables repeat."
+msgid "Key repeats per second, 0 to 1000; `0` disables repeat."
 msgstr ""
 
 #: umbriel-docs:input.keyboard.track_layout
-msgid "Choose session-wide or per-window layout tracking."
+msgid "`\"global\"` for one layout for the session, or `\"window\"` to remember the layout per focused window."
+msgstr ""
+
+#: umbriel-docs:input.keyboard.variant
+msgid "XKB variants, one per layout."
+msgstr ""
+
+#: umbriel-docs:input.mouse.accel_profile
+msgid "`\"flat\"`, `\"adaptive\"`, or a custom libinput curve such as `\"custom 0.2 0.0 0.5 1.0 2.0\"`."
+msgstr ""
+
+#: umbriel-docs:input.mouse.left_handed
+#: umbriel-docs:input.touchpad.left_handed
+msgid "Swap the primary and secondary buttons."
+msgstr ""
+
+#: umbriel-docs:input.mouse.natural_scroll
+msgid "Reverse wheel direction."
+msgstr ""
+
+#: umbriel-docs:input.mouse.scroll_button
+msgid "Scroll by moving the mouse while this button is held: `MouseLeft`, `MouseRight`, `MouseMiddle`, `MouseBack`, or `MouseForward`."
+msgstr ""
+
+#: umbriel-docs:input.mouse.scroll_button_lock
+msgid "Toggle `scroll_button` scrolling with a press instead of holding."
+msgstr ""
+
+#: umbriel-docs:input.mouse.scroll_factor
+msgid "Application wheel scroll multiplier, 0.1 to 10.0, or per axis: `{ horizontal = 2.0, vertical = 1.5 }`."
+msgstr ""
+
+#: umbriel-docs:input.mouse.sensitivity
+#: umbriel-docs:input.touchpad.sensitivity
+msgid "Pointer speed, -1.0 to 1.0."
 msgstr ""
 
 #: umbriel-docs:input.tablet.calibration_matrix
@@ -3216,47 +3946,47 @@ msgid "Confine touch input to a connector or monitor name."
 msgstr ""
 
 #: umbriel-docs:input.touchpad.accel_profile
-msgid "Use `\"flat\"`, `\"adaptive\"`, or a custom acceleration curve."
+msgid "`\"flat\"`, `\"adaptive\"`, or a custom curve, as for the mouse."
 msgstr ""
 
 #: umbriel-docs:input.touchpad.click_method
-msgid "Use `\"button_areas\"` or `\"clickfinger\"`."
+msgid "`\"button_areas\"` or `\"clickfinger\"`."
 msgstr ""
 
 #: umbriel-docs:input.touchpad.disable_on_external_mouse
-msgid "Disable the touchpad while an external mouse is connected."
+msgid "Ignore the touchpad while an external mouse is connected."
 msgstr ""
 
 #: umbriel-docs:input.touchpad.disable_while_typing
-msgid "Disable the touchpad during keyboard input."
+msgid "Ignore the touchpad during keyboard input."
 msgstr ""
 
-#: umbriel-docs:input.touchpad.left_handed
-msgid "Swap the primary and secondary buttons."
+#: umbriel-docs:input.touchpad.drag_lock
+msgid "After a tap-and-drag: `\"off\"`, `\"timeout\"` to end shortly after lifting, or `\"sticky\"` to hold until the next tap."
+msgstr ""
+
+#: umbriel-docs:input.touchpad.enabled
+msgid "Enable touchpad input."
 msgstr ""
 
 #: umbriel-docs:input.touchpad.natural_scroll
-msgid "Reverse scrolling and three-finger gesture direction."
+msgid "Reverse scrolling and the content direction of `\"workspaces\"` swipes."
 msgstr ""
 
 #: umbriel-docs:input.touchpad.scroll_factor
-msgid "Application scroll multiplier from 0.1 to 10.0."
+msgid "Application scroll multiplier, 0.1 to 10.0, or per axis: `{ horizontal = 2.0, vertical = 1.5 }`."
 msgstr ""
 
-#: umbriel-docs:input.touchpad.scroll_factor.horizontal
-msgid "Lanes run top to bottom; windows sit left to right."
-msgstr ""
-
-#: umbriel-docs:input.touchpad.scroll_factor.vertical
-msgid "Columns run left to right; windows stack top to bottom."
-msgstr ""
-
-#: umbriel-docs:input.touchpad.sensitivity
-msgid "Pointer speed from -1.0 to 1.0."
+#: umbriel-docs:input.touchpad.scroll_method
+msgid "`\"two_finger\"`, `\"edge\"`, or `\"none\"`."
 msgstr ""
 
 #: umbriel-docs:input.touchpad.tap
-msgid "Enable tap-to-click."
+msgid "Tap to click."
+msgstr ""
+
+#: umbriel-docs:input.touchpad.tap_and_drag
+msgid "Keep dragging after a tap when the finger stays down and moves."
 msgstr ""
 
 #: umbriel-docs:input.touchpad.tap_button_map
@@ -3267,17 +3997,19 @@ msgstr ""
 msgid "Active keybind submap"
 msgstr ""
 
+#: umbriel-docs:layer_rule[].block_capture
+msgid "Leave the surface out of screenshots and recordings; see Hide a layer from screenshots."
+msgstr ""
+
 #: umbriel-docs:layer_rule[].blur
 msgid "Enable/disable blur for the layer surface."
 msgstr ""
 
 #: umbriel-docs:layer_rule[].blur_ignore_alpha
-#: umbriel-docs:window_rule[].blur_ignore_alpha
 msgid "Skip blur below an alpha threshold."
 msgstr ""
 
 #: umbriel-docs:layer_rule[].blur_optimized
-#: umbriel-docs:window_rule[].blur_optimized
 msgid "Override the global optimized-blur choice."
 msgstr ""
 
@@ -3285,8 +4017,11 @@ msgstr ""
 msgid "Enable/disable blur for descendant XDG popups."
 msgstr ""
 
+#: umbriel-docs:layer_rule[].dim_behind
+msgid "Darken content below this layer on its output; `0.0`–`1.0`, default `0.0`."
+msgstr ""
+
 #: umbriel-docs:layer_rule[].match.at_startup
-#: umbriel-docs:window_rule[].match.at_startup
 msgid "Match during or after the first 60 seconds."
 msgstr ""
 
@@ -3299,7 +4034,7 @@ msgid "Match the layer surface namespace."
 msgstr ""
 
 #: umbriel-docs:layout.client_maximize
-msgid "What a tiled window's own maximize button does: `\"column\"` fills the column like `window-toggle-maximize`, `\"edges\"` fills the usable area without struts, gaps, or borders like `window-toggle-maximize-to-edges`. See Maximize and fullscreen."
+msgid "What a tiled or stacking window's own maximize button does: `\"column\"` uses normal layout maximize like `window-toggle-maximize`, `\"edges\"` fills the usable area without struts, gaps, or borders like `window-toggle-maximize-to-edges`. See Maximize and fullscreen."
 msgstr ""
 
 #: umbriel-docs:layout.dwindle.new_toward_cursor
@@ -3311,7 +4046,7 @@ msgid "Keep each split direction fixed after creation."
 msgstr ""
 
 #: umbriel-docs:layout.extent_presets
-msgid "Fractions used by primary and secondary extent cycle actions, in any order; cycling steps by size."
+msgid "Fractions used by primary and secondary extent cycle actions, in any order; cycling steps by size. Values run `0.1` to `4.0`; above `1.0` they apply only to scrolling columns (see Wide columns)."
 msgstr ""
 
 #: umbriel-docs:layout.gap
@@ -3334,6 +4069,13 @@ msgstr ""
 msgid "Use `\"left\"`, `\"right\"`, or `\"center\"`."
 msgstr ""
 
+#: umbriel-docs:layout.mode
+#: umbriel-docs:output.<name>.layout.mode
+#: umbriel-docs:scratchpad[].layout.mode
+#: umbriel-docs:workspace[].layout.mode
+msgid "Use `\"scrolling\"`, `\"dwindle\"`, `\"master\"`, or `\"stacking\"`."
+msgstr ""
+
 #: umbriel-docs:layout.new_exits_fullscreen
 msgid "Kinds of arriving window that make a fullscreen window on the workspace leave fullscreen. See Leaving fullscreen."
 msgstr ""
@@ -3342,12 +4084,26 @@ msgstr ""
 msgid "Use `\"never\"`, `\"always\"`, or `\"on_overflow\"` to control focus centering."
 msgstr ""
 
+#: umbriel-docs:layout.scrolling.center_on_overview_select
+msgid "Center the column picked in the overview on close, like `column-center`, whatever `center_focused` says."
+msgstr ""
+
 #: umbriel-docs:layout.scrolling.center_underfull_strip
 msgid "Center a strip narrower than the viewport."
 msgstr ""
 
 #: umbriel-docs:layout.scrolling.default_extent_fraction
-msgid "Initial column extent from 0.1 to 1.0. The packaged config uses `0.5`."
+msgid "Initial column extent from 0.1 to 4.0 (above 1.0 spans several viewports; see Wide columns). The packaged config uses `0.5`."
+msgstr ""
+
+#: umbriel-docs:layout.scrolling.scroll_step
+msgid "Logical pixels the strip moves per `layout-scroll-*` action, 1 to 1000. Global only. Scrolling inside applications is unaffected."
+msgstr ""
+
+#: umbriel-docs:layout.stacking.drop_zones
+#: umbriel-docs:scratchpad[].layout.stacking.drop_zones
+#: umbriel-docs:workspace[].layout.stacking.drop_zones
+msgid "Enable edge and corner drag previews and placement in stacking; defaults to `true`."
 msgstr ""
 
 #: umbriel-docs:layout.tabs.default_display
@@ -3374,6 +4130,10 @@ msgstr ""
 msgid "Render bit depth for SDR output: `8` or `10`."
 msgstr ""
 
+#: umbriel-docs:output.<name>.color_profile
+msgid "SDR panel characterization: `\"none\"`, `\"edid\"`, or a path to an ICC profile."
+msgstr ""
+
 #: umbriel-docs:output.<name>.cyclic_workspaces
 msgid "Wrap a workspace step around the ends of the inventory."
 msgstr ""
@@ -3395,7 +4155,9 @@ msgid "HDR activation policy."
 msgstr ""
 
 #: umbriel-docs:output.<name>.layout.scrolling.default_extent_fraction
-msgid "Initial scrolling-column extent on this output."
+#: umbriel-docs:scratchpad[].layout.scrolling.default_extent_fraction
+#: umbriel-docs:workspace[].layout.scrolling.default_extent_fraction
+msgid "Set the initial scrolling-column extent."
 msgstr ""
 
 #: umbriel-docs:output.<name>.min_workspaces
@@ -3403,7 +4165,7 @@ msgid "Minimum count for a dynamic output."
 msgstr ""
 
 #: umbriel-docs:output.<name>.mode
-msgid "Resolution and optional refresh rate, such as `\"2560x1440@165\"`."
+msgid "Resolution and optional refresh rate, such as `\"2560x1440@165\"`, or a mode keyword."
 msgstr ""
 
 #: umbriel-docs:output.<name>.position
@@ -3414,8 +4176,16 @@ msgstr ""
 msgid "Output scale from 0.25 to 4.0."
 msgstr ""
 
+#: umbriel-docs:output.<name>.screen_cast_effect
+msgid "Replace `effects.screen_cast` with a screen preset or pool, or `\"off\"` to disable it on this output."
+msgstr ""
+
 #: umbriel-docs:output.<name>.screen_effect
 msgid "Replace `effects.screen` with a screen preset or pool, or `\"off\"` to disable it on this output."
+msgstr ""
+
+#: umbriel-docs:output.<name>.sdr_gamut
+msgid "SDR gamut policy while a characterization is active: `\"native\"` or `\"srgb\"`."
 msgstr ""
 
 #: umbriel-docs:output.<name>.sdr_transfer
@@ -3423,7 +4193,7 @@ msgid "Transfer curve for untagged SDR on HDR outputs: `\"gamma22\"` or `\"srgb\
 msgstr ""
 
 #: umbriel-docs:output.<name>.sdr_white
-msgid "SDR reference white in cd/m² while HDR is active."
+msgid "SDR reference white in cd/m² while HDR is active, from 80 to 1000."
 msgstr ""
 
 #: umbriel-docs:output.<name>.tearing
@@ -3431,7 +4201,7 @@ msgid "Allow eligible fullscreen windows to use asynchronous page flips."
 msgstr ""
 
 #: umbriel-docs:output.<name>.transform
-msgid "Rotation or reflection."
+msgid "The buffer's transform differs from the output's."
 msgstr ""
 
 #: umbriel-docs:output.<name>.vrr
@@ -3443,11 +4213,15 @@ msgid "Workspace arrangement axis."
 msgstr ""
 
 #: umbriel-docs:output.<name>.workspaces
-msgid "Workspace inventory for this output."
+msgid "What this output holds; see Workspace setups."
 msgstr ""
 
 #: umbriel-docs:overview.background_blur
 msgid "Blur the desktop behind the overview."
+msgstr ""
+
+#: umbriel-docs:overview.close_buttons
+msgid "Show a close button on each card."
 msgstr ""
 
 #: umbriel-docs:overview.scroll_factor_horizontal
@@ -3466,12 +4240,105 @@ msgstr ""
 msgid "Show and accept keyboard shortcut badges."
 msgstr ""
 
+#: umbriel-docs:overview.spread.all_outputs
+msgid "Gather windows from every output onto the invoking one. `false` spreads each output's windows on that output."
+msgstr ""
+
+#: umbriel-docs:overview.spread.all_workspaces
+msgid "Include every workspace. `false` includes only the active workspace on each output, with its pinned windows."
+msgstr ""
+
+#: umbriel-docs:overview.titles
+msgid "Show each window's title along the bottom of its card."
+msgstr ""
+
 #: umbriel-docs:overview.workspace_wallpaper
 msgid "Show each output's background inside its workspace previews."
 msgstr ""
 
 #: umbriel-docs:overview.zoom
 msgid "Workspace preview scale from 0.1 to 0.75."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].hide_when_empty
+msgid "Hide the scratchpad when its last window closes, so the next toggle relaunches."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.client_maximize
+#: umbriel-docs:workspace[].layout.client_maximize
+msgid "Choose `\"column\"` or `\"edges\"` for a tiled or stacking window's own maximize request; see Maximize and fullscreen."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.dwindle.new_toward_cursor
+#: umbriel-docs:workspace[].layout.dwindle.new_toward_cursor
+msgid "Open new windows on the pointer's side of the split."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.dwindle.preserve_split
+#: umbriel-docs:workspace[].layout.dwindle.preserve_split
+msgid "Keep split directions fixed."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.extent_presets
+#: umbriel-docs:workspace[].layout.extent_presets
+msgid "Set extent-cycle fractions."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.gap
+#: umbriel-docs:workspace[].layout.gap
+msgid "Set the window gap."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.master.default_width_fraction
+#: umbriel-docs:workspace[].layout.master.default_width_fraction
+msgid "Set the master-area fraction."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.master.new_becomes_master
+#: umbriel-docs:workspace[].layout.master.new_becomes_master
+msgid "Give the master slot to new windows."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.master.new_on_top
+#: umbriel-docs:workspace[].layout.master.new_on_top
+msgid "Place new stack windows at the top or bottom."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.master.position
+#: umbriel-docs:workspace[].layout.master.position
+msgid "Place the master area left, right, or center."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.new_exits_fullscreen
+#: umbriel-docs:workspace[].layout.new_exits_fullscreen
+msgid "Choose which arriving windows exit fullscreen; see Leaving fullscreen."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.scrolling.center_focused
+#: umbriel-docs:workspace[].layout.scrolling.center_focused
+msgid "Control when focus changes center a column."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.scrolling.center_on_overview_select
+#: umbriel-docs:workspace[].layout.scrolling.center_on_overview_select
+msgid "Center the column picked in the overview."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].layout.scrolling.center_underfull_strip
+#: umbriel-docs:workspace[].layout.scrolling.center_underfull_strip
+msgid "Center or start-align an underfull strip."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].modal
+msgid "A shown scratchpad hides when you click or focus a window behind it. Turn this off to keep it up instead."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].proportional_size
+msgid "Preserve each window's current size proportions when moving between monitors."
+msgstr ""
+
+#: umbriel-docs:scratchpad[].sticky
+msgid "A shown scratchpad hides when you switch workspace. Turn this on to keep it up across workspaces."
 msgstr ""
 
 #: umbriel-docs:screencast
@@ -3490,16 +4357,24 @@ msgstr ""
 msgid "Exact regular-expression match against the sandbox engine."
 msgstr ""
 
+#: umbriel-docs:window_rule[].allow_shortcuts_inhibit
+msgid "Let the app take over compositor shortcuts. See Keep compositor shortcuts."
+msgstr ""
+
+#: umbriel-docs:window_rule[].attach_to_parent
+msgid "Let a modal dialog attach to its parent. See Dialogs."
+msgstr ""
+
+#: umbriel-docs:window_rule[].backdrop_effect
+msgid "Select a `backdrop` preset behind the client area, translucent Umbriel title bar, and descendant XDG popups, or `\"off\"` to restore native blur settings. Works with `blur` and `blur_popups` disabled."
+msgstr ""
+
 #: umbriel-docs:window_rule[].background_render
-msgid "Keep this window drawing while hidden (default `false`). See Background rendering."
+msgid "Keep drawing while hidden. See Keep drawing while hidden."
 msgstr ""
 
-#: umbriel-docs:window_rule[].blur
-msgid "Enable or disable window blur."
-msgstr ""
-
-#: umbriel-docs:window_rule[].blur_popups
-msgid "Apply blur to descendant XDG popups."
+#: umbriel-docs:window_rule[].blur_client_requests
+msgid "Honor client blur requests for the window and its popups; overrides `appearance.blur.client_requests`."
 msgstr ""
 
 #: umbriel-docs:window_rule[].border_color_focused
@@ -3515,23 +4390,19 @@ msgid "Override `colors.border.unfocused`."
 msgstr ""
 
 #: umbriel-docs:window_rule[].border_effect
-msgid "Replace `effects.border` with a border preset or pool, or `\"off\"` to disable it."
+msgid "Replace `effects.border` with a border preset or pool, or `\"off\"`."
 msgstr ""
 
-#: umbriel-docs:window_rule[].border_width
-msgid "Override `appearance.border_width`, 0 to 100."
+#: umbriel-docs:window_rule[].border_effect_unfocused
+msgid "Override `effects.border_unfocused` with `true` or `false`."
 msgstr ""
 
 #: umbriel-docs:window_rule[].confine_pointer
-msgid "Keep the pointer inside this window while it has keyboard focus (default `false`)."
-msgstr ""
-
-#: umbriel-docs:window_rule[].corner_radius
-msgid "Override `appearance.corner_radius`, 0 to 100."
+msgid "Keep the pointer inside the window while it has keyboard focus. See Games."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_column_display
-msgid "Show the column the window opens in as `\"tabbed\"` or `\"normal\"`."
+msgid "Show the column the window opens in stacked or as tabs."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_floating
@@ -3539,15 +4410,15 @@ msgid "Force floating or tiling."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_floating_size
-msgid "Fraction of the output usable area."
+msgid "Floating size as a fraction of the usable area."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_floating_size_px
-msgid "Logical-pixel size, such as `{ width = 800, height = 600 }`."
+msgid "Floating size in pixels."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_focused
-msgid "Choose whether the new window takes focus."
+msgid "Override whether the new window takes focus."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_fullscreen
@@ -3555,7 +4426,7 @@ msgid "Open fullscreen."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_maximize
-msgid "Open maximized within normal layout bounds."
+msgid "Open maximized within the layout's gaps."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_maximize_to_edges
@@ -3563,7 +4434,7 @@ msgid "Open maximized without gaps, struts, or borders."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_output
-msgid "Open on a connector or monitor name."
+msgid "Open on this output."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_pinned
@@ -3571,11 +4442,11 @@ msgid "Open pinned above normal windows."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_position
-msgid "Position from a named anchor."
+msgid "Floating position from a named anchor."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_scratchpad
-msgid "Store in the implicit or a configured scratchpad."
+msgid "Store in a scratchpad."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_scrolling_column
@@ -3583,163 +4454,235 @@ msgid "Join matching windows into one named scrolling column."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_scrolling_column_order
-msgid "Set order inside a named scrolling column."
+msgid "Order inside a named scrolling column."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_scrolling_extent
-msgid "Initial fractional extent along the strip."
+msgid "Initial scrolling column width as a fraction of the viewport."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_scrolling_extent_px
-msgid "Initial logical-pixel extent along the strip."
+msgid "Initial scrolling column width in pixels."
 msgstr ""
 
 #: umbriel-docs:window_rule[].default_workspace
-msgid "Open on a one-based position or exact workspace name."
-msgstr ""
-
-#: umbriel-docs:window_rule[].focus_on_activate
-msgid "Override activation focus for this window."
-msgstr ""
-
-#: umbriel-docs:window_rule[].hdr
-msgid "Override the focused output's HDR policy."
+msgid "Open on this workspace."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.app_id
-msgid "Match the application ID with a regular expression."
+msgid "The application ID."
+msgstr ""
+
+#: umbriel-docs:window_rule[].match.at_startup
+msgid "Whether the session is within its first 60 seconds."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.content_type
-msgid "Match `\"none\"`, `\"photo\"`, `\"video\"`, or `\"game\"`."
+msgid "`\"none\"`, `\"photo\"`, `\"video\"`, or `\"game\"`."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.is_alone
-msgid "Match whether this is the only tiled window."
+msgid "Alone in its workspace's tiled layout. See Rules for a lone window."
+msgstr ""
+
+#: umbriel-docs:window_rule[].match.is_cast_target
+msgid "Captured by a window share or window screenshot. See Borders that show window state."
+msgstr ""
+
+#: umbriel-docs:window_rule[].match.is_dialog
+msgid "Whether the application named a parent window for it."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.is_floating
-msgid "Match current floating state."
+msgid "Floating."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.is_focused
-msgid "Match current focus state."
+msgid "Focus."
+msgstr ""
+
+#: umbriel-docs:window_rule[].match.is_fullscreen
+msgid "Fullscreen."
+msgstr ""
+
+#: umbriel-docs:window_rule[].match.is_maximized
+msgid "Maximized, including maximized to the edges."
+msgstr ""
+
+#: umbriel-docs:window_rule[].match.is_maximized_to_edges
+msgid "Maximized to the edges."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.is_only_window
-msgid "Match whether this is the only window on its workspace, floating ones included."
+msgid "The only window on its workspace, floating ones included. See Borders that show window state."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.is_pinned
-msgid "Match current pinned state."
+msgid "Pinned."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.is_scratchpad
-msgid "Match current scratchpad state."
+msgid "In a scratchpad."
+msgstr ""
+
+#: umbriel-docs:window_rule[].match.layout
+msgid "The workspace layout: `\"scrolling\"`, `\"dwindle\"`, `\"master\"`, or `\"stacking\"`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].match.output
+msgid "The output the window is on, or for an opening window, the output its placement rules select. See Per-monitor rules."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.title
-msgid "Match the window title."
+msgid "The window title."
 msgstr ""
 
 #: umbriel-docs:window_rule[].match.xdg_tag
-msgid "Match a client-defined XDG toplevel tag."
+msgid "A tag the application sets on its window."
 msgstr ""
 
 #: umbriel-docs:window_rule[].opacity
-msgid "Surface opacity from 0.0 to 1.0."
+msgid "Surface opacity, 0.0 to 1.0."
 msgstr ""
 
-#: umbriel-docs:window_rule[].outer_border_width
-msgid "Override `appearance.outer_border_width`, 0 to 100."
+#: umbriel-docs:window_rule[].title_bar_background
+msgid "Override `colors.title_bar.background`."
 msgstr ""
 
-#: umbriel-docs:window_rule[].shadow
-msgid "Override `appearance.shadow.enabled`."
+#: umbriel-docs:window_rule[].title_bar_background_unfocused
+msgid "Override `colors.title_bar.background_unfocused`."
 msgstr ""
 
-#: umbriel-docs:window_rule[].tearing
-msgid "Request or veto asynchronous presentation."
+#: umbriel-docs:window_rule[].title_bar_button_background
+msgid "Override `appearance.title_bar.button_background`."
 msgstr ""
 
-#: umbriel-docs:window_rule[].vrr
-msgid "Override the focused output's VRR policy."
+#: umbriel-docs:window_rule[].title_bar_button_corner_radius
+msgid "Override `appearance.title_bar.button_corner_radius`, -1 to 100."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_button_gap
+msgid "Override `appearance.title_bar.button_gap`, 0 to 100."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_button_glyph
+msgid "Override `appearance.title_bar.button_glyph` (`\"always\"`, `\"hover\"`, `\"never\"`)."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_button_glyph_size
+msgid "Override `appearance.title_bar.button_glyph_size`, -1 to 128."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_button_glyph_stroke
+msgid "Override `appearance.title_bar.button_glyph_stroke`, -1.0 to 16.0."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_button_padding
+msgid "Override `appearance.title_bar.button_padding`, -1 to 100."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_button_position
+msgid "Override `appearance.title_bar.button_position` (`\"left\"`, `\"right\"`)."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_button_size
+msgid "Override `appearance.title_bar.button_size`, -1 to 128."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_buttons
+msgid "Override `appearance.title_bar.buttons`: any of `\"minimize\"`, `\"maximize\"`, `\"close\"` from the title outward, or `[]` for none."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_close
+msgid "Override `colors.title_bar.close`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_close_glyph
+msgid "Override `colors.title_bar.close_glyph`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_close_glyph_hover
+msgid "Override `colors.title_bar.close_glyph_hover`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_font
+msgid "Override `appearance.title_bar.font`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_height
+msgid "Override `appearance.title_bar.height`, 16 to 128."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_maximize
+msgid "Override `colors.title_bar.maximize`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_maximize_glyph
+msgid "Override `colors.title_bar.maximize_glyph`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_maximize_glyph_hover
+msgid "Override `colors.title_bar.maximize_glyph_hover`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_minimize
+msgid "Override `colors.title_bar.minimize`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_minimize_glyph
+msgid "Override `colors.title_bar.minimize_glyph`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_minimize_glyph_hover
+msgid "Override `colors.title_bar.minimize_glyph_hover`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_text
+msgid "Override `colors.title_bar.text`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_text_unfocused
+msgid "Override `colors.title_bar.text_unfocused`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].title_bar_title_align
+msgid "Override `appearance.title_bar.title_align` (`\"left\"`, `\"center\"`, `\"right\"`)."
+msgstr ""
+
+#: umbriel-docs:window_rule[].touchpad_scroll_factor
+msgid "Touchpad scroll speed multiplier, 0.1 to 10.0. See Touchpad scroll speed."
 msgstr ""
 
 #: umbriel-docs:window_rule[].window_effect
-msgid "Replace `effects.window` with a window preset or pool, or `\"off\"` to disable it."
+msgid "Replace `effects.window` with a window preset or pool, or `\"off\"`."
+msgstr ""
+
+#: umbriel-docs:window_rule[].windowed_fullscreen
+msgid "Keep client-requested fullscreen inside the window. See Fullscreen inside a window."
+msgstr ""
+
+#: umbriel-docs:workspace[].home_output
+msgid "Home monitor of a named workspace, by connector or monitor identity."
 msgstr ""
 
 #: umbriel-docs:workspace[].index
 msgid "Select a current one-based position from 1 to 64."
 msgstr ""
 
-#: umbriel-docs:workspace[].layout.client_maximize
-msgid "Choose `\"column\"` or `\"edges\"` for a tiled window's own maximize request; see Maximize and fullscreen."
+#: umbriel-docs:workspace[].order
+msgid "Place of a named workspace in a monitor's list."
 msgstr ""
 
-#: umbriel-docs:workspace[].layout.dwindle.new_toward_cursor
-msgid "Open new windows on the pointer's side of the split."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.dwindle.preserve_split
-msgid "Keep split directions fixed."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.extent_presets
-msgid "Set extent-cycle fractions."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.gap
-msgid "Set the window gap."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.master.default_width_fraction
-msgid "Set the master-area fraction."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.master.new_becomes_master
-msgid "Give the master slot to new windows."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.master.new_on_top
-msgid "Place new stack windows at the top or bottom."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.master.position
-msgid "Place the master area left, right, or center."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.mode
-msgid "Use `\"scrolling\"`, `\"dwindle\"`, or `\"master\"`."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.new_exits_fullscreen
-msgid "Choose which arriving windows exit fullscreen; see Leaving fullscreen."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.scrolling.center_focused
-msgid "Control when focus changes center a column."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.scrolling.center_underfull_strip
-msgid "Center or start-align an underfull strip."
-msgstr ""
-
-#: umbriel-docs:workspace[].layout.scrolling.default_extent_fraction
-msgid "Set the initial scrolling-column extent."
-msgstr ""
-
-#: umbriel-docs:workspace[].name
-msgid "Select an exact name and create it on matching dynamic outputs."
-msgstr ""
-
-#: umbriel-docs:workspace[].output
-msgid "Restrict the rule to a connector or monitor name."
+#: umbriel-docs:workspace[].persistent
+msgid "Keep a named workspace when it is empty (`true` by default)."
 msgstr ""
 
 #: umbriel-docs:workspaces.back_and_forth
-msgid "Selecting the active workspace returns to the previous one on that output."
+msgid "Selecting the active workspace returns to the previous one."
+msgstr ""
+
+#: umbriel-docs:workspaces.cross_output_switch
+msgid "Switching to a named workspace on another monitor: `\"focus\"` moves focus there; `\"pull\"` moves the workspace onto the current one."
 msgstr ""
 
 #: umbriel-docs:workspaces.empty_above
@@ -3750,8 +4693,12 @@ msgstr ""
 msgid "Focus-border color"
 msgstr ""
 
+#: umbriel-docs:[animation.dialogs]
+msgid "Shade over a window while a modal dialog is attached to it"
+msgstr ""
+
 #: umbriel-docs:[animation.dim_unfocused]
-msgid "Unfocused-window opacity"
+msgid "Unfocused window dimming"
 msgstr ""
 
 #: umbriel-docs:[animation.layers]
@@ -3763,7 +4710,7 @@ msgid "Overview opening, closing, and filmstrip movement"
 msgstr ""
 
 #: umbriel-docs:[animation.scratchpad]
-msgid "Scratchpad windows and backdrop"
+msgid "Scratchpad show and hide, and its backdrop"
 msgstr ""
 
 #: umbriel-docs:[animation.windows_drag]
@@ -3774,8 +4721,16 @@ msgstr ""
 msgid "Window opening"
 msgstr ""
 
+#: umbriel-docs:[animation.windows_minimize]
+msgid "Floating window minimizing and restoring"
+msgstr ""
+
 #: umbriel-docs:[animation.windows_move]
 msgid "Position during moves, reflow, maximize, and restore"
+msgstr ""
+
+#: umbriel-docs:[animation.windows_opacity]
+msgid "Focus changes to window-rule opacity and backdrop blur"
 msgstr ""
 
 #: umbriel-docs:[animation.windows_out]
@@ -3794,8 +4749,12 @@ msgstr ""
 msgid "`session-quit` only: quit without the on-screen confirmation"
 msgstr ""
 
+#: umbriel-docs:[spread]
+msgid "`overview-open` and `overview-toggle`: the window spread instead of the workspace overview"
+msgstr ""
+
 #: umbriel-docs:actions
-msgid "Actions are the compositor's verbs. Bind one under `[keybinds]`, attach it to a hot corner, or run it with `umbriel msg <action>`. `umbriel msg --help` prints this same list, with the same wording and the same grouping. See Keybinds for chord syntax and IPC for the socket behind `umbriel msg`, including the event stream that reports what an action changed."
+msgid "Actions are the compositor's verbs. Bind one under `[keybinds]`, attach it to a hot corner, or run it with `umbriel msg <action>`. `umbriel msg --help` prints this same list, with the same wording and the same grouping. See Keybinds for chord syntax, IPC for the typed request programs send instead of words, and the event stream that reports what an action changed."
 msgstr ""
 
 #: umbriel-docs:animation
@@ -3803,27 +4762,39 @@ msgid "Animation settings live under `[animation]`. The top-level values provide
 msgstr ""
 
 #: umbriel-docs:appearance
-msgid "Configure Umbriel's colors, window decorations, blur, and shadows."
+msgid "Configure Umbriel's colors, borders, blur, and shadows. Title bars have their own page, Title bars; the tab group bar is under Tab bar; per-application overrides are Appearance rules."
+msgstr ""
+
+#: umbriel-docs:building
+msgid "Build Umbriel yourself when no package exists for your distribution or when you want to develop it. Manual installations have no automatic upgrade path, so prefer a distribution package when one is available."
 msgstr ""
 
 #: umbriel-docs:configuration
-msgid "The packaged starting configuration is `examples/config.toml`. Copy it before making local changes:"
+msgid "Umbriel watches the active configuration and applies valid changes when you save. Most options reload immediately; reference tables identify options that require a restart. If a reload fails, Umbriel keeps the last working configuration and tries again on the next save."
+msgstr ""
+
+#: umbriel-docs:display-features
+msgid "These per-output settings trade composition work for latency, smoothness, or color range. Each goes in an output's table, as in `[output.DP-1]`; see Outputs for naming outputs and the other output settings."
 msgstr ""
 
 #: umbriel-docs:effects
-msgid "Effects are GLSL programs Umbriel runs on animation events, on the focused window's border, on windows, on whole outputs, and around the pointer. Every effect is off until you select one. Umbriel ships a small set; each is a preset you include and then name where it should apply."
+msgid "Effects are GLSL programs Umbriel runs on animation events, on window borders, behind and over windows, on whole outputs, and around the pointer. Every effect is off until you select one. Umbriel ships a small set; each is a preset you include and then name where it should apply."
+msgstr ""
+
+#: umbriel-docs:getting-started
+msgid "Installed display-manager sessions start Umbriel through `start-umbriel`. Select Umbriel from your display manager, or start it from a TTY:"
 msgstr ""
 
 #: umbriel-docs:index
-msgid "Umbriel is a Wayland compositor with scrolling and tiling layouts, independent workspaces per monitor, and configurable visual effects. It works on its own or with Noctalia, a desktop shell designed to integrate with Umbriel."
+msgid "Umbriel is a Wayland compositor. It arranges your windows in scrolling, dwindle, master, or stacking layouts, gives every monitor its own workspaces or shares named ones between them, and draws blur, shadows, and animations without getting in the way. It works on its own or with Noctalia, a desktop shell designed to integrate with Umbriel."
 msgstr ""
 
 #: umbriel-docs:input
-msgid "Configure keyboard, pointer, touchpad, tablet, cursor, and focus behavior under `[input]`."
+msgid "Configure keyboards, touchpads, mice, tablets, and touchscreens. Cursor, focus, and mouse window handling are in Pointer and focus; shortcuts are in Keybinds."
 msgstr ""
 
 #: umbriel-docs:installation
-msgid "Umbriel is packaged for several Linux distributions. Prefer a distribution package when one is available; it provides the simplest installation and upgrade path."
+msgid "Umbriel is packaged for several Linux distributions. Prefer a distribution package when one is available; it provides the simplest installation and upgrade path. Otherwise, build it from source. Once installed, see Getting started."
 msgstr ""
 
 #: umbriel-docs:ipc
@@ -3835,37 +4806,105 @@ msgid "Configure bindings under `[keybinds]`. See Actions for the complete actio
 msgstr ""
 
 #: umbriel-docs:layer-rules
-msgid "Layer rules apply visual effects to layer-shell surfaces such as bars, launchers, and notifications. Run `umbriel layers` to list active namespaces."
+msgid "Layer rules apply visual effects and capture protection to layer-shell surfaces such as bars, launchers, and notifications. Run `umbriel layers` to list active namespaces."
 msgstr ""
 
 #: umbriel-docs:layout
-msgid "Choose one layout mode for each workspace. Configure the default globally, then use workspace rules for exceptions."
+msgid "A layout decides how windows share a workspace. Umbriel has four; each workspace uses one, and most people pick one and keep it. The default is scrolling, so you only need to set a layout if you want something else."
+msgstr ""
+
+#: umbriel-docs:layout-dwindle
+msgid "Dwindle recursively splits tiles into independently sized regions."
+msgstr ""
+
+#: umbriel-docs:layout-master
+msgid "Master places one or more primary windows in a master area and the remaining windows in a stack. The master area may sit left, right, or between two stacks."
+msgstr ""
+
+#: umbriel-docs:layout-scrolling
+msgid "Scrolling keeps columns at their configured extents and moves the strip through the output. A column can contain several stacked windows."
+msgstr ""
+
+#: umbriel-docs:layout-stacking
+msgid "Stacking lets windows overlap at their own size and position, the way a traditional desktop does. Pair it with title bars so windows can be moved and closed without a keybind:"
 msgstr ""
 
 #: umbriel-docs:outputs
 msgid "Output sections configure monitors by connector name, such as `DP-1`, or by monitor identity:"
 msgstr ""
 
+#: umbriel-docs:pointer-and-focus
+msgid "Configure how focus follows the mouse, how the cursor behaves, and how windows are moved and resized with the mouse."
+msgstr ""
+
 #: umbriel-docs:scratchpad
-msgid "A scratchpad stores windows outside normal workspaces so they can be shown or hidden quickly. Its windows float and appear together."
+msgid "A scratchpad stores windows outside normal workspaces so they can be shown or hidden quickly. Its windows float by default, or tile with a layout, and appear together."
 msgstr ""
 
 #: umbriel-docs:security
 msgid "Umbriel keeps the current desktop visible while an `ext-session-lock-v1` client prepares a mapped lock surface for every active output. The client has up to three seconds to provide those surfaces. Umbriel then switches every output to the lock scene and reports the session as locked only after each active output has presented a secure frame."
 msgstr ""
 
+#: umbriel-docs:spread-overview
+msgid "The spread overview lays out windows from every workspace and output side by side on one screen, so you can pick any window directly. To see whole workspaces and move windows between them, use the workspace overview instead."
+msgstr ""
+
 #: umbriel-docs:streaming
 msgid "Sunshine streams a desktop to Moonlight clients. Pointed at a virtual output, it streams a monitor that exists only for the session, at the client's resolution and frame rate, while the physical monitors keep their layout."
 msgstr ""
 
+#: umbriel-docs:tab-groups
+msgid "A tab group gives each of its windows the same box and shows one of them, the active tab. A bar along one edge of the group has a slot for every window, and the active tab's slot is highlighted. In the scrolling layout a group is one row of its column: it stacks above and below other windows, takes a row's share of the column, and resizes like any row. A column can hold several groups, and a group can hold every window of its column. In the master layout the master area and each stack are tabbed as a whole. Dwindle tiles hold one window each, so they cannot be tabbed."
+msgstr ""
+
+#: umbriel-docs:title-bars
+msgid "Umbriel can draw a simple title bar with minimize, maximize, and close buttons on windows in every layout."
+msgstr ""
+
+#: umbriel-docs:troubleshooting
+msgid "Configuration warnings and errors appear in a panel on the primary output, and `umbriel config validate` checks a file without a running session. See Diagnostics."
+msgstr ""
+
 #: umbriel-docs:window-rules
-msgid "Window rules apply settings to matching applications. Every matching rule contributes its values; when two set the same field, the later rule wins."
+msgid "A window rule applies settings to the windows it matches."
+msgstr ""
+
+#: umbriel-docs:window-rules-appearance
+msgid "Appearance keys override the global look for the windows a rule matches. They update while the window is open and on config reload."
+msgstr ""
+
+#: umbriel-docs:window-rules-behavior
+msgid "Behavior keys change how matching windows interact with input, displays, and capture. They update while the window is open and on config reload."
+msgstr ""
+
+#: umbriel-docs:window-rules-placement
+msgid "Placement keys decide where and how a window opens. They apply once, when it opens."
+msgstr ""
+
+#: umbriel-docs:window-states
+msgid "Primary and secondary extent actions resize along these axes:"
 msgstr ""
 
 #: umbriel-docs:workspaces
-msgid "Each output has its own workspaces. Choose a dynamic or fixed model, then use workspace rules to customize individual entries."
+msgid "Each monitor shows one workspace at a time and can hold up to 64. Umbriel has two kinds of workspace, and every setup is a mix of them:"
+msgstr ""
+
+#: umbriel-docs:workspaces-configuration
+msgid "The `workspaces` key of an output sets what that monitor holds:"
+msgstr ""
+
+#: umbriel-docs:workspaces-moving
+msgid "A workspace moves with all its windows, its layout, and its name. A named workspace exists once, so moving it never leaves a copy behind or clashes with a name on the destination."
 msgstr ""
 
 #: umbriel-docs:workspaces-overview
-msgid "The overview displays every workspace and lets you navigate, focus, close, and move windows."
+msgid "The workspace overview displays every workspace and lets you navigate, focus, close, and move windows. To pick any window from one flat grid instead, use the spread overview."
+msgstr ""
+
+#: umbriel-docs:workspaces-setups
+msgid "Each setup below is a complete starting point for two monitors, `DP-1` and `DP-2`. Run `umbriel outputs` to find your own connector names, then copy the configuration and keybinds. Only `Mod+1` and `Mod+2` are shown; repeat the pattern for the numbers you use."
+msgstr ""
+
+#: umbriel-docs:workspaces-switching
+msgid "Actions such as `workspace-switch`, `window-move-to-workspace`, and `column-move-to-workspace` pick a workspace in one of two ways:"
 msgstr ""

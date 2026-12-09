@@ -18,7 +18,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
-from . import restart, runtime_overrides, search, shaders  # noqa: E402
+from . import migrate, restart, runtime_overrides, search, shaders  # noqa: E402
 from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .diagnostics import Located, RowKey, count_label, render_path, short_location, split_by_row  # noqa: E402
@@ -260,7 +260,47 @@ def diagnostic_text(item: Located, row_file: str | None = None) -> str:
 
 def diagnostic_hint(item: Located, row_file: str | None = None) -> RowHint:
     kind = "error" if item.is_error else "warning"
-    return RowHint(DIAGNOSTIC_ICONS[kind], diagnostic_text(item, row_file), kind)
+    text = diagnostic_text(item, row_file)
+    if note := migrate.note_for(item):
+        text = f"{text}\n{note}"
+    return RowHint(DIAGNOSTIC_ICONS[kind], text, kind)
+
+
+MIGRATE_ICON = "emblem-synchronizing-symbolic"
+
+
+MIGRATE_LABEL_MAX = 16  # a longer target goes into the tooltip: the button would squeeze the row's title
+
+
+def migration_action(ctx: AppContext, fix: migrate.Fix) -> tuple[str, str, Callable[[], None]]:
+    """The "Switch to …" button of a finding about an old spelling: label, tooltip, callback.
+    With a long target the label is just "Switch" and the tooltip starts with the whole of it."""
+    if len(fix.target) <= MIGRATE_LABEL_MAX:
+        return fix.label, fix.explanation, lambda: ctx.migrate(fix)
+    return _("Switch"), f"{fix.label}\n{fix.explanation}", lambda: ctx.migrate(fix)
+
+
+def finding_hint(ctx: AppContext, item: Located, row_file: str | None = None) -> RowHint:
+    """A finding on its row; for a setting older Umbriel versions spelled differently,
+    with "Switch to …" (see :mod:`umbrielmod.migrate`)."""
+    hint = diagnostic_hint(item, row_file)
+    fix = ctx.migration_for(item)
+    if fix is None:
+        return hint
+    return hint._replace(action=migration_action(ctx, fix), action_icon=MIGRATE_ICON)
+
+
+def default_hint(b: OptionBinding) -> RowHint | None:
+    """An unset option whose default Umbriel changed: what it was before."""
+    if b.is_set or b.foreign is not None:
+        return None
+    found = migrate.default_change(b.opt)
+    if found is None:
+        return None
+    old, change = found
+    text = _("Umbriel changed the default: now {new}, before {old}").format(
+        new=_fmt(b.opt.default), old=_fmt(old))
+    return RowHint("dialog-information-symbolic", text)
 
 
 OVERRIDE_ICON = "appointment-soon-symbolic"
@@ -336,7 +376,9 @@ def row_hints(ctx: AppContext, b: OptionBinding, on_override: Callable[[], None]
     restart note."""
     row_file = str(b.tf.real_path)
     hints = [h for h in (origin_hint(ctx, b, on_override),) if h is not None]
-    hints += [diagnostic_hint(it, row_file) for it in ctx.diagnostics.for_option(b.path, row_file)]
+    hints += [finding_hint(ctx, it, row_file) for it in ctx.diagnostics.for_option(b.path, row_file)]
+    if (changed := default_hint(b)) is not None:
+        hints.append(changed)
     if (found := ctx.override_for(b.path)) is not None:
         hints.append(override_hint(ctx, b.path, *found))
     if (trying := try_hint(ctx, b)) is not None:
@@ -483,8 +525,11 @@ def _update_marker(ctx: AppContext, row) -> None:
     hints = []
     if items:
         n, kind = count_label(items)
-        text = "\n".join(diagnostic_text(it, row.diag_file) for it in items)
+        text = "\n".join(diagnostic_hint(it, row.diag_file).text for it in items)
         hints = [RowHint(DIAGNOSTIC_ICONS[kind], text, kind)]
+        fixes = migrate.unique(f for it in items if (f := ctx.migration_for(it)) is not None)
+        if len(fixes) == 1:  # the entry's only old spelling: switch it right here
+            hints = [hints[0]._replace(action=migration_action(ctx, fixes[0]), action_icon=MIGRATE_ICON)]
     _set_hint_icons(box, hints)
 
 
@@ -600,7 +645,13 @@ def problem_row(ctx: AppContext, item: Located) -> Adw.ActionRow:
         parts.append(f"<tt>{esc(render_path(item.path))}</tt>")
     if where := short_location(item.diag, str(ctx.cfg.dir)):
         parts.append(esc(where))
-    row = Adw.ActionRow(title=esc(item.diag.message), subtitle=" · ".join(parts), title_lines=4,
+    subtitle = " · ".join(parts)
+    if note := migrate.note_for(item):
+        subtitle += "\n" + esc(note)
+    fix = ctx.migration_for(item)
+    if fix is not None and len(fix.target) > MIGRATE_LABEL_MAX:  # the button says only "Switch"
+        subtitle += "\n" + esc(fix.label)
+    row = Adw.ActionRow(title=esc(item.diag.message), subtitle=subtitle, title_lines=4,
                         css_classes=["diagnostic"])
     row.add_prefix(_hint_icon(RowHint(DIAGNOSTIC_ICONS[kind], severity, kind)))
     row.item = item
@@ -612,7 +663,15 @@ def problem_row(ctx: AppContext, item: Located) -> Adw.ActionRow:
         btn.connect("clicked", lambda *_a: ctx.show_in_raw(item))
         row.add_suffix(btn)
         row.edit_button = btn
-    tf = ctx.removable_key(item)
+    row.migrate_button = None
+    if fix is not None:
+        label, tooltip, callback = migration_action(ctx, fix)
+        btn = Gtk.Button(child=Adw.ButtonContent(icon_name=MIGRATE_ICON, label=label), valign=Gtk.Align.CENTER,
+                         css_classes=["flat"], tooltip_text=tooltip)
+        btn.connect("clicked", lambda *_a: callback())
+        row.add_suffix(btn)
+        row.migrate_button = btn
+    tf = ctx.removable_key(item) if fix is None else None  # a fix that removes the key says why
     if tf is not None:
         btn = Gtk.Button(child=Adw.ButtonContent(icon_name=REMOVE_ICON, label=_("Remove key")),
                          valign=Gtk.Align.CENTER, css_classes=["flat"],

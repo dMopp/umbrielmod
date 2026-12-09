@@ -309,9 +309,10 @@ def test_sections_map_to_their_page():
     assert page_for_section("window_rule") == "window_rule"
     assert page_for_section("effects") == "shaders"
     assert page_for_section("layer_rule") == "layer_rule"
+    assert page_for_section("global_shortcuts") == "global_shortcuts"
     # every page with its own editor is known here, so its findings do not end up in the raw editor
     from umbrielmod.window import FACTORY_SECTIONS, PAGES
-    factories = {spec for _p, _t, _i, spec, _d in PAGES if isinstance(spec, str)} - {"raw", "backups", "testdrive"}
+    factories = {spec for _p, _t, _i, spec, _d in PAGES if isinstance(spec, str)} - {"raw", "backups", "testdrive", "permissions"}
     assert factories == set(FACTORY_SECTIONS)
     assert page_for_section(None) == "raw" and page_for_section("no_such_section") == "raw"
 
@@ -322,8 +323,10 @@ def test_only_sections_without_a_page_go_to_general():
     (it used to take nearly all, so their options and findings showed twice)."""
     from umbrielmod.window import unassigned_sections
 
-    sections = ["general", "layout", "input", "output", "keybinds", "window_rule", "layer_rule", "global_shortcuts"]
-    assert unassigned_sections(sections) == ["global_shortcuts"]
+    sections = ["general", "layout", "input", "output", "keybinds", "window_rule", "layer_rule", "global_shortcuts",
+                "something_new"]
+    # [global_shortcuts] has its own page since Umbriel 1.0
+    assert unassigned_sections(sections) == ["something_new"]
 
 
 # --------------------------------------------------------------------------- findings with and without a row

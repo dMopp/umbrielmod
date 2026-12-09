@@ -1,0 +1,27 @@
+{
+ "_comment": "Replies of a headless umbriel 1.0.0 (190c339) with an isolated runtime dir and config that sets [global_shortcuts.\"org.example.App\"]; no application registered shortcuts or asked for input capture.",
+ "global-shortcuts": {
+  "ok": []
+ },
+ "input-capture-permissions": {
+  "ok": []
+ },
+ "global-shortcuts-revoke org.example.Unknown": {
+  "ok": true
+ },
+ "global-shortcuts-revoke all": {
+  "ok": true
+ },
+ "input-capture-revoke no-such-id": {
+  "err": "unable to revoke input capture permission (invalid id or state write failed)"
+ },
+ "input-capture-revoke all": {
+  "ok": true
+ },
+ "global-shortcuts-revoke": {
+  "err": "malformed request"
+ },
+ "no-such-command": {
+  "err": "unknown command: no-such-command"
+ }
+}

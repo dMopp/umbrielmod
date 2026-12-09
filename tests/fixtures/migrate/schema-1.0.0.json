@@ -1,0 +1,3906 @@
+{
+  "version": "1.0.0",
+  "revision": "190c339",
+  "options": [
+    {
+      "path": "animation",
+      "type": "table"
+    },
+    {
+      "path": "animation.beziers",
+      "type": "map"
+    },
+    {
+      "path": "animation.beziers.<name>",
+      "type": "float_array",
+      "format": "bezier"
+    },
+    {
+      "path": "animation.border",
+      "type": "table"
+    },
+    {
+      "path": "animation.border.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.border.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.border.effect",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "animation.border.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.dialogs",
+      "type": "table"
+    },
+    {
+      "path": "animation.dialogs.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.dialogs.dim",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.3
+    },
+    {
+      "path": "animation.dialogs.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000,
+      "default": 250
+    },
+    {
+      "path": "animation.dialogs.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.dim_unfocused",
+      "type": "table"
+    },
+    {
+      "path": "animation.dim_unfocused.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.dim_unfocused.dim",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "path": "animation.dim_unfocused.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000,
+      "default": 250
+    },
+    {
+      "path": "animation.dim_unfocused.effect",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "animation.dim_unfocused.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000,
+      "default": 250
+    },
+    {
+      "path": "animation.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.layers",
+      "type": "table"
+    },
+    {
+      "path": "animation.layers.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.layers.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000,
+      "default": 250
+    },
+    {
+      "path": "animation.layers.effect",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "animation.layers.enabled",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "animation.overview",
+      "type": "table"
+    },
+    {
+      "path": "animation.overview.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.overview.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.overview.effect",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "animation.overview.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.overview.workspace_curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.scratchpad",
+      "type": "table"
+    },
+    {
+      "path": "animation.scratchpad.blur",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "animation.scratchpad.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.scratchpad.dim",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.8
+    },
+    {
+      "path": "animation.scratchpad.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.scratchpad.effect",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "animation.scratchpad.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.springs",
+      "type": "map"
+    },
+    {
+      "path": "animation.springs.<name>",
+      "type": "table"
+    },
+    {
+      "path": "animation.springs.<name>.damping",
+      "type": "float",
+      "min": 0.01,
+      "max": 5.0
+    },
+    {
+      "path": "animation.springs.<name>.stiffness",
+      "type": "float",
+      "min": 1.0,
+      "max": 10000.0
+    },
+    {
+      "path": "animation.windows_drag",
+      "type": "table"
+    },
+    {
+      "path": "animation.windows_drag.coupling",
+      "type": "float",
+      "min": 0.0,
+      "max": 10000.0,
+      "default": 100.0
+    },
+    {
+      "path": "animation.windows_drag.damping",
+      "type": "float",
+      "min": 1.0,
+      "max": 100.0,
+      "default": 6.5
+    },
+    {
+      "path": "animation.windows_drag.max_displacement_px",
+      "type": "float",
+      "min": 1.0,
+      "max": 4000.0,
+      "default": 200.0
+    },
+    {
+      "path": "animation.windows_drag.physics",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "animation.windows_drag.pointer_response",
+      "type": "float",
+      "min": 0.0,
+      "max": 10.0,
+      "default": 2.0
+    },
+    {
+      "path": "animation.windows_drag.settle_after_pause_s",
+      "type": "float",
+      "min": 0.1,
+      "max": 5.0,
+      "default": 0.25
+    },
+    {
+      "path": "animation.windows_drag.stiffness",
+      "type": "float",
+      "min": 1.0,
+      "max": 10000.0,
+      "default": 36.0
+    },
+    {
+      "path": "animation.windows_in",
+      "type": "table"
+    },
+    {
+      "path": "animation.windows_in.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.windows_in.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.windows_in.effect",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "animation.windows_in.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.windows_in.scale",
+      "type": "float",
+      "min": 0.1,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "path": "animation.windows_in.style",
+      "type": "enum",
+      "values": [
+        "popin",
+        "zoom",
+        "slide",
+        "fade",
+        "none"
+      ],
+      "default": "popin"
+    },
+    {
+      "path": "animation.windows_minimize",
+      "type": "table"
+    },
+    {
+      "path": "animation.windows_minimize.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.windows_minimize.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.windows_minimize.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.windows_minimize.scale",
+      "type": "float",
+      "min": 0.1,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "path": "animation.windows_move",
+      "type": "table"
+    },
+    {
+      "path": "animation.windows_move.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.windows_move.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.windows_move.effect",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "animation.windows_move.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.windows_opacity",
+      "type": "table"
+    },
+    {
+      "path": "animation.windows_opacity.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.windows_opacity.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.windows_opacity.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.windows_out",
+      "type": "table"
+    },
+    {
+      "path": "animation.windows_out.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.windows_out.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.windows_out.effect",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "animation.windows_out.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.windows_out.scale",
+      "type": "float",
+      "min": 0.1,
+      "max": 1.0,
+      "default": 0.8
+    },
+    {
+      "path": "animation.windows_out.style",
+      "type": "enum",
+      "values": [
+        "fade",
+        "slide",
+        "popin",
+        "zoom"
+      ],
+      "default": "popin"
+    },
+    {
+      "path": "animation.windows_resize",
+      "type": "table"
+    },
+    {
+      "path": "animation.windows_resize.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.windows_resize.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.windows_resize.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.workspaces",
+      "type": "table"
+    },
+    {
+      "path": "animation.workspaces.curve",
+      "type": "string",
+      "format": "curve"
+    },
+    {
+      "path": "animation.workspaces.duration_ms",
+      "type": "int",
+      "min": 1,
+      "max": 10000
+    },
+    {
+      "path": "animation.workspaces.effect",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "animation.workspaces.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "animation.workspaces.style",
+      "type": "enum",
+      "values": [
+        "slide",
+        "reveal"
+      ],
+      "default": "slide"
+    },
+    {
+      "path": "appearance",
+      "type": "table"
+    },
+    {
+      "path": "appearance.blur",
+      "type": "table"
+    },
+    {
+      "path": "appearance.blur.brightness",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.9
+    },
+    {
+      "path": "appearance.blur.client_requests",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "appearance.blur.contrast",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.9
+    },
+    {
+      "path": "appearance.blur.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "appearance.blur.noise",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.02
+    },
+    {
+      "path": "appearance.blur.optimized",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "appearance.blur.passes",
+      "type": "int",
+      "min": 0,
+      "max": 8,
+      "default": 2
+    },
+    {
+      "path": "appearance.blur.radius",
+      "type": "int",
+      "min": 0,
+      "max": 100,
+      "default": 5
+    },
+    {
+      "path": "appearance.blur.saturation",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 1.1
+    },
+    {
+      "path": "appearance.border_width",
+      "type": "int",
+      "min": 0,
+      "max": 100,
+      "default": 2
+    },
+    {
+      "path": "appearance.corner_radius",
+      "type": "int",
+      "min": 0,
+      "max": 100,
+      "default": 10
+    },
+    {
+      "path": "appearance.drag_opacity",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.75
+    },
+    {
+      "path": "appearance.opaque_fullscreen",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "appearance.outer_border_width",
+      "type": "int",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    },
+    {
+      "path": "appearance.prefer_no_csd",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "appearance.shadow",
+      "type": "table"
+    },
+    {
+      "path": "appearance.shadow.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "appearance.shadow.offset_x",
+      "type": "int",
+      "min": -200,
+      "max": 200,
+      "default": 2
+    },
+    {
+      "path": "appearance.shadow.offset_y",
+      "type": "int",
+      "min": -200,
+      "max": 200,
+      "default": 2
+    },
+    {
+      "path": "appearance.shadow.softness",
+      "type": "int",
+      "min": 0,
+      "max": 200,
+      "default": 10
+    },
+    {
+      "path": "appearance.tab_bar",
+      "type": "table"
+    },
+    {
+      "path": "appearance.tab_bar.corner_radius",
+      "type": "int",
+      "min": -1,
+      "max": 100,
+      "default": -1
+    },
+    {
+      "path": "appearance.tab_bar.font",
+      "type": "string",
+      "default": "sans 10"
+    },
+    {
+      "path": "appearance.tab_bar.gap",
+      "type": "int",
+      "min": -1,
+      "max": 500,
+      "default": -1
+    },
+    {
+      "path": "appearance.tab_bar.height",
+      "type": "int",
+      "min": 2,
+      "max": 400,
+      "default": 24
+    },
+    {
+      "path": "appearance.tab_bar.hide_when_single",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "appearance.tab_bar.max_tabs",
+      "type": "int",
+      "min": 0,
+      "max": 64,
+      "default": 0
+    },
+    {
+      "path": "appearance.tab_bar.overflow",
+      "type": "enum",
+      "values": [
+        "scroll",
+        "shrink"
+      ],
+      "default": "scroll"
+    },
+    {
+      "path": "appearance.tab_bar.padding",
+      "type": "int",
+      "min": 0,
+      "max": 64,
+      "default": 8
+    },
+    {
+      "path": "appearance.tab_bar.position",
+      "type": "enum",
+      "values": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "default": "top"
+    },
+    {
+      "path": "appearance.tab_bar.style",
+      "type": "enum",
+      "values": [
+        "titles",
+        "indicator"
+      ],
+      "default": "titles"
+    },
+    {
+      "path": "appearance.tab_bar.tab_gap",
+      "type": "int",
+      "min": 0,
+      "max": 64,
+      "default": 2
+    },
+    {
+      "path": "appearance.tab_bar.title_align",
+      "type": "enum",
+      "values": [
+        "left",
+        "center",
+        "right"
+      ],
+      "default": "center"
+    },
+    {
+      "path": "appearance.tab_bar.title_format",
+      "type": "string",
+      "default": "{title}"
+    },
+    {
+      "path": "appearance.tab_bar.visible",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "appearance.title_bar",
+      "type": "table"
+    },
+    {
+      "path": "appearance.title_bar.button_background",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "appearance.title_bar.button_corner_radius",
+      "type": "int",
+      "min": -1,
+      "max": 100,
+      "default": -1
+    },
+    {
+      "path": "appearance.title_bar.button_gap",
+      "type": "int",
+      "min": 0,
+      "max": 100,
+      "default": 8
+    },
+    {
+      "path": "appearance.title_bar.button_glyph",
+      "type": "enum",
+      "values": [
+        "always",
+        "hover",
+        "never"
+      ],
+      "default": "hover"
+    },
+    {
+      "path": "appearance.title_bar.button_glyph_size",
+      "type": "int",
+      "min": -1,
+      "max": 128,
+      "default": -1
+    },
+    {
+      "path": "appearance.title_bar.button_glyph_stroke",
+      "type": "float",
+      "min": -1.0,
+      "max": 16.0,
+      "default": -1.0
+    },
+    {
+      "path": "appearance.title_bar.button_padding",
+      "type": "int",
+      "min": -1,
+      "max": 100,
+      "default": -1
+    },
+    {
+      "path": "appearance.title_bar.button_position",
+      "type": "enum",
+      "values": [
+        "left",
+        "right"
+      ],
+      "default": "right"
+    },
+    {
+      "path": "appearance.title_bar.button_size",
+      "type": "int",
+      "min": -1,
+      "max": 128,
+      "default": -1
+    },
+    {
+      "path": "appearance.title_bar.buttons",
+      "type": "string_array",
+      "values": [
+        "minimize",
+        "maximize",
+        "close"
+      ],
+      "default": [
+        "minimize",
+        "maximize",
+        "close"
+      ]
+    },
+    {
+      "path": "appearance.title_bar.font",
+      "type": "string",
+      "default": "sans 10"
+    },
+    {
+      "path": "appearance.title_bar.height",
+      "type": "int",
+      "min": 16,
+      "max": 128,
+      "default": 28
+    },
+    {
+      "path": "appearance.title_bar.mode",
+      "type": "enum",
+      "values": [
+        "forced",
+        "off",
+        "on",
+        "negotiated"
+      ],
+      "default": "off"
+    },
+    {
+      "path": "appearance.title_bar.title_align",
+      "type": "enum",
+      "values": [
+        "left",
+        "center",
+        "right"
+      ],
+      "default": "left"
+    },
+    {
+      "path": "colors",
+      "type": "table"
+    },
+    {
+      "path": "colors.accent_primary",
+      "type": "color",
+      "default": "#7aa3ffff"
+    },
+    {
+      "path": "colors.accent_secondary",
+      "type": "color",
+      "default": "#f5c96bff"
+    },
+    {
+      "path": "colors.backdrop",
+      "type": "color",
+      "default": "#000000ff"
+    },
+    {
+      "path": "colors.background",
+      "type": "color",
+      "default": "#141419ff"
+    },
+    {
+      "path": "colors.border",
+      "type": "table"
+    },
+    {
+      "path": "colors.border.focused",
+      "type": "color",
+      "default": "#7aa3ffff"
+    },
+    {
+      "path": "colors.border.outer",
+      "type": "color",
+      "default": "#1a1a1fff"
+    },
+    {
+      "path": "colors.border.unfocused",
+      "type": "color",
+      "default": "#292933ff"
+    },
+    {
+      "path": "colors.error",
+      "type": "color",
+      "default": "#ff6b6bff"
+    },
+    {
+      "path": "colors.insert_hint",
+      "type": "color",
+      "default": "#7fc8ff80"
+    },
+    {
+      "path": "colors.overview",
+      "type": "table"
+    },
+    {
+      "path": "colors.overview.background_tint",
+      "type": "color",
+      "default": "#10101430"
+    },
+    {
+      "path": "colors.overview.badge",
+      "type": "color",
+      "default": "#7aa3ffff"
+    },
+    {
+      "path": "colors.overview.workspace_background",
+      "type": "color",
+      "default": "#00000044"
+    },
+    {
+      "path": "colors.shadow",
+      "type": "color",
+      "default": "#0000007f"
+    },
+    {
+      "path": "colors.tab_bar",
+      "type": "table"
+    },
+    {
+      "path": "colors.tab_bar.active",
+      "type": "color",
+      "default": "#7aa3ffff"
+    },
+    {
+      "path": "colors.tab_bar.active_text",
+      "type": "color",
+      "default": "#141419ff"
+    },
+    {
+      "path": "colors.tab_bar.active_unfocused",
+      "type": "color",
+      "default": "#292933ff"
+    },
+    {
+      "path": "colors.tab_bar.active_unfocused_text",
+      "type": "color",
+      "default": "#e8e8eaff"
+    },
+    {
+      "path": "colors.tab_bar.background",
+      "type": "color",
+      "default": "#1a1a1fff"
+    },
+    {
+      "path": "colors.tab_bar.text",
+      "type": "color",
+      "default": "#8a8a92ff"
+    },
+    {
+      "path": "colors.tab_bar.urgent",
+      "type": "color",
+      "default": "#ff6b6bff"
+    },
+    {
+      "path": "colors.tab_bar.urgent_text",
+      "type": "color",
+      "default": "#141419ff"
+    },
+    {
+      "path": "colors.text_muted",
+      "type": "color",
+      "default": "#8a8a92ff"
+    },
+    {
+      "path": "colors.text_primary",
+      "type": "color",
+      "default": "#e8e8eaff"
+    },
+    {
+      "path": "colors.title_bar",
+      "type": "table"
+    },
+    {
+      "path": "colors.title_bar.background",
+      "type": "color",
+      "default": "#292933ff"
+    },
+    {
+      "path": "colors.title_bar.background_unfocused",
+      "type": "color",
+      "default": "#1a1a1fff"
+    },
+    {
+      "path": "colors.title_bar.close",
+      "type": "color",
+      "default": "#ff6b6bff"
+    },
+    {
+      "path": "colors.title_bar.close_glyph",
+      "type": "color",
+      "default": "#141419ff"
+    },
+    {
+      "path": "colors.title_bar.close_glyph_hover",
+      "type": "color",
+      "default": "#141419ff"
+    },
+    {
+      "path": "colors.title_bar.maximize",
+      "type": "color",
+      "default": "#7aa3ffff"
+    },
+    {
+      "path": "colors.title_bar.maximize_glyph",
+      "type": "color",
+      "default": "#141419ff"
+    },
+    {
+      "path": "colors.title_bar.maximize_glyph_hover",
+      "type": "color",
+      "default": "#141419ff"
+    },
+    {
+      "path": "colors.title_bar.minimize",
+      "type": "color",
+      "default": "#ffd166ff"
+    },
+    {
+      "path": "colors.title_bar.minimize_glyph",
+      "type": "color",
+      "default": "#141419ff"
+    },
+    {
+      "path": "colors.title_bar.minimize_glyph_hover",
+      "type": "color",
+      "default": "#141419ff"
+    },
+    {
+      "path": "colors.title_bar.text",
+      "type": "color",
+      "default": "#e8e8eaff"
+    },
+    {
+      "path": "colors.title_bar.text_unfocused",
+      "type": "color",
+      "default": "#8a8a92ff"
+    },
+    {
+      "path": "colors.warning",
+      "type": "color",
+      "default": "#f5c96bff"
+    },
+    {
+      "path": "drm",
+      "type": "table"
+    },
+    {
+      "path": "drm.ignored_devices",
+      "type": "string_array",
+      "format": "path"
+    },
+    {
+      "path": "drm.ignored_pci_addresses",
+      "type": "string_array",
+      "format": "pci_address"
+    },
+    {
+      "path": "effects",
+      "type": "table"
+    },
+    {
+      "path": "effects.border",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "effects.border_unfocused",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "effects.cursor",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "effects.in_capture",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "effects.max_fps",
+      "type": "int",
+      "min": 0,
+      "max": 240,
+      "default": 0
+    },
+    {
+      "path": "effects.pool",
+      "type": "map"
+    },
+    {
+      "path": "effects.pool.<name>",
+      "type": "table"
+    },
+    {
+      "path": "effects.pool.<name>.choose",
+      "type": "string_array",
+      "format": "effect"
+    },
+    {
+      "path": "effects.pool.<name>.kind",
+      "type": "enum",
+      "values": [
+        "border",
+        "window",
+        "screen",
+        "cursor"
+      ]
+    },
+    {
+      "path": "effects.pool.<name>.selection",
+      "type": "enum",
+      "values": [
+        "unused_first",
+        "round_robin",
+        "random"
+      ],
+      "default": "unused_first"
+    },
+    {
+      "path": "effects.preset",
+      "type": "map"
+    },
+    {
+      "path": "effects.preset.<name>",
+      "type": "table"
+    },
+    {
+      "path": "effects.preset.<name>.animated",
+      "type": "bool"
+    },
+    {
+      "path": "effects.preset.<name>.kind",
+      "type": "enum",
+      "values": [
+        "animation",
+        "border",
+        "window",
+        "backdrop",
+        "screen",
+        "cursor"
+      ]
+    },
+    {
+      "path": "effects.preset.<name>.light",
+      "type": "table"
+    },
+    {
+      "path": "effects.preset.<name>.light.intensity",
+      "type": "float",
+      "min": 0.0,
+      "max": 4.0
+    },
+    {
+      "path": "effects.preset.<name>.light.spread",
+      "type": "int",
+      "min": 1,
+      "max": 256
+    },
+    {
+      "path": "effects.preset.<name>.light.threshold",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "path": "effects.preset.<name>.overlay",
+      "type": "string",
+      "format": "effect"
+    },
+    {
+      "path": "effects.preset.<name>.padding",
+      "type": "int",
+      "min": 0,
+      "max": 1024
+    },
+    {
+      "path": "effects.preset.<name>.palette",
+      "type": "bool"
+    },
+    {
+      "path": "effects.preset.<name>.radius",
+      "type": "int",
+      "min": 0,
+      "max": 4096
+    },
+    {
+      "path": "effects.preset.<name>.shader",
+      "type": "string",
+      "format": "path"
+    },
+    {
+      "path": "effects.preset.<name>.speed",
+      "type": "float",
+      "min": 0.0,
+      "max": 10.0
+    },
+    {
+      "path": "effects.screen",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "effects.screen_cast",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "effects.window",
+      "type": "string",
+      "format": "effect",
+      "default": ""
+    },
+    {
+      "path": "environment",
+      "type": "table"
+    },
+    {
+      "path": "environment.<name>",
+      "type": "string"
+    },
+    {
+      "path": "events",
+      "type": "table"
+    },
+    {
+      "path": "events.lid_close",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "events.lid_open",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "general",
+      "type": "table"
+    },
+    {
+      "path": "general.attach_modal_dialogs",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "general.autostart",
+      "type": "string_array",
+      "default": []
+    },
+    {
+      "path": "general.focus_on_activate",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "general.honor_restored_maximize",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "general.mod_key",
+      "type": "enum",
+      "values": [
+        "Super",
+        "Alt",
+        "Ctrl",
+        "Shift"
+      ]
+    },
+    {
+      "path": "general.nvidia_sync_workaround",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "general.show_cheatsheet",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "general.xwayland",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "general.xwayland_native_resolution",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "general.xwayland_primary_output",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "general.xwayland_xsettings",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "global_shortcuts",
+      "type": "map"
+    },
+    {
+      "path": "global_shortcuts.<name>",
+      "type": "map"
+    },
+    {
+      "path": "global_shortcuts.<name>.<name>",
+      "type": "string",
+      "format": "chord"
+    },
+    {
+      "path": "hot_corners",
+      "type": "table"
+    },
+    {
+      "path": "hot_corners.bottom_left",
+      "type": "table"
+    },
+    {
+      "path": "hot_corners.bottom_left.action",
+      "type": "string",
+      "format": "action"
+    },
+    {
+      "path": "hot_corners.bottom_left.delay_ms",
+      "type": "int",
+      "min": 0,
+      "max": 10000,
+      "default": 500
+    },
+    {
+      "path": "hot_corners.bottom_left.enabled",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "hot_corners.bottom_right",
+      "type": "table"
+    },
+    {
+      "path": "hot_corners.bottom_right.action",
+      "type": "string",
+      "format": "action"
+    },
+    {
+      "path": "hot_corners.bottom_right.delay_ms",
+      "type": "int",
+      "min": 0,
+      "max": 10000,
+      "default": 500
+    },
+    {
+      "path": "hot_corners.bottom_right.enabled",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "hot_corners.top_left",
+      "type": "table"
+    },
+    {
+      "path": "hot_corners.top_left.action",
+      "type": "string",
+      "format": "action"
+    },
+    {
+      "path": "hot_corners.top_left.delay_ms",
+      "type": "int",
+      "min": 0,
+      "max": 10000,
+      "default": 500
+    },
+    {
+      "path": "hot_corners.top_left.enabled",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "hot_corners.top_right",
+      "type": "table"
+    },
+    {
+      "path": "hot_corners.top_right.action",
+      "type": "string",
+      "format": "action"
+    },
+    {
+      "path": "hot_corners.top_right.delay_ms",
+      "type": "int",
+      "min": 0,
+      "max": 10000,
+      "default": 500
+    },
+    {
+      "path": "hot_corners.top_right.enabled",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "include",
+      "type": "table"
+    },
+    {
+      "path": "include.files",
+      "type": "string_array",
+      "format": "path"
+    },
+    {
+      "path": "include.optional",
+      "type": "table"
+    },
+    {
+      "path": "include.optional.files",
+      "type": "string_array",
+      "format": "path"
+    },
+    {
+      "path": "input",
+      "type": "table"
+    },
+    {
+      "path": "input.client_window_drag",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.cursor",
+      "type": "table"
+    },
+    {
+      "path": "input.cursor.follows_focus",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "input.cursor.hardware_cursor",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.cursor.hide_on_touch",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.cursor.hide_timeout_ms",
+      "type": "int",
+      "min": 0,
+      "max": 3600000,
+      "default": 0
+    },
+    {
+      "path": "input.cursor.hide_when_typing",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "input.cursor.size",
+      "type": "int",
+      "min": 1,
+      "max": 512,
+      "default": 24
+    },
+    {
+      "path": "input.cursor.theme",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "input.cursor.warp_on_open",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "input.device",
+      "type": "array_of_tables"
+    },
+    {
+      "path": "input.device[].accel_profile",
+      "type": "string",
+      "values": [
+        "flat",
+        "adaptive"
+      ],
+      "format": "accel_profile"
+    },
+    {
+      "path": "input.device[].click_method",
+      "type": "enum",
+      "values": [
+        "button_areas",
+        "clickfinger"
+      ]
+    },
+    {
+      "path": "input.device[].disable_while_typing",
+      "type": "bool"
+    },
+    {
+      "path": "input.device[].drag_lock",
+      "type": "enum",
+      "values": [
+        "off",
+        "timeout",
+        "sticky"
+      ]
+    },
+    {
+      "path": "input.device[].enabled",
+      "type": "bool"
+    },
+    {
+      "path": "input.device[].layout",
+      "type": "string"
+    },
+    {
+      "path": "input.device[].left_handed",
+      "type": "bool"
+    },
+    {
+      "path": "input.device[].model",
+      "type": "string"
+    },
+    {
+      "path": "input.device[].name",
+      "type": "string"
+    },
+    {
+      "path": "input.device[].natural_scroll",
+      "type": "bool"
+    },
+    {
+      "path": "input.device[].options",
+      "type": "string"
+    },
+    {
+      "path": "input.device[].repeat_delay",
+      "type": "int",
+      "min": 0,
+      "max": 10000
+    },
+    {
+      "path": "input.device[].repeat_rate",
+      "type": "int",
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "path": "input.device[].scroll_button",
+      "type": "enum",
+      "values": [
+        "MouseLeft",
+        "MouseRight",
+        "MouseMiddle",
+        "MouseBack",
+        "MouseForward"
+      ]
+    },
+    {
+      "path": "input.device[].scroll_button_lock",
+      "type": "bool"
+    },
+    {
+      "path": "input.device[].scroll_method",
+      "type": "enum",
+      "values": [
+        "two_finger",
+        "edge",
+        "none"
+      ]
+    },
+    {
+      "path": "input.device[].sensitivity",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0
+    },
+    {
+      "path": "input.device[].tap",
+      "type": "bool"
+    },
+    {
+      "path": "input.device[].tap_and_drag",
+      "type": "bool"
+    },
+    {
+      "path": "input.device[].tap_button_map",
+      "type": "enum",
+      "values": [
+        "left_right_middle",
+        "left_middle_right"
+      ]
+    },
+    {
+      "path": "input.device[].variant",
+      "type": "string"
+    },
+    {
+      "path": "input.drag_edge_scroll",
+      "type": "table"
+    },
+    {
+      "path": "input.drag_edge_scroll.delay_ms",
+      "type": "int",
+      "min": 0,
+      "max": 10000,
+      "default": 100
+    },
+    {
+      "path": "input.drag_edge_scroll.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.drag_edge_scroll.max_speed",
+      "type": "float",
+      "min": 1.0,
+      "max": 100000.0,
+      "default": 1500.0
+    },
+    {
+      "path": "input.drag_edge_scroll.trigger_zone",
+      "type": "int",
+      "min": 1,
+      "max": 1000,
+      "default": 30
+    },
+    {
+      "path": "input.focus",
+      "type": "table"
+    },
+    {
+      "path": "input.focus.follows_mouse",
+      "type": "enum",
+      "values": [
+        "off",
+        "sloppy",
+        "always"
+      ],
+      "default": "off"
+    },
+    {
+      "path": "input.focus.follows_mouse_max_scroll",
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "path": "input.focus.hover_raise_delay_ms",
+      "type": "int",
+      "min": 0,
+      "max": 10000,
+      "default": 0
+    },
+    {
+      "path": "input.focus.hover_raises",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.focus.refocus_raises",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.keyboard",
+      "type": "table"
+    },
+    {
+      "path": "input.keyboard.layout",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "input.keyboard.model",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "input.keyboard.numlock_toggle",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "input.keyboard.options",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "input.keyboard.repeat_delay",
+      "type": "int",
+      "min": 0,
+      "max": 10000,
+      "default": 600
+    },
+    {
+      "path": "input.keyboard.repeat_rate",
+      "type": "int",
+      "min": 0,
+      "max": 1000,
+      "default": 25
+    },
+    {
+      "path": "input.keyboard.track_layout",
+      "type": "enum",
+      "values": [
+        "global",
+        "window"
+      ],
+      "default": "global"
+    },
+    {
+      "path": "input.keyboard.variant",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "input.middle_click_paste",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.mod_right_double_click",
+      "type": "enum",
+      "values": [
+        "none",
+        "maximize"
+      ],
+      "default": "none"
+    },
+    {
+      "path": "input.mouse",
+      "type": "table"
+    },
+    {
+      "path": "input.mouse.accel_profile",
+      "type": "string",
+      "values": [
+        "flat",
+        "adaptive"
+      ],
+      "format": "accel_profile"
+    },
+    {
+      "path": "input.mouse.left_handed",
+      "type": "bool"
+    },
+    {
+      "path": "input.mouse.natural_scroll",
+      "type": "bool"
+    },
+    {
+      "path": "input.mouse.scroll_button",
+      "type": "enum",
+      "values": [
+        "MouseLeft",
+        "MouseRight",
+        "MouseMiddle",
+        "MouseBack",
+        "MouseForward"
+      ]
+    },
+    {
+      "path": "input.mouse.scroll_button_lock",
+      "type": "bool"
+    },
+    {
+      "path": "input.mouse.scroll_factor",
+      "type": "float_or_table",
+      "min": 0.1,
+      "max": 10.0
+    },
+    {
+      "path": "input.mouse.scroll_factor.horizontal",
+      "type": "float",
+      "min": 0.1,
+      "max": 10.0
+    },
+    {
+      "path": "input.mouse.scroll_factor.vertical",
+      "type": "float",
+      "min": 0.1,
+      "max": 10.0
+    },
+    {
+      "path": "input.mouse.sensitivity",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "path": "input.tablet",
+      "type": "table"
+    },
+    {
+      "path": "input.tablet.calibration_matrix",
+      "type": "float_array"
+    },
+    {
+      "path": "input.tablet.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.tablet.left_handed",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "input.tablet.map_to_focused_output",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "input.tablet.map_to_focused_window",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "input.tablet.map_to_output",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "input.tiled_edge_resize",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "input.touch",
+      "type": "table"
+    },
+    {
+      "path": "input.touch.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.touch.map_to_output",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "input.touchpad",
+      "type": "table"
+    },
+    {
+      "path": "input.touchpad.accel_profile",
+      "type": "string",
+      "values": [
+        "flat",
+        "adaptive"
+      ],
+      "format": "accel_profile"
+    },
+    {
+      "path": "input.touchpad.click_method",
+      "type": "enum",
+      "values": [
+        "button_areas",
+        "clickfinger"
+      ]
+    },
+    {
+      "path": "input.touchpad.disable_on_external_mouse",
+      "type": "bool"
+    },
+    {
+      "path": "input.touchpad.disable_while_typing",
+      "type": "bool"
+    },
+    {
+      "path": "input.touchpad.drag_lock",
+      "type": "enum",
+      "values": [
+        "off",
+        "timeout",
+        "sticky"
+      ]
+    },
+    {
+      "path": "input.touchpad.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.touchpad.gestures",
+      "type": "table"
+    },
+    {
+      "path": "input.touchpad.gestures.four_finger",
+      "type": "table"
+    },
+    {
+      "path": "input.touchpad.gestures.four_finger.down",
+      "type": "enum",
+      "values": [
+        "none",
+        "workspaces",
+        "overview",
+        "overview_spread"
+      ],
+      "default": "overview_spread"
+    },
+    {
+      "path": "input.touchpad.gestures.four_finger.left",
+      "type": "enum",
+      "values": [
+        "none",
+        "workspaces",
+        "overview",
+        "overview_spread"
+      ],
+      "default": "none"
+    },
+    {
+      "path": "input.touchpad.gestures.four_finger.right",
+      "type": "enum",
+      "values": [
+        "none",
+        "workspaces",
+        "overview",
+        "overview_spread"
+      ],
+      "default": "none"
+    },
+    {
+      "path": "input.touchpad.gestures.four_finger.up",
+      "type": "enum",
+      "values": [
+        "none",
+        "workspaces",
+        "overview",
+        "overview_spread"
+      ],
+      "default": "overview"
+    },
+    {
+      "path": "input.touchpad.gestures.three_finger",
+      "type": "table"
+    },
+    {
+      "path": "input.touchpad.gestures.three_finger.down",
+      "type": "enum",
+      "values": [
+        "none",
+        "workspaces",
+        "overview",
+        "overview_spread"
+      ],
+      "default": "workspaces"
+    },
+    {
+      "path": "input.touchpad.gestures.three_finger.left",
+      "type": "enum",
+      "values": [
+        "none",
+        "workspaces",
+        "overview",
+        "overview_spread"
+      ],
+      "default": "workspaces"
+    },
+    {
+      "path": "input.touchpad.gestures.three_finger.right",
+      "type": "enum",
+      "values": [
+        "none",
+        "workspaces",
+        "overview",
+        "overview_spread"
+      ],
+      "default": "workspaces"
+    },
+    {
+      "path": "input.touchpad.gestures.three_finger.up",
+      "type": "enum",
+      "values": [
+        "none",
+        "workspaces",
+        "overview",
+        "overview_spread"
+      ],
+      "default": "workspaces"
+    },
+    {
+      "path": "input.touchpad.left_handed",
+      "type": "bool"
+    },
+    {
+      "path": "input.touchpad.natural_scroll",
+      "type": "bool"
+    },
+    {
+      "path": "input.touchpad.scroll_factor",
+      "type": "float_or_table",
+      "min": 0.1,
+      "max": 10.0
+    },
+    {
+      "path": "input.touchpad.scroll_factor.horizontal",
+      "type": "float",
+      "min": 0.1,
+      "max": 10.0
+    },
+    {
+      "path": "input.touchpad.scroll_factor.vertical",
+      "type": "float",
+      "min": 0.1,
+      "max": 10.0
+    },
+    {
+      "path": "input.touchpad.scroll_method",
+      "type": "enum",
+      "values": [
+        "two_finger",
+        "edge",
+        "none"
+      ]
+    },
+    {
+      "path": "input.touchpad.sensitivity",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0
+    },
+    {
+      "path": "input.touchpad.tap",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "input.touchpad.tap_and_drag",
+      "type": "bool"
+    },
+    {
+      "path": "input.touchpad.tap_button_map",
+      "type": "enum",
+      "values": [
+        "left_right_middle",
+        "left_middle_right"
+      ]
+    },
+    {
+      "path": "input.window_drag_toggle",
+      "type": "enum",
+      "values": [
+        "none",
+        "floating",
+        "pinned"
+      ],
+      "default": "none"
+    },
+    {
+      "path": "input.x11_input_allow",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "keybinds",
+      "type": "map"
+    },
+    {
+      "path": "keybinds.<name>",
+      "type": "string_or_table",
+      "format": "action"
+    },
+    {
+      "path": "keybinds.<name>.action",
+      "type": "string",
+      "format": "action"
+    },
+    {
+      "path": "keybinds.<name>.allow_when_inhibited",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "keybinds.<name>.allow_when_locked",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "keybinds.<name>.cooldown_ms",
+      "type": "int",
+      "min": 0,
+      "max": 3600000,
+      "default": 0
+    },
+    {
+      "path": "keybinds.<name>.release",
+      "type": "string",
+      "format": "action"
+    },
+    {
+      "path": "keybinds.<name>.repeat",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "keybinds.<name>.submap",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "layer_rule",
+      "type": "array_of_tables"
+    },
+    {
+      "path": "layer_rule[].block_capture",
+      "type": "bool"
+    },
+    {
+      "path": "layer_rule[].blur",
+      "type": "bool"
+    },
+    {
+      "path": "layer_rule[].blur_ignore_alpha",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "path": "layer_rule[].blur_optimized",
+      "type": "bool"
+    },
+    {
+      "path": "layer_rule[].blur_popups",
+      "type": "bool"
+    },
+    {
+      "path": "layer_rule[].dim_behind",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "path": "layer_rule[].match",
+      "type": "table"
+    },
+    {
+      "path": "layer_rule[].match.at_startup",
+      "type": "bool"
+    },
+    {
+      "path": "layer_rule[].match.layer",
+      "type": "enum",
+      "values": [
+        "background",
+        "bottom",
+        "top",
+        "overlay"
+      ]
+    },
+    {
+      "path": "layer_rule[].match.namespace",
+      "type": "string_or_string_array",
+      "format": "regex"
+    },
+    {
+      "path": "layer_rule[].supersample",
+      "type": "bool"
+    },
+    {
+      "path": "layout",
+      "type": "table"
+    },
+    {
+      "path": "layout.client_maximize",
+      "type": "enum",
+      "values": [
+        "column",
+        "edges"
+      ],
+      "default": "column"
+    },
+    {
+      "path": "layout.dwindle",
+      "type": "table"
+    },
+    {
+      "path": "layout.dwindle.new_toward_cursor",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "layout.dwindle.preserve_split",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "layout.extent_presets",
+      "type": "float_array",
+      "min": 0.1,
+      "max": 4.0,
+      "default": [
+        0.3333333333333333,
+        0.5,
+        0.6666666666666666
+      ]
+    },
+    {
+      "path": "layout.gap",
+      "type": "int",
+      "min": 0,
+      "max": 500,
+      "default": 8
+    },
+    {
+      "path": "layout.master",
+      "type": "table"
+    },
+    {
+      "path": "layout.master.default_width_fraction",
+      "type": "float",
+      "min": 0.1,
+      "max": 0.9,
+      "default": 0.55
+    },
+    {
+      "path": "layout.master.new_becomes_master",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "layout.master.new_on_top",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "layout.master.position",
+      "type": "enum",
+      "values": [
+        "left",
+        "right",
+        "center"
+      ],
+      "default": "left"
+    },
+    {
+      "path": "layout.mode",
+      "type": "enum",
+      "values": [
+        "scrolling",
+        "dwindle",
+        "master",
+        "stacking"
+      ],
+      "default": "scrolling"
+    },
+    {
+      "path": "layout.new_exits_fullscreen",
+      "type": "enum_or_array",
+      "values": [
+        "tiled",
+        "floating",
+        "pinned",
+        "all"
+      ],
+      "default": []
+    },
+    {
+      "path": "layout.scrolling",
+      "type": "table"
+    },
+    {
+      "path": "layout.scrolling.center_focused",
+      "type": "enum",
+      "values": [
+        "never",
+        "always",
+        "on_overflow"
+      ],
+      "default": "never"
+    },
+    {
+      "path": "layout.scrolling.center_on_overview_select",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "layout.scrolling.center_underfull_strip",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "layout.scrolling.default_extent_fraction",
+      "type": "float",
+      "min": 0.1,
+      "max": 4.0
+    },
+    {
+      "path": "layout.scrolling.scroll_step",
+      "type": "int",
+      "min": 1,
+      "max": 1000,
+      "default": 60
+    },
+    {
+      "path": "layout.stacking",
+      "type": "table"
+    },
+    {
+      "path": "layout.stacking.drop_zone_actions",
+      "type": "table"
+    },
+    {
+      "path": "layout.stacking.drop_zone_actions.bottom",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "layout.stacking.drop_zone_actions.bottom_left",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "layout.stacking.drop_zone_actions.bottom_right",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "layout.stacking.drop_zone_actions.left",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "layout.stacking.drop_zone_actions.right",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "layout.stacking.drop_zone_actions.top",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "layout.stacking.drop_zone_actions.top_left",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "layout.stacking.drop_zone_actions.top_right",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "layout.stacking.drop_zones",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "layout.struts",
+      "type": "table"
+    },
+    {
+      "path": "layout.struts.bottom",
+      "type": "int",
+      "min": -65535,
+      "max": 65535,
+      "default": 0
+    },
+    {
+      "path": "layout.struts.left",
+      "type": "int",
+      "min": -65535,
+      "max": 65535,
+      "default": 0
+    },
+    {
+      "path": "layout.struts.right",
+      "type": "int",
+      "min": -65535,
+      "max": 65535,
+      "default": 0
+    },
+    {
+      "path": "layout.struts.top",
+      "type": "int",
+      "min": -65535,
+      "max": 65535,
+      "default": 0
+    },
+    {
+      "path": "layout.tabs",
+      "type": "table"
+    },
+    {
+      "path": "layout.tabs.default_display",
+      "type": "enum",
+      "values": [
+        "normal",
+        "tabbed"
+      ],
+      "default": "normal"
+    },
+    {
+      "path": "layout.tabs.middle_click_closes",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "layout.tabs.new_tab_position",
+      "type": "enum",
+      "values": [
+        "end",
+        "after_active"
+      ],
+      "default": "end"
+    },
+    {
+      "path": "layout.tabs.scroll_switches_tabs",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "layout.tabs.wrap_focus",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "output",
+      "type": "map"
+    },
+    {
+      "path": "output.<name>",
+      "type": "table"
+    },
+    {
+      "path": "output.<name>.bit_depth",
+      "type": "int",
+      "min": 8,
+      "max": 10,
+      "default": 8
+    },
+    {
+      "path": "output.<name>.color_profile",
+      "type": "string",
+      "values": [
+        "none",
+        "edid"
+      ],
+      "format": "path",
+      "default": "none"
+    },
+    {
+      "path": "output.<name>.cyclic_workspaces",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "output.<name>.direct_scanout",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "output.<name>.enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "output.<name>.focus_at_startup",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "output.<name>.hdr",
+      "type": "enum",
+      "values": [
+        "off",
+        "on",
+        "auto",
+        "fullscreen"
+      ],
+      "default": "off"
+    },
+    {
+      "path": "output.<name>.layout",
+      "type": "table"
+    },
+    {
+      "path": "output.<name>.layout.mode",
+      "type": "enum",
+      "values": [
+        "scrolling",
+        "dwindle",
+        "master",
+        "stacking"
+      ]
+    },
+    {
+      "path": "output.<name>.layout.scrolling",
+      "type": "table"
+    },
+    {
+      "path": "output.<name>.layout.scrolling.default_extent_fraction",
+      "type": "float",
+      "min": 0.1,
+      "max": 4.0
+    },
+    {
+      "path": "output.<name>.min_workspaces",
+      "type": "int",
+      "min": 1,
+      "max": 64,
+      "default": 1
+    },
+    {
+      "path": "output.<name>.mode",
+      "type": "string",
+      "format": "output_mode"
+    },
+    {
+      "path": "output.<name>.position",
+      "type": "int_array",
+      "min": -100000,
+      "max": 100000
+    },
+    {
+      "path": "output.<name>.render_scale",
+      "type": "float",
+      "min": 0.25,
+      "max": 4.0
+    },
+    {
+      "path": "output.<name>.scale",
+      "type": "float",
+      "min": 0.25,
+      "max": 4.0
+    },
+    {
+      "path": "output.<name>.screen_cast_effect",
+      "type": "string",
+      "format": "effect"
+    },
+    {
+      "path": "output.<name>.screen_effect",
+      "type": "string",
+      "format": "effect"
+    },
+    {
+      "path": "output.<name>.sdr_gamut",
+      "type": "enum",
+      "values": [
+        "srgb",
+        "native"
+      ],
+      "default": "native"
+    },
+    {
+      "path": "output.<name>.sdr_transfer",
+      "type": "enum",
+      "values": [
+        "gamma22",
+        "srgb"
+      ],
+      "default": "gamma22"
+    },
+    {
+      "path": "output.<name>.sdr_white",
+      "type": "float",
+      "min": 80.0,
+      "max": 1000.0,
+      "default": 203.0
+    },
+    {
+      "path": "output.<name>.supersample_fullscreen",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "output.<name>.tearing",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "output.<name>.transform",
+      "type": "enum",
+      "values": [
+        "normal",
+        "90",
+        "180",
+        "270",
+        "flipped",
+        "flipped-90",
+        "flipped-180",
+        "flipped-270"
+      ]
+    },
+    {
+      "path": "output.<name>.vrr",
+      "type": "enum",
+      "values": [
+        "disabled",
+        "always",
+        "fullscreen",
+        "fullscreen_any"
+      ],
+      "default": "disabled"
+    },
+    {
+      "path": "output.<name>.workspace_axis",
+      "type": "enum",
+      "values": [
+        "vertical",
+        "horizontal"
+      ],
+      "default": "vertical"
+    },
+    {
+      "path": "output.<name>.workspaces",
+      "type": "int_or_string_array",
+      "values": [
+        "dynamic",
+        "global"
+      ],
+      "min": 1,
+      "max": 64,
+      "default": "dynamic"
+    },
+    {
+      "path": "overview",
+      "type": "table"
+    },
+    {
+      "path": "overview.background_blur",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "overview.close_buttons",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "overview.scroll_factor_horizontal",
+      "type": "float",
+      "min": 0.1,
+      "max": 10.0,
+      "default": 1.0
+    },
+    {
+      "path": "overview.scroll_factor_vertical",
+      "type": "float",
+      "min": 0.1,
+      "max": 10.0,
+      "default": 1.0
+    },
+    {
+      "path": "overview.shortcut_keys",
+      "type": "string",
+      "default": "1234567890"
+    },
+    {
+      "path": "overview.shortcuts",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "overview.spread",
+      "type": "table"
+    },
+    {
+      "path": "overview.spread.all_outputs",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "overview.spread.all_workspaces",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "overview.titles",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "overview.workspace_wallpaper",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "overview.zoom",
+      "type": "float",
+      "min": 0.1,
+      "max": 0.75,
+      "default": 0.5
+    },
+    {
+      "path": "scratchpad",
+      "type": "array_of_tables"
+    },
+    {
+      "path": "scratchpad[].hide_when_empty",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "scratchpad[].layout",
+      "type": "table"
+    },
+    {
+      "path": "scratchpad[].layout.client_maximize",
+      "type": "enum",
+      "values": [
+        "column",
+        "edges"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.dwindle",
+      "type": "table"
+    },
+    {
+      "path": "scratchpad[].layout.dwindle.new_toward_cursor",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].layout.dwindle.preserve_split",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].layout.extent_presets",
+      "type": "float_array",
+      "min": 0.1,
+      "max": 4.0
+    },
+    {
+      "path": "scratchpad[].layout.gap",
+      "type": "int",
+      "min": 0,
+      "max": 500
+    },
+    {
+      "path": "scratchpad[].layout.master",
+      "type": "table"
+    },
+    {
+      "path": "scratchpad[].layout.master.default_width_fraction",
+      "type": "float",
+      "min": 0.1,
+      "max": 0.9
+    },
+    {
+      "path": "scratchpad[].layout.master.new_becomes_master",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].layout.master.new_on_top",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].layout.master.position",
+      "type": "enum",
+      "values": [
+        "left",
+        "right",
+        "center"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.mode",
+      "type": "enum",
+      "values": [
+        "scrolling",
+        "dwindle",
+        "master",
+        "stacking"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.new_exits_fullscreen",
+      "type": "enum_or_array",
+      "values": [
+        "tiled",
+        "floating",
+        "pinned",
+        "all"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.scrolling",
+      "type": "table"
+    },
+    {
+      "path": "scratchpad[].layout.scrolling.center_focused",
+      "type": "enum",
+      "values": [
+        "never",
+        "always",
+        "on_overflow"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.scrolling.center_on_overview_select",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].layout.scrolling.center_underfull_strip",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].layout.scrolling.default_extent_fraction",
+      "type": "float",
+      "min": 0.1,
+      "max": 4.0
+    },
+    {
+      "path": "scratchpad[].layout.stacking",
+      "type": "table"
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zone_actions",
+      "type": "table"
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zone_actions.bottom",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zone_actions.bottom_left",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zone_actions.bottom_right",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zone_actions.left",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zone_actions.right",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zone_actions.top",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zone_actions.top_left",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zone_actions.top_right",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.stacking.drop_zones",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].layout.struts",
+      "type": "table"
+    },
+    {
+      "path": "scratchpad[].layout.struts.bottom",
+      "type": "int",
+      "min": -65535,
+      "max": 65535
+    },
+    {
+      "path": "scratchpad[].layout.struts.left",
+      "type": "int",
+      "min": -65535,
+      "max": 65535
+    },
+    {
+      "path": "scratchpad[].layout.struts.right",
+      "type": "int",
+      "min": -65535,
+      "max": 65535
+    },
+    {
+      "path": "scratchpad[].layout.struts.top",
+      "type": "int",
+      "min": -65535,
+      "max": 65535
+    },
+    {
+      "path": "scratchpad[].layout.tabs",
+      "type": "table"
+    },
+    {
+      "path": "scratchpad[].layout.tabs.default_display",
+      "type": "enum",
+      "values": [
+        "normal",
+        "tabbed"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.tabs.middle_click_closes",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].layout.tabs.new_tab_position",
+      "type": "enum",
+      "values": [
+        "end",
+        "after_active"
+      ]
+    },
+    {
+      "path": "scratchpad[].layout.tabs.scroll_switches_tabs",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].layout.tabs.wrap_focus",
+      "type": "bool"
+    },
+    {
+      "path": "scratchpad[].modal",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "path": "scratchpad[].name",
+      "type": "string"
+    },
+    {
+      "path": "scratchpad[].proportional_size",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "scratchpad[].spawn_when_empty",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "scratchpad[].sticky",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "screencast",
+      "type": "table"
+    },
+    {
+      "path": "screencast.disable_dynamic_confirmation",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "security_context_rule",
+      "type": "array_of_tables"
+    },
+    {
+      "path": "security_context_rule[].allow_globals",
+      "type": "string_array",
+      "default": []
+    },
+    {
+      "path": "security_context_rule[].match",
+      "type": "table"
+    },
+    {
+      "path": "security_context_rule[].match.app_id",
+      "type": "string_or_string_array",
+      "format": "regex"
+    },
+    {
+      "path": "security_context_rule[].match.sandbox_engine",
+      "type": "string_or_string_array",
+      "format": "regex"
+    },
+    {
+      "path": "window_rule",
+      "type": "array_of_tables"
+    },
+    {
+      "path": "window_rule[].allow_shortcuts_inhibit",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].attach_to_parent",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].backdrop_effect",
+      "type": "string",
+      "format": "effect"
+    },
+    {
+      "path": "window_rule[].background_render",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].block_capture",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].blur",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].blur_client_requests",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].blur_ignore_alpha",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "path": "window_rule[].blur_optimized",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].blur_popups",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].border_color_focused",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].border_color_outer",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].border_color_unfocused",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].border_effect",
+      "type": "string",
+      "format": "effect"
+    },
+    {
+      "path": "window_rule[].border_effect_unfocused",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].border_width",
+      "type": "int",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "path": "window_rule[].confine_pointer",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].corner_radius",
+      "type": "int",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "path": "window_rule[].default_column_display",
+      "type": "enum",
+      "values": [
+        "normal",
+        "tabbed"
+      ]
+    },
+    {
+      "path": "window_rule[].default_floating",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].default_floating_size",
+      "type": "table"
+    },
+    {
+      "path": "window_rule[].default_floating_size.height",
+      "type": "float",
+      "min": 0.1,
+      "max": 1.0
+    },
+    {
+      "path": "window_rule[].default_floating_size.width",
+      "type": "float",
+      "min": 0.1,
+      "max": 1.0
+    },
+    {
+      "path": "window_rule[].default_floating_size_px",
+      "type": "table"
+    },
+    {
+      "path": "window_rule[].default_floating_size_px.height",
+      "type": "int",
+      "min": 1,
+      "max": 100000
+    },
+    {
+      "path": "window_rule[].default_floating_size_px.width",
+      "type": "int",
+      "min": 1,
+      "max": 100000
+    },
+    {
+      "path": "window_rule[].default_focused",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].default_fullscreen",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].default_maximize",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].default_maximize_to_edges",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].default_output",
+      "type": "string"
+    },
+    {
+      "path": "window_rule[].default_pinned",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].default_position",
+      "type": "table"
+    },
+    {
+      "path": "window_rule[].default_position.anchor",
+      "type": "enum",
+      "values": [
+        "top_left",
+        "top_right",
+        "bottom_left",
+        "bottom_right",
+        "top",
+        "bottom",
+        "left",
+        "right",
+        "center"
+      ],
+      "default": "center"
+    },
+    {
+      "path": "window_rule[].default_position.x",
+      "type": "int",
+      "min": -100000,
+      "max": 100000
+    },
+    {
+      "path": "window_rule[].default_position.y",
+      "type": "int",
+      "min": -100000,
+      "max": 100000
+    },
+    {
+      "path": "window_rule[].default_scratchpad",
+      "type": "string"
+    },
+    {
+      "path": "window_rule[].default_scrolling_column",
+      "type": "string"
+    },
+    {
+      "path": "window_rule[].default_scrolling_column_order",
+      "type": "int",
+      "min": -2147483648,
+      "max": 2147483647
+    },
+    {
+      "path": "window_rule[].default_scrolling_extent",
+      "type": "float",
+      "min": 0.1,
+      "max": 4.0
+    },
+    {
+      "path": "window_rule[].default_scrolling_extent_px",
+      "type": "int",
+      "min": 1,
+      "max": 100000
+    },
+    {
+      "path": "window_rule[].default_workspace",
+      "type": "int_or_string",
+      "min": 1,
+      "max": 64
+    },
+    {
+      "path": "window_rule[].dim_behind",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "path": "window_rule[].focus_on_activate",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].hdr",
+      "type": "enum",
+      "values": [
+        "off",
+        "on",
+        "auto",
+        "fullscreen"
+      ]
+    },
+    {
+      "path": "window_rule[].match",
+      "type": "table"
+    },
+    {
+      "path": "window_rule[].match.app_id",
+      "type": "string_or_string_array",
+      "format": "regex"
+    },
+    {
+      "path": "window_rule[].match.at_startup",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.content_type",
+      "type": "enum",
+      "values": [
+        "none",
+        "photo",
+        "video",
+        "game"
+      ]
+    },
+    {
+      "path": "window_rule[].match.is_alone",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_cast_target",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_dialog",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_floating",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_focused",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_fullscreen",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_maximized",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_maximized_to_edges",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_only_window",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_pinned",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.is_scratchpad",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].match.layout",
+      "type": "enum_or_array",
+      "values": [
+        "scrolling",
+        "dwindle",
+        "master",
+        "stacking"
+      ]
+    },
+    {
+      "path": "window_rule[].match.output",
+      "type": "string_or_string_array",
+      "format": "regex"
+    },
+    {
+      "path": "window_rule[].match.title",
+      "type": "string_or_string_array",
+      "format": "regex"
+    },
+    {
+      "path": "window_rule[].match.xdg_tag",
+      "type": "string_or_string_array",
+      "format": "regex"
+    },
+    {
+      "path": "window_rule[].opacity",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "path": "window_rule[].outer_border_width",
+      "type": "int",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "path": "window_rule[].shadow",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].supersample",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].tearing",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].title_bar",
+      "type": "enum",
+      "values": [
+        "on",
+        "negotiated",
+        "forced",
+        "off"
+      ]
+    },
+    {
+      "path": "window_rule[].title_bar_background",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_background_unfocused",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_button_background",
+      "type": "bool"
+    },
+    {
+      "path": "window_rule[].title_bar_button_corner_radius",
+      "type": "int",
+      "min": -1,
+      "max": 100
+    },
+    {
+      "path": "window_rule[].title_bar_button_gap",
+      "type": "int",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "path": "window_rule[].title_bar_button_glyph",
+      "type": "enum",
+      "values": [
+        "always",
+        "hover",
+        "never"
+      ]
+    },
+    {
+      "path": "window_rule[].title_bar_button_glyph_size",
+      "type": "int",
+      "min": -1,
+      "max": 128
+    },
+    {
+      "path": "window_rule[].title_bar_button_glyph_stroke",
+      "type": "float",
+      "min": -1.0,
+      "max": 16.0
+    },
+    {
+      "path": "window_rule[].title_bar_button_padding",
+      "type": "int",
+      "min": -1,
+      "max": 100
+    },
+    {
+      "path": "window_rule[].title_bar_button_position",
+      "type": "enum",
+      "values": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "path": "window_rule[].title_bar_button_size",
+      "type": "int",
+      "min": -1,
+      "max": 128
+    },
+    {
+      "path": "window_rule[].title_bar_buttons",
+      "type": "string_array",
+      "values": [
+        "minimize",
+        "maximize",
+        "close"
+      ]
+    },
+    {
+      "path": "window_rule[].title_bar_close",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_close_glyph",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_close_glyph_hover",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_font",
+      "type": "string"
+    },
+    {
+      "path": "window_rule[].title_bar_height",
+      "type": "int",
+      "min": 16,
+      "max": 128
+    },
+    {
+      "path": "window_rule[].title_bar_maximize",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_maximize_glyph",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_maximize_glyph_hover",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_minimize",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_minimize_glyph",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_minimize_glyph_hover",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_text",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_text_unfocused",
+      "type": "color"
+    },
+    {
+      "path": "window_rule[].title_bar_title_align",
+      "type": "enum",
+      "values": [
+        "left",
+        "center",
+        "right"
+      ]
+    },
+    {
+      "path": "window_rule[].touchpad_scroll_factor",
+      "type": "float",
+      "min": 0.1,
+      "max": 10.0
+    },
+    {
+      "path": "window_rule[].vrr",
+      "type": "enum",
+      "values": [
+        "disabled",
+        "always",
+        "fullscreen"
+      ]
+    },
+    {
+      "path": "window_rule[].window_effect",
+      "type": "string",
+      "format": "effect"
+    },
+    {
+      "path": "window_rule[].windowed_fullscreen",
+      "type": "bool"
+    },
+    {
+      "path": "workspace",
+      "type": "array_of_tables"
+    },
+    {
+      "path": "workspace[].home_output",
+      "type": "string"
+    },
+    {
+      "path": "workspace[].index",
+      "type": "int",
+      "min": 1,
+      "max": 64
+    },
+    {
+      "path": "workspace[].layout",
+      "type": "table"
+    },
+    {
+      "path": "workspace[].layout.client_maximize",
+      "type": "enum",
+      "values": [
+        "column",
+        "edges"
+      ]
+    },
+    {
+      "path": "workspace[].layout.dwindle",
+      "type": "table"
+    },
+    {
+      "path": "workspace[].layout.dwindle.new_toward_cursor",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].layout.dwindle.preserve_split",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].layout.extent_presets",
+      "type": "float_array",
+      "min": 0.1,
+      "max": 4.0
+    },
+    {
+      "path": "workspace[].layout.gap",
+      "type": "int",
+      "min": 0,
+      "max": 500
+    },
+    {
+      "path": "workspace[].layout.master",
+      "type": "table"
+    },
+    {
+      "path": "workspace[].layout.master.default_width_fraction",
+      "type": "float",
+      "min": 0.1,
+      "max": 0.9
+    },
+    {
+      "path": "workspace[].layout.master.new_becomes_master",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].layout.master.new_on_top",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].layout.master.position",
+      "type": "enum",
+      "values": [
+        "left",
+        "right",
+        "center"
+      ]
+    },
+    {
+      "path": "workspace[].layout.mode",
+      "type": "enum",
+      "values": [
+        "scrolling",
+        "dwindle",
+        "master",
+        "stacking"
+      ]
+    },
+    {
+      "path": "workspace[].layout.new_exits_fullscreen",
+      "type": "enum_or_array",
+      "values": [
+        "tiled",
+        "floating",
+        "pinned",
+        "all"
+      ]
+    },
+    {
+      "path": "workspace[].layout.scrolling",
+      "type": "table"
+    },
+    {
+      "path": "workspace[].layout.scrolling.center_focused",
+      "type": "enum",
+      "values": [
+        "never",
+        "always",
+        "on_overflow"
+      ]
+    },
+    {
+      "path": "workspace[].layout.scrolling.center_on_overview_select",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].layout.scrolling.center_underfull_strip",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].layout.scrolling.default_extent_fraction",
+      "type": "float",
+      "min": 0.1,
+      "max": 4.0
+    },
+    {
+      "path": "workspace[].layout.stacking",
+      "type": "table"
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zone_actions",
+      "type": "table"
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zone_actions.bottom",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zone_actions.bottom_left",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zone_actions.bottom_right",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zone_actions.left",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zone_actions.right",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zone_actions.top",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zone_actions.top_left",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zone_actions.top_right",
+      "type": "enum",
+      "values": [
+        "region",
+        "maximize",
+        "none"
+      ]
+    },
+    {
+      "path": "workspace[].layout.stacking.drop_zones",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].layout.struts",
+      "type": "table"
+    },
+    {
+      "path": "workspace[].layout.struts.bottom",
+      "type": "int",
+      "min": -65535,
+      "max": 65535
+    },
+    {
+      "path": "workspace[].layout.struts.left",
+      "type": "int",
+      "min": -65535,
+      "max": 65535
+    },
+    {
+      "path": "workspace[].layout.struts.right",
+      "type": "int",
+      "min": -65535,
+      "max": 65535
+    },
+    {
+      "path": "workspace[].layout.struts.top",
+      "type": "int",
+      "min": -65535,
+      "max": 65535
+    },
+    {
+      "path": "workspace[].layout.tabs",
+      "type": "table"
+    },
+    {
+      "path": "workspace[].layout.tabs.default_display",
+      "type": "enum",
+      "values": [
+        "normal",
+        "tabbed"
+      ]
+    },
+    {
+      "path": "workspace[].layout.tabs.middle_click_closes",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].layout.tabs.new_tab_position",
+      "type": "enum",
+      "values": [
+        "end",
+        "after_active"
+      ]
+    },
+    {
+      "path": "workspace[].layout.tabs.scroll_switches_tabs",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].layout.tabs.wrap_focus",
+      "type": "bool"
+    },
+    {
+      "path": "workspace[].name",
+      "type": "string"
+    },
+    {
+      "path": "workspace[].order",
+      "type": "int",
+      "min": -100000,
+      "max": 100000
+    },
+    {
+      "path": "workspace[].output",
+      "type": "string"
+    },
+    {
+      "path": "workspace[].persistent",
+      "type": "bool"
+    },
+    {
+      "path": "workspaces",
+      "type": "table"
+    },
+    {
+      "path": "workspaces.back_and_forth",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "path": "workspaces.cross_output_switch",
+      "type": "enum",
+      "values": [
+        "focus",
+        "pull"
+      ],
+      "default": "focus"
+    },
+    {
+      "path": "workspaces.empty_above",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

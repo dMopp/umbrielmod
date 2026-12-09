@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from . import diagnostics, runtime_overrides, testdrive, umbriel
+from . import diagnostics, migrate, runtime_overrides, testdrive, umbriel
 from .config import Config, TomlFile, toml_literal
 from .diagnostics import Diagnostics, Located
 from .docs import Docs
@@ -34,6 +34,7 @@ class AppContext:
         self.show_location: Callable[[str, tuple], None] = lambda file, path: None
         self.show_in_raw: Callable[[Located], None] = lambda item: None  # a finding's line in the raw editor
         self.remove_key: Callable[[Located], None] = lambda item: None  # see removable_key
+        self.migrate: Callable[[migrate.Fix], None] = lambda fix: None  # see migration_for
         # runtime overrides of the running compositor (`umbriel config set`): config path -> active value
         self.overrides: dict[tuple[str, ...], object] = {}
         self.changed_only = False  # schema pages show only options that differ from the default
@@ -119,6 +120,36 @@ class AppContext:
         if not diagnostics.removable(item, tf.as_string()) or not tf.has(tuple(item.path)):
             return None
         return tf
+
+    def migration_for(self, item: Located) -> migrate.Fix | None:
+        """How to switch a finding about a setting older Umbriel versions spelled differently
+        (:mod:`umbrielmod.migrate`), None when there is none or the file cannot take it now:
+        not loaded, not valid TOML, typed text in the raw editor not applied yet, or not
+        writable (an include in /etc or the Nix store is only shown)."""
+        if not item.diag.file or item.path is None:
+            return None
+        tf = self.cfg.file_for(item.diag.file)
+        if tf is None or tf.error is not None or tf.real_path in self.cfg.dirty_raw() or self.cfg.unwritable([tf], {}):
+            return None
+        names = [a.name for a in self.actions] if item.path and item.path[0] in ("keybinds", "hot_corners") else None
+        return migrate.fix_for(item, tf, schema=self.schema, actions=names or None)
+
+    def migrations(self) -> list[migrate.Fix]:
+        """Every fix for the current findings, each once."""
+        return migrate.unique(f for it in self.diagnostics if (f := self.migration_for(it)) is not None)
+
+    def files_of(self, fixes: list[migrate.Fix]) -> list[tuple[TomlFile, list[migrate.Fix]]]:
+        out: dict[str, tuple[TomlFile, list[migrate.Fix]]] = {}
+        for fix in fixes:
+            tf = self.cfg.file_for(fix.file)
+            if tf is not None:
+                out.setdefault(str(tf.real_path), (tf, []))[1].append(fix)
+        return list(out.values())
+
+    def apply_migrations(self, fixes: list[migrate.Fix]) -> None:
+        """Make the edits of ``fixes``: one undo step per file, as any other edit."""
+        for tf, own in self.files_of(fixes):
+            self.edit(tf, lambda tf=tf, own=own: [migrate.apply(tf, fix) for fix in own])
 
     # ----------------------------------------------------------------- runtime overrides
 

@@ -172,3 +172,21 @@ def restore(cfg: Config, tf: TomlFile, text: str) -> Changes:
     if (d := diff_file(_label(cfg, tf), tf.as_string(), text, included_by=parent)) is not None:
         out.files.append(d)
     return out
+
+
+def edits(cfg: Config, files: list[TomlFile], edit) -> Changes:
+    """What ``edit(tf)`` would change in each of ``files``, from the editor's state of
+    them, without keeping the change: each file gets its text back afterwards."""
+    out = Changes()
+    for tf in files:
+        old = tf.as_string()
+        try:
+            edit(tf)
+            new = tf.as_string()
+        finally:
+            if tf.as_string() != old:
+                tf.set_text(old)
+        parent = _label(cfg, tf.included_by) if tf.included_by is not None else ""
+        if (d := diff_file(_label(cfg, tf), old, new, included_by=parent)) is not None:
+            out.files.append(d)
+    return out

@@ -40,6 +40,8 @@ touching the code (see [Translations](#translations)).
 | **Window rules** – only the keys a rule sets, more from a searchable list | **Shader catalogue** – community effects with previews, install with one click |
 | ![Shader tuning](media/shader-tuning.png) | ![Shader constants](media/shader-tuning-constants.png) |
 | **Tune a preset** – only the keys Umbriel supports, plus live preview | **Shader controls** – the GLSL constants the collection documents for fine-tuning |
+| ![Global shortcuts](media/global-shortcuts.png) | ![Permissions](media/permissions.png) |
+| **Global shortcuts** – chords for the shortcuts applications register, per application, with conflict check | **Permissions** – approved global shortcuts and input capture, revoked after a confirmation |
 
 ## Every option, straight from Umbriel
 
@@ -89,6 +91,17 @@ page opens the matching section of the
   colour pickers for colour vectors, and a **live preview** rendered by Umbriel
   on a preview window. Catalogue entries that set anything besides effects
   (keybinds, autostart, …) or point outside the collection are not offered.
+- **Global shortcuts and permissions** – chords for the shortcuts
+  applications register through Umbriel 1.0, per application, with the
+  keybind recorder and a check against keybinds, reserved chords and other
+  shortcuts; the *Permissions* page lists and revokes approved global
+  shortcuts and input-capture permissions of the running Umbriel.
+- **Ready for Umbriel 1.0** – settings written as older Umbriel versions
+  wrote them (`scroll_wheel_step`, `follows_mouse = true`, `button_icons`,
+  `workspace-switch:2`, …) are found by Umbriel's validation and switched to
+  the new names one by one or all at once, after showing the diff. Older
+  Umbriel versions keep working: everything follows the schema the installed
+  Umbriel reports.
 - **Try before you save** – an option changed but not saved yet has *Try*,
   which applies the value to the running Umbriel without writing it. Values
   set at runtime (`umbriel config set`) show at their option with *Unset*.
@@ -312,6 +325,8 @@ Tests, the Nix dev shell and how releases are made:
 ### Requirements
 
 - Umbriel on `PATH` (for the schema, validation and live preview)
+- Umbriel 1.0 is supported, and older versions keep working: pages, options
+  and checks follow the schema of the installed Umbriel
 - Any distribution Umbriel is packaged for works: Arch, Fedora, openSUSE
   Tumbleweed/Slowroll, Debian Trixie or newer, Ubuntu 26.04 or newer, NixOS
 - Python 3.12+, PyGObject with pycairo, GTK ≥ 4.12, libadwaita ≥ 1.7

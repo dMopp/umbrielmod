@@ -324,22 +324,26 @@ def _from_example(path: Path, matcher: _Matcher, options: dict) -> None:
         return
     contexts: list[str] = []
     comment: list[str] = []
+    after_key = False  # a comment after a key starts the next key's block (keys of one block share it)
     for line in lines:
         raw = line.strip()
         body = raw.lstrip("#").strip()
         if m := _HEADER_RE.match(body):
             contexts = [".".join(_split_key_path(m.group(1)))]
-            comment = []
+            comment, after_key = [], False
             continue
         if (m := _ASSIGN_RE.match(body)) and contexts:
             if comment:
                 for path in matcher.match(m.group(1), contexts):
                     options.setdefault(path, {"desc": " ".join(comment), "default_text": "", "doc": ""})
+            after_key = True
             continue
         if raw.startswith("#") and body and not body.startswith(("http", "=", "-")) and set(body) != {"="}:
+            if after_key:
+                comment, after_key = [], False
             comment.append(body)
         else:
-            comment = []
+            comment, after_key = [], False
 
 
 def _inherit(schema_paths: list[str], options: dict) -> None:
@@ -479,11 +483,12 @@ def refresh(revision: str, schema_paths: list[str]) -> tuple[bool, str]:
 def main(argv: list[str]) -> int:
     from .schema import Schema
 
-    if len(argv) < 2:
+    args = [a for a in argv[1:] if a != "-v"]  # "-v" may come anywhere, also before the output path
+    if not args:
         print(__doc__)
         return 2
-    repo = Path(argv[1])
-    out = Path(argv[2]) if len(argv) > 2 else BUNDLED
+    repo = Path(args[0])
+    out = Path(args[1]) if len(args) > 1 else BUNDLED
     schema = Schema.load()
     leaf_paths = [p for p, o in schema.options.items() if not o.is_container]
     data = extract(repo, list(schema.options))
