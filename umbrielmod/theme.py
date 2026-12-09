@@ -211,7 +211,7 @@ FALLBACK_ICONS = {
     "device-desktop": "video-display-symbolic",
     "keyboard": "input-keyboard-symbolic",
     "command": "preferences-desktop-keyboard-shortcuts-symbolic",
-    "world": "preferences-desktop-keyboard-shortcuts-symbolic",
+    "world": "view-app-grid-symbolic",  # Global shortcuts: what applications register
     "shield-lock": "security-high-symbolic",
     "palette": "preferences-desktop-appearance-symbolic",
     "layout-columns": "view-grid-symbolic",
