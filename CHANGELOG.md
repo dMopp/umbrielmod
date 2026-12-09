@@ -96,6 +96,11 @@ that section into the next version.
   *Remove key* (one undo step, written when saving). A rule with such a key
   also carries the warning marker, and so do read-only entries from included
   files.
+
+## [0.7.1] - 2026-12-09
+
+### Fixed
+
 - UmbrielMod no longer crashes at startup when Umbriel's schema reports no
   revision: `"revision": null`, as packaged Umbriel builds built without git
   metadata report, was passed on as `None` instead of the empty string and
@@ -551,7 +556,8 @@ that section into the next version.
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/dMopp/umbrielmod/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/dMopp/umbrielmod/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/dMopp/umbrielmod/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/dMopp/umbrielmod/compare/v0.5.2...v0.6.0
