@@ -113,6 +113,13 @@ def sessions() -> Path:
 def foreign() -> None:
     """As root: the second user ``other`` runs the first user's start script."""
     start = json.loads(BUILT.read_text())["start"]
+    # the second user may read the script (homes and ~/.local are often closed
+    # to others, which stops it earlier); it is the script that must refuse
+    for directory in Path(start).parents:
+        if directory == Path("/home"):
+            break
+        directory.chmod(directory.stat().st_mode | 0o001)
+    Path(start).chmod(Path(start).stat().st_mode | 0o005)
     proc = subprocess.run(["su", "other", "-s", "/bin/sh", "-c", f"id -un; id -u; exec {shlex.quote(start)}"],
                           capture_output=True, text=True, timeout=60)
     print(f"== as the second user: {start}")
@@ -121,7 +128,7 @@ def foreign() -> None:
     assert proc.returncode == 1 and "only that user can start it" in proc.stderr, proc
 
 
-def remove() -> None:
+def remove(_ref: str = "") -> None:
     built = json.loads(BUILT.read_text())
     source.SESSIONS_DIR = sessions()
     b = testdrive.get_build(built["id"])

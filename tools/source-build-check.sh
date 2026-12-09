@@ -17,11 +17,10 @@ if [ "${1:-}" = --inside ]; then  # in the container, as root
   useradd -m tester
   useradd -m other  # a second user: the start script must refuse to run for it
   # shellcheck disable=SC2016  # expanded by the shell su starts, with the variables it inherits
-  step() { STEP=$1 su tester -s /bin/sh -c 'cd && exec python3 /src/tools/source-build-check.py "$STEP" ${REF:+"$REF"}'; }
+  step() { STEP=$1 su tester -s /bin/sh -c 'cd && exec python3 /src/tools/source-build-check.py "$STEP" "$REF"'; }
   step check
   python3 /src/tools/source-build-check.py install
   step build
-  chmod o+x /home/tester  # the second user may reach the script; it is the script that refuses
   python3 /src/tools/source-build-check.py foreign
   step remove
   exit 0
