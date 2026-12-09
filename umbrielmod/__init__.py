@@ -1,6 +1,6 @@
 """UmbrielMod – GTK4/libadwaita configuration editor for the Umbriel compositor."""
 
-__version__ = "0.7.1"
+__version__ = "0.8.0"
 
 try:  # set GI versions before any submodule imports gi.repository
     import gi

@@ -209,7 +209,7 @@ Tabler icon font. Without Noctalia the regular libadwaita look is used.
 ### Installer
 
 ```bash
-v=0.7.1   # the newest release: https://github.com/dMopp/umbrielmod/releases/latest
+v=0.8.0   # the newest release: https://github.com/dMopp/umbrielmod/releases/latest
 curl -sSL "https://raw.githubusercontent.com/dMopp/umbrielmod/v$v/install.sh" | bash
 ```
 
@@ -236,7 +236,7 @@ which shows the tags as *Verified*). To check a tag before running anything
 from it:
 
 ```bash
-v=0.7.1   # the newest release (signed from 0.6.1 on)
+v=0.8.0   # the newest release (signed from 0.6.1 on)
 git clone --quiet --depth 1 --branch "v$v" https://github.com/dMopp/umbrielmod.git "umbrielmod-v$v"
 cd "umbrielmod-v$v"
 git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag "v$v"
