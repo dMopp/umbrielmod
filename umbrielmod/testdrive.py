@@ -1210,7 +1210,7 @@ def user_name(uid: int | None = None) -> str:
 
 
 def session_entry_name(build: Build) -> str:
-    """What the login screen lists: ``Umbriel (test: PR #753 1a2b3c4, dquolke)``;
+    """What the login screen lists: ``Umbriel (test: PR #753 1a2b3c4, alex)``;
     the user's name, since every user's entries appear on the shared login screen."""
     if build.kind == "pr":
         what = f"PR #{build.ref} {build.sha[:7]}"
