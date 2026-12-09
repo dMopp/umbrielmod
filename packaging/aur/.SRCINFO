@@ -1,6 +1,6 @@
 pkgbase = umbrielmod
 	pkgdesc = GTK4/libadwaita configuration editor for the Umbriel Wayland compositor
-	pkgver = 0.7.0
+	pkgver = 0.7.1
 	pkgrel = 1
 	url = https://github.com/dMopp/umbrielmod
 	arch = any
@@ -24,7 +24,7 @@ pkgbase = umbrielmod
 	depends = python-tomlkit
 	depends = umbriel
 	optdepends = gtksourceview5: syntax highlighting and line numbers in the raw editor
-	source = umbrielmod::git+https://github.com/dMopp/umbrielmod.git#tag=v0.7.0
+	source = umbrielmod::git+https://github.com/dMopp/umbrielmod.git#tag=v0.7.1
 	source = allowed_signers
 	sha256sums = SKIP
 	sha256sums = 37e1bad2e4c140c3646df39fb722190cf7dda403f8d2e42342f783e9d9051eb6

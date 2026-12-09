@@ -110,6 +110,9 @@
 
   <!-- tools/release.sh adds the new release at the top -->
   <releases>
+    <release version="0.7.1" date="2026-12-09">
+      <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.7.1</url>
+    </release>
     <release version="0.7.0" date="2026-12-05">
       <url type="details">https://github.com/dMopp/umbrielmod/releases/tag/v0.7.0</url>
     </release>

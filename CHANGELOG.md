@@ -10,6 +10,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-09
+
 ### Fixed
 
 - UmbrielMod no longer crashes at startup when Umbriel's schema reports no
@@ -467,7 +469,8 @@ that section into the next version.
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/dMopp/umbrielmod/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/dMopp/umbrielmod/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/dMopp/umbrielmod/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/dMopp/umbrielmod/compare/v0.5.2...v0.6.0
