@@ -96,6 +96,10 @@ that section into the next version.
   *Remove key* (one undo step, written when saving). A rule with such a key
   also carries the warning marker, and so do read-only entries from included
   files.
+- UmbrielMod no longer crashes at startup when Umbriel's schema reports no
+  revision: `"revision": null`, as packaged Umbriel builds built without git
+  metadata report, was passed on as `None` instead of the empty string and
+  crashed the loading of the option descriptions with a `TypeError`.
 
 ## [0.7.0] - 2026-12-05
 

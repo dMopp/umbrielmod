@@ -41,7 +41,7 @@ class Option:
 class Schema:
     def __init__(self, data: dict):
         self.version = data.get("version", "")
-        self.revision = data.get("revision", "")
+        self.revision = data.get("revision") or ""
         self.options: dict[str, Option] = {}
         for raw in data["options"]:
             self.options[raw["path"]] = Option(
