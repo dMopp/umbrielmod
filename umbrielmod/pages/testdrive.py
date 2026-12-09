@@ -561,7 +561,8 @@ class TestDrivePage(Adw.PreferencesPage):
             if any(p.found for p in missing.problems):
                 body += "\n\n" + _("A package that is installed but too old needs a system update.")
         if unknown:
-            body += "\n\n" + _("No package is known for: {names}").format(names=", ".join(unknown))
+            body += "\n\n" + _("No package is known for: {names}").format(
+                names=", ".join(n if source.valid_name(n) else repr(n) for n in unknown))
         responses = [("cancel", _("Cancel"))]
         if missing.distro is not None and pkgs:
             responses.append(("install", _("Install and build")))

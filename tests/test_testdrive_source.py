@@ -126,6 +126,48 @@ def test_meson_requirements_of_the_real_upstream_layout():
     assert not {"jemalloc", "libudev", "lcms2", "xcb-render", "xcb-xfixes", "tracy", "git"} & set(names)
 
 
+BAD_NAMES = ["*", "-x", "a b", "foo)"]
+
+
+def test_meson_requirements_with_names_that_are_no_names(tmp_path):
+    """meson.build is foreign code: a name that is no module or program name is
+    kept (to be shown) but marked, never checked and never installed."""
+    calls = "".join(f"dependency({n!r})\nfind_program({n!r})\n" for n in BAD_NAMES)
+    root = tree(tmp_path, **{"meson.build": "project('x', 'c')\n" + calls
+                             + "dependency('ok-1.0+x_y')\nfind_program('-y', 'good')\n"})
+    reqs = source.meson_requirements(root)
+    assert sorted(r.name for r in reqs if r.kind == "invalid") == sorted(BAD_NAMES)
+    by_name = {(r.kind, r.name): r for r in reqs}
+    assert ("module", "ok-1.0+x_y") in by_name
+    assert by_name[("program", "good")].names == ("good",)  # the invalid alternative is dropped
+    assert not any(r.kind in ("module", "program") and not source.valid_name(r.name) for r in reqs)
+
+
+@pytest.mark.parametrize("name, ok", [(n, False) for n in BAD_NAMES] + [
+    ("", False), (".hidden", False), ("a;b", False), ("$(x)", False), ("a\nb", False),
+    ("wlroots-0.20", True), ("libeis-1.0", True), ("c++", True), ("nlohmann_json", True), ("Qt6Core", True)])
+def test_valid_name(name, ok):
+    assert source.valid_name(name) is ok
+
+
+def test_names_that_are_no_names_are_never_checked_or_installed():
+    calls = []
+
+    def run(argv, **kw):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "1.0\n", "")
+
+    reqs = [Requirement((n,), kind) for n in BAD_NAMES for kind in ("module", "program", "invalid")]
+    problems = source.check(reqs, run=run, which=lambda n: f"/usr/bin/{n}")
+    assert problems == [Problem(r) for r in reqs] and calls == []
+    for distro in (ARCH, FEDORA, SUSE):
+        pkgs, unknown = source.packages(distro, problems + [Problem(Requirement(("wlroots-0.20",), "module"))])
+        assert len(pkgs) == 1 and not any(n in p for p in pkgs for n in BAD_NAMES), pkgs
+        assert unknown == [r.name for r in reqs]
+    assert Problem(Requirement(("a b",), "invalid")).text() == "'a b': unknown name, not installed"
+    assert Problem(Requirement(("foo)",), "module")).text() == "'foo)': unknown name, not installed"
+
+
 def test_has_option(tmp_path):
     root = tree(tmp_path, **{"meson_options.txt": "option('tests', type: 'feature')\n# option('gone', ...)\n"})
     assert source.has_option(root, "tests") and not source.has_option(root, "gone")
@@ -497,7 +539,7 @@ def test_session_entry_add_and_remove(tmp_path, monkeypatch, fake_meson, session
     path = testdrive.add_session_entry(build)
     assert path == sessions / f"umbriel-test-{os.getuid()}-{build.id}.desktop"
     text = path.read_text()
-    assert "Name=Umbriel (test: PR #753 0123456)\n" in text
+    assert f"Name=Umbriel (test: PR #753 0123456, {testdrive.user_name()})\n" in text
     assert f"Exec={build.start_script}\n" in text and "DesktopNames=Umbriel\n" in text
     assert oct(path.stat().st_mode & 0o777) == "0o644"
     assert testdrive.has_session_entry(build) and testdrive.get_build(build.id).session_entry == str(path)

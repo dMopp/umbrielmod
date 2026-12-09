@@ -278,11 +278,11 @@ msgstr ""
 #: umbrielmod/pages/shaders.py:190
 #: umbrielmod/pages/shaders.py:242
 #: umbrielmod/pages/shaders.py:518
-#: umbrielmod/pages/testdrive.py:565
+#: umbrielmod/pages/testdrive.py:566
 #: umbrielmod/pages/testdrive.py:236
 #: umbrielmod/pages/testdrive.py:475
-#: umbrielmod/pages/testdrive.py:722
-#: umbrielmod/pages/testdrive.py:747
+#: umbrielmod/pages/testdrive.py:723
+#: umbrielmod/pages/testdrive.py:748
 #: umbrielmod/window.py:1049
 #: umbrielmod/window.py:1477
 #: umbrielmod/window.py:868
@@ -1014,7 +1014,7 @@ msgstr ""
 
 #: umbrielmod/pages/schema_page.py:168
 #: umbrielmod/pages/schema_page.py:392
-#: umbrielmod/pages/testdrive.py:747
+#: umbrielmod/pages/testdrive.py:748
 msgid "Add"
 msgstr ""
 
@@ -1410,11 +1410,11 @@ msgstr ""
 msgid "A build dependency is missing or too old for this commit. Nothing was built."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:573
+#: umbrielmod/pages/testdrive.py:574
 msgid "Missing build dependencies"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:715
+#: umbrielmod/pages/testdrive.py:716
 msgid "Deletes the build, its configuration copy and its log."
 msgstr ""
 
@@ -1526,7 +1526,7 @@ msgid "Login screen entries without a build"
 msgstr ""
 
 #: umbrielmod/pages/testdrive.py:212
-#: umbrielmod/pages/testdrive.py:630
+#: umbrielmod/pages/testdrive.py:631
 msgid "Remove…"
 msgstr ""
 
@@ -1550,7 +1550,7 @@ msgstr ""
 
 #: umbrielmod/pages/testdrive.py:346
 #: umbrielmod/pages/testdrive.py:236
-#: umbrielmod/pages/testdrive.py:722
+#: umbrielmod/pages/testdrive.py:723
 #: umbrielmod/widgets.py:986
 msgid "Remove"
 msgstr ""
@@ -1567,19 +1567,19 @@ msgstr ""
 msgid "Install them with your package manager, then build again."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:717
+#: umbrielmod/pages/testdrive.py:718
 msgid "Its login screen entry is removed too; that needs your password."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:719
+#: umbrielmod/pages/testdrive.py:720
 msgid "Nix frees the space at its next garbage collection (nix-collect-garbage)."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:768
+#: umbrielmod/pages/testdrive.py:769
 msgid "No log yet."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:781
+#: umbrielmod/pages/testdrive.py:782
 msgid "NixOS builds its session list from the system configuration, so UmbrielMod cannot add an entry. To pick this build in the login manager, add it to your configuration as below and rebuild. It stays pinned to this commit; remove it from the configuration when you are done."
 msgstr ""
 
@@ -1632,7 +1632,7 @@ msgid "Edit for this build"
 msgstr ""
 
 #: umbrielmod/pages/testdrive.py:332
-#: umbrielmod/pages/testdrive.py:790
+#: umbrielmod/pages/testdrive.py:791
 msgid "Session entry for NixOS"
 msgstr ""
 
@@ -1676,47 +1676,47 @@ msgstr ""
 msgid "{n} build dependencies are missing or too old for this commit. Nothing was built."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:567
+#: umbrielmod/pages/testdrive.py:568
 msgid "Install and build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:578
+#: umbrielmod/pages/testdrive.py:579
 msgid "Installing packages with {manager}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:583
+#: umbrielmod/pages/testdrive.py:584
 msgid "Could not install the packages"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:593
+#: umbrielmod/pages/testdrive.py:594
 msgid "Building {build}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:627
+#: umbrielmod/pages/testdrive.py:628
 msgid "{build} is built. Remove the older build {old}?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:629
+#: umbrielmod/pages/testdrive.py:630
 msgid "{build} is built. Remove the {n} older builds of it?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:669
+#: umbrielmod/pages/testdrive.py:670
 msgid "Checking the configuration copy with {build}…"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:673
+#: umbrielmod/pages/testdrive.py:674
 msgid "Could not check the configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:721
+#: umbrielmod/pages/testdrive.py:722
 msgid "Remove {build}?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:742
+#: umbrielmod/pages/testdrive.py:743
 msgid "Add {build} to the login screen?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:743
+#: umbrielmod/pages/testdrive.py:744
 msgid "Your login screen then offers “{name}” as a session. It runs the start script of this build, like a TTY: its configuration copy, the autostart programs chosen for it and UmbrielMod. Your default session stays as it is. Writing the entry needs your password; removing the build removes it too."
 msgstr ""
 
@@ -1781,17 +1781,17 @@ msgstr ""
 msgid "No package is known for: {names}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:684
+#: umbrielmod/pages/testdrive.py:685
 msgid "Checked: {path}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:684
+#: umbrielmod/pages/testdrive.py:685
 #: umbrielmod/window.py:731
 msgid "Close"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:764
-#: umbrielmod/pages/testdrive.py:773
+#: umbrielmod/pages/testdrive.py:765
+#: umbrielmod/pages/testdrive.py:774
 msgid "Build log of {build}"
 msgstr ""
 
@@ -1807,31 +1807,31 @@ msgstr ""
 msgid "UmbrielMod can install them with {manager} (it asks for your password), or run the command below in a terminal and build again."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:677
+#: umbrielmod/pages/testdrive.py:678
 msgid "{build} accepts the configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:679
+#: umbrielmod/pages/testdrive.py:680
 msgid "{build} accepts the configuration, with warnings"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:682
+#: umbrielmod/pages/testdrive.py:683
 msgid "{build} rejects the configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:705
+#: umbrielmod/pages/testdrive.py:706
 msgid "{build} removed"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:708
+#: umbrielmod/pages/testdrive.py:709
 msgid "Could not remove {build}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:753
+#: umbrielmod/pages/testdrive.py:754
 msgid "Could not remove {build} from the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:756
+#: umbrielmod/pages/testdrive.py:757
 msgid "{build} removed from the login screen"
 msgstr ""
 
@@ -1843,23 +1843,23 @@ msgstr ""
 msgid "It runs: {command}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:733
+#: umbrielmod/pages/testdrive.py:734
 msgid "Could not add {build} to the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:736
+#: umbrielmod/pages/testdrive.py:737
 msgid "“{name}” is on the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:618
+#: umbrielmod/pages/testdrive.py:619
 msgid "{build} is built"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:618
+#: umbrielmod/pages/testdrive.py:619
 msgid "Building {build} failed – see its log"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:619
+#: umbrielmod/pages/testdrive.py:620
 msgid "Build of {build} cancelled"
 msgstr ""
 
@@ -1911,199 +1911,207 @@ msgstr ""
 msgid "Animation"
 msgstr ""
 
-#: umbrielmod/testdrive.py:469
+#: umbrielmod/testdrive.py:473
 msgid "The UmbrielMod that wrote this script is gone:"
 msgstr ""
 
-#: umbrielmod/testdrive.py:470
+#: umbrielmod/testdrive.py:474
 msgid "Open Umbriel Test Drive in the UmbrielMod to use; it writes this script again."
 msgstr ""
 
-#: umbrielmod/testdrive.py:133
+#: umbrielmod/testdrive.py:134
 msgid "Enter a pull request number, a branch or a commit."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1202
-msgid "Umbriel (test: {build})"
+#: umbrielmod/testdrive.py:1221
+msgid "Umbriel (test: {build}, {user})"
 msgstr ""
 
-#: umbrielmod/testdrive.py:116
+#: umbrielmod/testdrive.py:117
 msgid "Commit {sha}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:150
+#: umbrielmod/testdrive.py:151
 msgid "“{text}” is neither a pull request, a commit nor a branch name."
 msgstr ""
 
-#: umbrielmod/testdrive.py:210
+#: umbrielmod/testdrive.py:211
 msgid "Commit {sha} could not be found. Enter the full commit SHA."
 msgstr ""
 
-#: umbrielmod/testdrive.py:692
+#: umbrielmod/testdrive.py:471
+msgid "This test build belongs to {user} (uid {uid}); only that user can start it."
+msgstr ""
+
+#: umbrielmod/testdrive.py:700
 msgid "Checking the build dependencies"
 msgstr ""
 
-#: umbrielmod/testdrive.py:113
+#: umbrielmod/testdrive.py:114
 msgid "Pull request #{number}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:115
+#: umbrielmod/testdrive.py:116
 msgid "Branch {name}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:161
-#: umbrielmod/testdrive.py:159
+#: umbrielmod/testdrive.py:162
+#: umbrielmod/testdrive.py:160
 msgid "Could not reach {url}: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:374
+#: umbrielmod/testdrive.py:375
 msgid "PR #{number} ({sha})"
 msgstr ""
 
-#: umbrielmod/testdrive.py:664
+#: umbrielmod/testdrive.py:672
 msgid "Missing build dependencies:"
 msgstr ""
 
-#: umbrielmod/testdrive.py:696
+#: umbrielmod/testdrive.py:704
 msgid "Copying your configuration for {build}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:722
-#: umbrielmod/testdrive.py:754
+#: umbrielmod/testdrive.py:730
+#: umbrielmod/testdrive.py:762
 msgid "Cannot write {path}."
 msgstr ""
 
-#: umbrielmod/testdrive.py:764
+#: umbrielmod/testdrive.py:772
 msgid "{build} is being built – cancel the build first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:769
+#: umbrielmod/testdrive.py:777
 msgid "UmbrielMod is editing for {build} – switch back to the system Umbriel first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1027
+#: umbrielmod/testdrive.py:1035
 msgid "This test session's build cannot be read: {path}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1029
+#: umbrielmod/testdrive.py:1037
 msgid "{build} is not built or its configuration copy is missing: {path}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1208
+#: umbrielmod/testdrive.py:1227
 msgid "Umbriel Test Drive build {id} (commit {sha}), written by UmbrielMod"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1222
-#: umbrielmod/testdrive.py:751
+#: umbrielmod/testdrive.py:1241
+#: umbrielmod/testdrive.py:759
 msgid "{build} is not built."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1293
+#: umbrielmod/testdrive.py:1312
 msgid "The pull request was merged."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1295
+#: umbrielmod/testdrive.py:1314
 msgid "The pull request was closed without merging."
 msgstr ""
 
-#: umbrielmod/testdrive.py:142
+#: umbrielmod/testdrive.py:143
 msgid "“{text}” is not a valid branch name."
 msgstr ""
 
-#: umbrielmod/testdrive.py:192
+#: umbrielmod/testdrive.py:193
 msgid "Pull request #{number} does not exist upstream."
 msgstr ""
 
-#: umbrielmod/testdrive.py:198
+#: umbrielmod/testdrive.py:199
 msgid "Branch “{name}” does not exist upstream."
 msgstr ""
 
-#: umbrielmod/testdrive.py:690
+#: umbrielmod/testdrive.py:698
 msgid "Fetching the source of {build}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:767
+#: umbrielmod/testdrive.py:775
 msgid "This test session runs {build}; remove it from your normal session."
 msgstr ""
 
-#: umbrielmod/testdrive.py:647
+#: umbrielmod/testdrive.py:655
 msgid "{build} is already built – remove it first to build it again."
 msgstr ""
 
-#: umbrielmod/testdrive.py:649
+#: umbrielmod/testdrive.py:657
 msgid "{build} is being built already."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1288
+#: umbrielmod/testdrive.py:1307
 msgid "The pull request has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1290
+#: umbrielmod/testdrive.py:1309
 msgid "The branch has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1292
+#: umbrielmod/testdrive.py:1311
 msgid "The pull request was merged into {branch}; its changes are in {branch} now."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1091
+#: umbrielmod/testdrive.py:1099
 msgid "Could not start nix: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1123
+#: umbrielmod/testdrive.py:1131
 msgid "Cancelled."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1090
+#: umbrielmod/testdrive.py:1098
 msgid "Could not start the build: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:580
+#: umbrielmod/testdrive_source.py:607
 msgid "git archive failed."
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:676
+#: umbrielmod/testdrive_source.py:703
 msgid "Not authorized – the login screen was not changed."
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:390
+#: umbrielmod/testdrive_source.py:409
 msgid "{name}: not installed"
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:386
+#: umbrielmod/testdrive_source.py:403
+msgid "{name}: unknown name, not installed"
+msgstr ""
+
+#: umbrielmod/testdrive_source.py:405
 msgid "{name}: {found} installed, needs {versions}"
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:389
+#: umbrielmod/testdrive_source.py:408
 msgid "{name} ({versions}): not installed"
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:524
+#: umbrielmod/testdrive_source.py:551
 msgid "Not authorized – nothing was installed."
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:526
+#: umbrielmod/testdrive_source.py:553
 msgid "Installing the packages failed:"
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:542
+#: umbrielmod/testdrive_source.py:569
 msgid "git {command} failed."
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:521
-#: umbrielmod/testdrive_source.py:674
+#: umbrielmod/testdrive_source.py:548
+#: umbrielmod/testdrive_source.py:701
 msgid "Could not run {command}: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:540
+#: umbrielmod/testdrive_source.py:567
 msgid "Could not run git: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:575
+#: umbrielmod/testdrive_source.py:602
 msgid "Could not unpack commit {sha}: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive_source.py:679
+#: umbrielmod/testdrive_source.py:706
 msgid "{command} failed ({code})."
 msgstr ""
 

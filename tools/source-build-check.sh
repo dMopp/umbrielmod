@@ -15,11 +15,15 @@ if [ "${1:-}" = --inside ]; then  # in the container, as root
     *) zypper -n -q install python3 python3-tomlkit git shadow util-linux >/dev/null ;;
   esac
   useradd -m tester
+  useradd -m other  # a second user: the start script must refuse to run for it
   # shellcheck disable=SC2016  # expanded by the shell su starts, with the variables it inherits
-  step() { STEP=$1 su tester -s /bin/sh -c 'cd && exec python3 /src/tools/source-build-check.py "$STEP" "$REF"'; }
+  step() { STEP=$1 su tester -s /bin/sh -c 'cd && exec python3 /src/tools/source-build-check.py "$STEP" ${REF:+"$REF"}'; }
   step check
   python3 /src/tools/source-build-check.py install
   step build
+  chmod o+x /home/tester  # the second user may reach the script; it is the script that refuses
+  python3 /src/tools/source-build-check.py foreign
+  step remove
   exit 0
 fi
 

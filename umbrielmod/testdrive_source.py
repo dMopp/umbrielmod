@@ -108,7 +108,7 @@ SUPPORTED = "Arch Linux, Fedora, openSUSE Tumbleweed, openSUSE Slowroll"
 @dataclass(frozen=True)
 class Requirement:
     names: tuple[str, ...]  # a pkg-config module, or a program and its alternatives
-    kind: str  # "module" or "program"
+    kind: str  # "module", "program", or "invalid" (a name that is no package or program name)
     versions: tuple[str, ...] = ()  # meson constraints such as ">=1.29"
 
     @property
@@ -117,6 +117,17 @@ class Requirement:
 
     def text(self) -> str:
         return f"{self.name} ({', '.join(self.versions)})" if self.versions else self.name
+
+
+# what a pkg-config module or program may be called: meson.build is foreign
+# code, and these names end up in a package manager's command line
+_VALID_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
+
+
+def valid_name(name: str) -> bool:
+    """``name`` may be a module or program name (no option such as ``-x``, no
+    pattern such as ``*``, no blank, no shell character)."""
+    return _VALID_NAME.fullmatch(name) is not None
 
 
 # always needed, whatever meson.build says: the tools around it
@@ -280,11 +291,15 @@ def meson_requirements(tree: Path) -> list[Requirement]:
     """What the ``meson.build`` files of ``tree`` require: ``dependency()`` with
     their version constraints, ``find_program()`` of programs on ``PATH``, and
     meson itself (``meson_version:``), following ``subdir()``. Optional ones
-    (``required:`` other than true) and those only used for tests are left out."""
+    (``required:`` other than true) and those only used for tests are left out.
+    A name that cannot be a module or program (:func:`valid_name`) comes back
+    as an ``"invalid"`` requirement: never checked, never installed, but shown."""
     found: dict[tuple[str, str], Requirement] = {}
     seen: set[Path] = set()
 
     def add(req: Requirement) -> None:
+        if req.kind != "invalid" and not valid_name(req.name):
+            req = Requirement(req.names[:1], "invalid")
         key = (req.kind, req.name)
         old = found.get(key)
         found[key] = req if old is None else Requirement(old.names, old.kind,
@@ -323,7 +338,9 @@ def meson_requirements(tree: Path) -> list[Requirement]:
             else:  # find_program: programs on PATH, not scripts of the tree
                 names = tuple(p for p in positional if p and "/" not in p and not p.endswith((".sh", ".py")))
                 if names and len(names) == len(positional):
-                    add(Requirement(names, "program", _strings(kw.get("version", ""))))
+                    valid = tuple(n for n in names if valid_name(n))  # an invalid alternative is dropped
+                    add(Requirement(valid, "program", _strings(kw.get("version", ""))) if valid
+                        else Requirement(names[:1], "invalid"))
 
     visit(tree)
     if ("program", "meson") not in found:
@@ -382,6 +399,8 @@ class Problem:
 
     def text(self) -> str:
         req = self.requirement
+        if req.kind == "invalid" or not valid_name(req.name):
+            return _("{name}: unknown name, not installed").format(name=repr(req.name))
         if self.found:
             return _("{name}: {found} installed, needs {versions}").format(
                 name=req.name, found=self.found, versions=", ".join(req.versions))
@@ -410,6 +429,9 @@ def check(requirements: Iterable[Requirement], *, run: Run | None = None,
     problems = []
     pkg_config = which("pkg-config") or which("pkgconf")
     for req in requirements:
+        if req.kind == "invalid" or not valid_name(req.name):
+            problems.append(Problem(req))  # never passed to which or pkg-config
+            continue
         if req.kind == "program":
             path = next((p for p in map(which, req.names) if p), None)
             if path is None:
@@ -480,11 +502,15 @@ PROGRAMS = {
 def packages(distro: Distro, problems: Iterable[Problem]) -> tuple[list[str], list[str]]:
     """``(packages to install, names without a known package)``. dnf and zypper
     install pkg-config modules by what they provide (``pkgconfig(name)``), so
-    nothing has to be mapped there; pacman needs the table above."""
+    nothing has to be mapped there; pacman needs the table above. A name that
+    is no valid module or program name is never installed: it goes to the
+    unknown ones."""
     pkgs, unknown = [], []
     for problem in problems:
         req = problem.requirement
-        if req.kind == "module":
+        if req.kind == "invalid" or not valid_name(req.name):
+            pkg = None
+        elif req.kind == "module":
             pkg = _pacman_package(req.name) if distro.manager == "pacman" else f"pkgconfig({req.name})"
         else:
             pkg = PROGRAMS[distro.manager].get(req.name)

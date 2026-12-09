@@ -2186,7 +2186,7 @@ def check_test_drive_source(work: Path) -> None:
          and r.get_title() == "Add to the login screen…").emit("activated")
     entry = sessions / f"umbriel-test-{os.getuid()}-{ok.id}.desktop"
     wait_for(lambda: entry.is_file() and not errors)
-    assert asked[-1][0] == "Add PR #753 (0123456) to the login screen?" and "Umbriel (test: PR #753 0123456)" in asked[-1][1]
+    assert asked[-1][0] == "Add PR #753 (0123456) to the login screen?" and f"Umbriel (test: PR #753 0123456, {testdrive.user_name()})" in asked[-1][1]
     assert f"Exec={ok.start_script}\n" in entry.read_text()
     wait_for(lambda: any(isinstance(r, Adw.ButtonRow) and r.get_title() == "Remove from the login screen"
                          for row in page._build_rows for r in descendants(row)))

@@ -44,6 +44,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import os
+import pwd
 import re
 import shlex
 import shutil
@@ -466,12 +467,19 @@ class Build:
         shim = ("#!/bin/sh\n"
                 "# Umbriel Test Drive: the UmbrielMod that wrote ../start, for its test session.\n"
                 f'exec {launch.command()} "$@"\n')
+        uid = os.getuid()
+        foreign = _("This test build belongs to {user} (uid {uid}); only that user can start it.").format(
+            user=user_name(uid), uid=uid)
         gone = _("The UmbrielMod that wrote this script is gone:")
         again = _("Open Umbriel Test Drive in the UmbrielMod to use; it writes this script again.")
         text = (f"#!/bin/sh\n"
                 f"# Umbriel Test Drive: starts build {self.id} (commit {self.sha}) on its configuration copy,\n"
                 f"# with its own state, log and D-Bus session, the autostart entries chosen for it\n"
                 f"# and UmbrielMod editing for it. Run it from a free text console.\n"
+                f'if [ "$(id -u)" != "{uid}" ]; then  # its build, copy and state belong to that user\n'
+                f"  printf '%s\\n' {shlex.quote(foreign)} >&2\n"
+                f"  exit 1\n"
+                f"fi\n"
                 f"for need in {' '.join(shlex.quote(n) for n in (*launch.needs, str(self.shim)))}; do\n"
                 f'  if [ ! -e "$need" ]; then\n'
                 f"    printf '%s %s\\n%s\\n' {shlex.quote(gone)} \"$need\" {shlex.quote(again)} >&2\n"
@@ -1191,15 +1199,26 @@ def session_entries_supported() -> bool:
     return not is_nixos()
 
 
+def user_name(uid: int | None = None) -> str:
+    """The login name of ``uid`` (this user by default); the number when the
+    system does not know it."""
+    uid = os.getuid() if uid is None else uid
+    try:
+        return pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return str(uid)
+
+
 def session_entry_name(build: Build) -> str:
-    """What the login screen lists: ``Umbriel (test: PR #753 1a2b3c4)``."""
+    """What the login screen lists: ``Umbriel (test: PR #753 1a2b3c4, dquolke)``;
+    the user's name, since every user's entries appear on the shared login screen."""
     if build.kind == "pr":
         what = f"PR #{build.ref} {build.sha[:7]}"
     elif build.kind == "branch":
         what = f"{build.ref} {build.sha[:7]}"
     else:
         what = build.sha[:7]
-    return _("Umbriel (test: {build})").format(build=what)
+    return _("Umbriel (test: {build}, {user})").format(build=what, user=user_name())
 
 
 def session_entry_text(build: Build) -> str:

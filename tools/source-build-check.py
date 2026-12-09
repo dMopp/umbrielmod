@@ -3,18 +3,22 @@ distribution container by tools/source-build-check.sh (never on the host).
 
     python3 source-build-check.py check <ref>   # as the user: what is missing
     python3 source-build-check.py install       # as root: install it
-    python3 source-build-check.py build <ref>   # as the user: build, check, entry, remove
+    python3 source-build-check.py build <ref>   # as the user: build, check, entry
+    python3 source-build-check.py foreign       # as root: a second user runs the start script
+    python3 source-build-check.py remove        # as the user: remove the build and its entry
 
 Only the backend is used (no GTK); the steps are the page's: resolve, prepare
 (fetch, check), build, validate the copy, write the start script, add and
 remove the login-screen entry (into a directory of the user, not
-/usr/share/wayland-sessions), remove the build.
+/usr/share/wayland-sessions), let a second user try the start script (it
+must refuse), remove the build.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -25,6 +29,7 @@ from umbrielmod import testdrive  # noqa: E402
 from umbrielmod import testdrive_source as source  # noqa: E402
 
 PACKAGES = Path("/tmp/umbrielmod-packages.json")
+BUILT = Path("/tmp/umbrielmod-build.json")  # the build step's build, for the next steps
 
 
 def config() -> Path:
@@ -89,15 +94,43 @@ def build(text: str) -> None:
     assert result.ok
     assert b.write_start_script() and os.access(b.start_script, os.X_OK)
     print("== start script runs: " + b.start_command())
-    source.SESSIONS_DIR = Path.home() / "wayland-sessions"  # not /usr/share: no pkexec in a container
+    head = b.start_script.read_text().splitlines()[:8]
+    print(f"== start script of {testdrive.user_name()} (uid {os.getuid()}), its first lines:")
+    print("\n".join("   | " + line for line in head))
+    source.SESSIONS_DIR = sessions()
     source.SESSIONS_DIR.mkdir()
     entry = testdrive.add_session_entry(b)
     print(f"== login-screen entry {entry.name}:\n" + entry.read_text())
     assert testdrive.has_session_entry(b) and not testdrive.orphaned_entries()
+    assert f", {testdrive.user_name()})" in entry.read_text()
+    BUILT.write_text(json.dumps({"id": b.id, "start": str(b.start_script), "entry": str(entry)}))
+
+
+def sessions() -> Path:
+    return Path.home() / "wayland-sessions"  # not /usr/share: no pkexec in a container
+
+
+def foreign() -> None:
+    """As root: the second user ``other`` runs the first user's start script."""
+    start = json.loads(BUILT.read_text())["start"]
+    proc = subprocess.run(["su", "other", "-s", "/bin/sh", "-c", f"id -un; id -u; exec {shlex.quote(start)}"],
+                          capture_output=True, text=True, timeout=60)
+    print(f"== as the second user: {start}")
+    print("\n".join("   | " + line for line in (proc.stdout + proc.stderr).splitlines()))
+    print(f"== exit status {proc.returncode}")
+    assert proc.returncode == 1 and "only that user can start it" in proc.stderr, proc
+
+
+def remove() -> None:
+    built = json.loads(BUILT.read_text())
+    source.SESSIONS_DIR = sessions()
+    b = testdrive.get_build(built["id"])
+    entry = Path(built["entry"])
     testdrive.remove_build(b)
     assert not entry.exists() and not b.path.exists()
     print("== removed: build directory and its entry are gone; orphaned entries:", testdrive.orphaned_entries())
 
 
 if __name__ == "__main__":
-    {"check": check, "install": install, "build": build}[sys.argv[1]](*sys.argv[2:])
+    steps = {"check": check, "install": install, "build": build, "foreign": foreign, "remove": remove}
+    steps[sys.argv[1]](*sys.argv[2:])
