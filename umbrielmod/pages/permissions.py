@@ -63,9 +63,9 @@ class PermissionsPage(Gtk.Box):
     def _empty(group: Adw.PreferencesGroup, text: str) -> None:
         group.add(Adw.ActionRow(title=esc(text), css_classes=["dim-label"]))
 
-    def _revoke_button(self, label: str, tooltip: str, callback: Callable[[], None], *, pill: bool = False) -> Gtk.Button:
-        btn = Gtk.Button(label=label, valign=Gtk.Align.CENTER, tooltip_text=tooltip,
-                         css_classes=["destructive-action"] if pill else ["flat", "error"])
+    @staticmethod
+    def _revoke_button(label: str, tooltip: str, callback: Callable[[], None]) -> Gtk.Button:
+        btn = Gtk.Button(label=label, valign=Gtk.Align.CENTER, tooltip_text=tooltip, css_classes=["flat", "error"])
         btn.connect("clicked", lambda *_a: callback())
         return btn
 
@@ -83,9 +83,6 @@ class PermissionsPage(Gtk.Box):
         if not apps:
             self._empty(g, _("No application has asked for global shortcuts"))
             return g
-        g.set_header_suffix(self._revoke_button(
-            _("Revoke all…"), _("Forget the approval of every application"),
-            lambda: self._confirm_shortcuts(shortcuts.ALL), pill=True))
         for app in apps:
             n = len(app.shortcuts)
             parts = [_("1 shortcut") if n == 1 else _("{n} shortcuts").format(n=n),
@@ -101,6 +98,9 @@ class PermissionsPage(Gtk.Box):
             row.revoke_button = btn
             row.application = app.application
             g.add(row)
+        if len(apps) > 1:
+            g.add(self._all_row(_("Forget the approval of every application"),
+                                lambda: self._confirm_shortcuts(shortcuts.ALL)))
         return g
 
     def _capture_group(self, answer: shortcuts.Answer) -> Adw.PreferencesGroup:
@@ -129,13 +129,15 @@ class PermissionsPage(Gtk.Box):
             row.grant_id = grant.id
             g.add(row)
         if len(grants) > 1:
-            g.add(self._all_capture_row())
+            g.add(self._all_row(_("Forget every permission and stop all captures"), lambda: self._confirm_capture(None)))
         return g
 
-    def _all_capture_row(self) -> Adw.ButtonRow:
-        row = Adw.ButtonRow(title=_("Revoke all…"))
+    @staticmethod
+    def _all_row(tooltip: str, callback: Callable[[], None]) -> Adw.ButtonRow:
+        row = Adw.ButtonRow(title=_("Revoke all…"), tooltip_text=tooltip)
         row.add_css_class("destructive-action")
-        row.connect("activated", lambda *_a: self._confirm_capture(None))
+        row.connect("activated", lambda *_a: callback())
+        row.revoke_all = True
         return row
 
     # ----------------------------------------------------------------- revoking

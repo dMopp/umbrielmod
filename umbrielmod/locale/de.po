@@ -211,7 +211,7 @@ msgstr "Umbriel ignoriert die ganze Regel, solange ihr match einen Schlüssel en
 #: umbrielmod/migrate.py:275
 #: umbrielmod/pages/testdrive.py:268
 #: umbrielmod/pages/testdrive.py:560
-#: umbrielmod/widgets.py:1037
+#: umbrielmod/widgets.py:1045
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -336,7 +336,7 @@ msgstr "Von Umbriel nicht gemeldet – nur in der Konfiguration"
 
 #: umbrielmod/pages/global_shortcuts.py:188
 #: umbrielmod/pages/keybinds.py:384
-#: umbrielmod/pages/permissions.py:145
+#: umbrielmod/pages/permissions.py:147
 #: umbrielmod/pages/raw.py:296
 #: umbrielmod/pages/rules.py:63
 #: umbrielmod/pages/shaders.py:190
@@ -429,7 +429,7 @@ msgid "Remove override"
 msgstr "Festlegung entfernen"
 
 #: umbrielmod/pages/global_shortcuts.py:122
-#: umbrielmod/pages/permissions.py:95
+#: umbrielmod/pages/permissions.py:92
 msgid "(no application ID)"
 msgstr "(keine Anwendungs-ID)"
 
@@ -665,7 +665,7 @@ msgid "(optional)"
 msgstr "(optional)"
 
 #: umbrielmod/pages/keybinds.py:224
-#: umbrielmod/widgets.py:345
+#: umbrielmod/widgets.py:351
 msgid "Overridden by {file}"
 msgstr "Überschrieben von {file}"
 
@@ -749,35 +749,35 @@ msgstr "Umbriel hat die neuen Anzeige-Einstellungen übernommen. Stimmt das Bild
 msgid "This Umbriel cannot list these permissions."
 msgstr "Dieses Umbriel kann diese Berechtigungen nicht auflisten."
 
-#: umbrielmod/pages/permissions.py:146
+#: umbrielmod/pages/permissions.py:148
 msgid "Revoke"
 msgstr "Widerrufen"
 
-#: umbrielmod/pages/permissions.py:161
+#: umbrielmod/pages/permissions.py:163
 msgid "Revoke all global shortcut approvals?"
 msgstr "Alle Freigaben für globale Kürzel widerrufen?"
 
-#: umbrielmod/pages/permissions.py:162
+#: umbrielmod/pages/permissions.py:164
 msgid "Every application's global shortcuts stop working and its sessions close. Applications have to ask again, and you approve them again in Umbriel's prompt."
 msgstr "Die globalen Kürzel aller Anwendungen funktionieren nicht mehr und ihre Sitzungen werden geschlossen. Anwendungen müssen erneut fragen, und du gibst sie in Umbriels Abfrage erneut frei."
 
-#: umbrielmod/pages/permissions.py:164
+#: umbrielmod/pages/permissions.py:166
 msgid "All global shortcut approvals revoked"
 msgstr "Alle Freigaben für globale Kürzel widerrufen"
 
-#: umbrielmod/pages/permissions.py:167
+#: umbrielmod/pages/permissions.py:169
 msgid "Its global shortcuts stop working and its sessions close. When it asks again, you approve it again in Umbriel's prompt. Chords in the configuration stay."
 msgstr "Ihre globalen Kürzel funktionieren nicht mehr und ihre Sitzungen werden geschlossen. Fragt sie erneut, gibst du sie in Umbriels Abfrage erneut frei. Tastenkombinationen in der Konfiguration bleiben."
 
-#: umbrielmod/pages/permissions.py:174
+#: umbrielmod/pages/permissions.py:176
 msgid "Revoke all input capture permissions?"
 msgstr "Alle Berechtigungen zur Eingabeübernahme widerrufen?"
 
-#: umbrielmod/pages/permissions.py:175
+#: umbrielmod/pages/permissions.py:177
 msgid "Every remembered permission is forgotten and running captures stop. Applications have to ask again."
 msgstr "Alle gespeicherten Berechtigungen werden vergessen und laufende Übernahmen enden. Anwendungen müssen erneut fragen."
 
-#: umbrielmod/pages/permissions.py:181
+#: umbrielmod/pages/permissions.py:183
 msgid "The permission is forgotten and its capture stops at once. The application has to ask again."
 msgstr "Die Berechtigung wird vergessen und ihre Übernahme endet sofort. Die Anwendung muss erneut fragen."
 
@@ -794,16 +794,7 @@ msgstr "Anwendungen, deren globale Kürzel du freigegeben hast. Widerrufen beend
 msgid "No application has asked for global shortcuts"
 msgstr "Keine Anwendung hat nach globalen Kürzeln gefragt"
 
-#: umbrielmod/pages/permissions.py:87
-#: umbrielmod/pages/permissions.py:136
-msgid "Revoke all…"
-msgstr "Alle widerrufen…"
-
-#: umbrielmod/pages/permissions.py:87
-msgid "Forget the approval of every application"
-msgstr "Die Freigabe aller Anwendungen vergessen"
-
-#: umbrielmod/pages/permissions.py:98
+#: umbrielmod/pages/permissions.py:95
 #: umbrielmod/pages/permissions.py:125
 msgid "Revoke…"
 msgstr "Widerrufen…"
@@ -829,11 +820,15 @@ msgstr "nichts"
 msgid "Forget this permission and stop its capture"
 msgstr "Diese Berechtigung vergessen und ihre Übernahme beenden"
 
-#: umbrielmod/pages/permissions.py:177
+#: umbrielmod/pages/permissions.py:137
+msgid "Revoke all…"
+msgstr "Alle widerrufen…"
+
+#: umbrielmod/pages/permissions.py:179
 msgid "All input capture permissions revoked"
 msgstr "Alle Berechtigungen zur Eingabeübernahme widerrufen"
 
-#: umbrielmod/pages/permissions.py:179
+#: umbrielmod/pages/permissions.py:181
 #: umbrielmod/pages/permissions.py:123
 msgid "Unnamed application"
 msgstr "Unbenannte Anwendung"
@@ -846,36 +841,44 @@ msgstr "Was das laufende Umbriel Anwendungen erlaubt. Änderungen hier wirken so
 msgid "Umbriel did not answer: {error}"
 msgstr "Umbriel hat nicht geantwortet: {error}"
 
-#: umbrielmod/pages/permissions.py:91
+#: umbrielmod/pages/permissions.py:88
 msgid "1 shortcut"
 msgstr "1 Kürzel"
 
-#: umbrielmod/pages/permissions.py:92
+#: umbrielmod/pages/permissions.py:89
 msgid "running"
 msgstr "läuft"
 
-#: umbrielmod/pages/permissions.py:92
+#: umbrielmod/pages/permissions.py:89
 msgid "remembered"
 msgstr "gespeichert"
 
-#: umbrielmod/pages/permissions.py:94
+#: umbrielmod/pages/permissions.py:91
 #: umbrielmod/shortcuts.py:341
 msgid "waiting for approval"
 msgstr "wartet auf Freigabe"
 
-#: umbrielmod/pages/permissions.py:166
+#: umbrielmod/pages/permissions.py:102
+msgid "Forget the approval of every application"
+msgstr "Die Freigabe aller Anwendungen vergessen"
+
+#: umbrielmod/pages/permissions.py:132
+msgid "Forget every permission and stop all captures"
+msgstr "Alle Berechtigungen vergessen und alle Übernahmen beenden"
+
+#: umbrielmod/pages/permissions.py:168
 msgid "Revoke the global shortcuts of {app}?"
 msgstr "Globale Kürzel von {app} widerrufen?"
 
-#: umbrielmod/pages/permissions.py:169
+#: umbrielmod/pages/permissions.py:171
 msgid "Global shortcuts of {app} revoked"
 msgstr "Globale Kürzel von {app} widerrufen"
 
-#: umbrielmod/pages/permissions.py:180
+#: umbrielmod/pages/permissions.py:182
 msgid "Revoke input capture for {app}?"
 msgstr "Eingabeübernahme für {app} widerrufen?"
 
-#: umbrielmod/pages/permissions.py:98
+#: umbrielmod/pages/permissions.py:95
 msgid "Forget the approval of {app}"
 msgstr "Die Freigabe von {app} vergessen"
 
@@ -883,15 +886,15 @@ msgstr "Die Freigabe von {app} vergessen"
 msgid "ID {id}"
 msgstr "ID {id}"
 
-#: umbrielmod/pages/permissions.py:156
+#: umbrielmod/pages/permissions.py:158
 msgid "Umbriel refused: {error}"
 msgstr "Umbriel hat abgelehnt: {error}"
 
-#: umbrielmod/pages/permissions.py:182
+#: umbrielmod/pages/permissions.py:184
 msgid "Input capture permission of {app} revoked"
 msgstr "Berechtigung zur Eingabeübernahme von {app} widerrufen"
 
-#: umbrielmod/pages/permissions.py:91
+#: umbrielmod/pages/permissions.py:88
 msgid "{n} shortcuts"
 msgstr "{n} Kürzel"
 
@@ -1135,14 +1138,14 @@ msgid "Invalid"
 msgstr "Ungültig"
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:636
-#: umbrielmod/widgets.py:581
+#: umbrielmod/widgets.py:642
+#: umbrielmod/widgets.py:587
 msgid "Error"
 msgstr "Fehler"
 
 #: umbrielmod/pages/raw.py:432
-#: umbrielmod/widgets.py:636
-#: umbrielmod/widgets.py:581
+#: umbrielmod/widgets.py:642
+#: umbrielmod/widgets.py:587
 msgid "Warning"
 msgstr "Warnung"
 
@@ -1379,14 +1382,14 @@ msgid "Show all options"
 msgstr "Alle Optionen zeigen"
 
 #: umbrielmod/pages/schema_page.py:116
-#: umbrielmod/widgets.py:356
-#: umbrielmod/widgets.py:652
+#: umbrielmod/widgets.py:362
+#: umbrielmod/widgets.py:661
 msgid "Edit"
 msgstr "Bearbeiten"
 
 #: umbrielmod/pages/schema_page.py:117
-#: umbrielmod/widgets.py:349
-#: umbrielmod/widgets.py:653
+#: umbrielmod/widgets.py:355
+#: umbrielmod/widgets.py:662
 msgid "Edit {file} in the raw editor"
 msgstr "{file} im Roh-Editor bearbeiten"
 
@@ -2420,56 +2423,60 @@ msgstr "Dieser Installation fehlt die Liste der Release-Signaturschlüssel ({fil
 msgid "The release {tag} is not signed by a trusted key. The update was not installed."
 msgstr "Das Release {tag} ist nicht mit einem vertrauenswürdigen Schlüssel signiert. Das Update wurde nicht installiert."
 
-#: umbrielmod/widgets.py:325
+#: umbrielmod/widgets.py:280
+msgid "Switch"
+msgstr "Umstellen"
+
+#: umbrielmod/widgets.py:331
 msgid "Not saved yet"
 msgstr "Noch nicht gespeichert"
 
-#: umbrielmod/widgets.py:342
+#: umbrielmod/widgets.py:348
 msgid "Included files are applied first and the main file last: a value set in the main file overrides this one."
 msgstr "Eingebundene Dateien werden zuerst angewendet, die Hauptdatei zuletzt: Ein Wert in der Hauptdatei überschreibt diesen."
 
-#: umbrielmod/widgets.py:446
+#: umbrielmod/widgets.py:452
 msgid "Try temporarily"
 msgstr "Vorübergehend ausprobieren"
 
-#: umbrielmod/widgets.py:797
-#: umbrielmod/widgets.py:1001
+#: umbrielmod/widgets.py:805
+#: umbrielmod/widgets.py:1009
 msgid "Reset to default (removes the key)"
 msgstr "Auf Standard zurücksetzen (entfernt den Schlüssel)"
 
-#: umbrielmod/widgets.py:295
+#: umbrielmod/widgets.py:301
 msgid "Umbriel changed the default: now {new}, before {old}"
 msgstr "Umbriel hat den Standardwert geändert: jetzt {new}, vorher {old}"
 
-#: umbrielmod/widgets.py:310
+#: umbrielmod/widgets.py:316
 msgid "Unset"
 msgstr "Aufheben"
 
-#: umbrielmod/widgets.py:310
+#: umbrielmod/widgets.py:316
 msgid "Set with “umbriel config set”, applies until Umbriel exits. Click to unset."
 msgstr "Mit „umbriel config set“ gesetzt, gilt bis Umbriel endet. Klicken zum Aufheben."
 
-#: umbrielmod/widgets.py:326
+#: umbrielmod/widgets.py:332
 msgid "Try"
 msgstr "Ausprobieren"
 
-#: umbrielmod/widgets.py:326
+#: umbrielmod/widgets.py:332
 msgid "Apply this value to the running Umbriel now, without saving it. It stays until you unset it or Umbriel exits."
 msgstr "Diesen Wert sofort im laufenden Umbriel anwenden, ohne ihn zu speichern. Er gilt, bis du ihn aufhebst oder Umbriel beendet wird."
 
-#: umbrielmod/widgets.py:346
+#: umbrielmod/widgets.py:352
 msgid "Umbriel uses the value from that file, which is applied later."
 msgstr "Umbriel nimmt den Wert aus dieser Datei, weil sie später angewendet wird."
 
-#: umbrielmod/widgets.py:896
+#: umbrielmod/widgets.py:904
 msgid "Not set"
 msgstr "Nicht gesetzt"
 
-#: umbrielmod/widgets.py:948
+#: umbrielmod/widgets.py:956
 msgid "TOML value, e.g. \"text\", 1.5, [1, 2] or { a = 1 }"
 msgstr "TOML-Wert, z. B. \"text\", 1.5, [1, 2] oder { a = 1 }"
 
-#: umbrielmod/widgets.py:1043
+#: umbrielmod/widgets.py:1051
 msgid "Add entry"
 msgstr "Eintrag hinzufügen"
 
@@ -2497,40 +2504,40 @@ msgstr "Bézier-Kurve"
 msgid "{message} (in {file})"
 msgstr "{message} (in {file})"
 
-#: umbrielmod/widgets.py:306
+#: umbrielmod/widgets.py:312
 msgid "Temporary: {value}"
 msgstr "Vorübergehend: {value}"
 
-#: umbrielmod/widgets.py:308
+#: umbrielmod/widgets.py:314
 msgid "Temporary ({key})"
 msgstr "Vorübergehend ({key})"
 
-#: umbrielmod/widgets.py:352
+#: umbrielmod/widgets.py:358
 msgid "Set here"
 msgstr "Hier festlegen"
 
-#: umbrielmod/widgets.py:381
+#: umbrielmod/widgets.py:387
 msgid "Takes effect after restarting Umbriel"
 msgstr "Wirkt nach Neustart von Umbriel"
 
-#: umbrielmod/widgets.py:583
+#: umbrielmod/widgets.py:589
 msgid "Show"
 msgstr "Zeigen"
 
-#: umbrielmod/widgets.py:584
+#: umbrielmod/widgets.py:590
 msgid "Go to the option or the line in the raw editor"
 msgstr "Zur Option oder zur Zeile im Roh-Editor springen"
 
-#: umbrielmod/widgets.py:683
+#: umbrielmod/widgets.py:691
 msgid "Problems Umbriel reports"
 msgstr "Von Umbriel gemeldete Probleme"
 
-#: umbrielmod/widgets.py:684
+#: umbrielmod/widgets.py:692
 msgid "These entries have no field on this page. “Edit” opens them in the raw editor."
 msgstr "Für diese Einträge gibt es auf dieser Seite kein Feld. „Bearbeiten“ öffnet sie im Roh-Editor."
 
-#: umbrielmod/widgets.py:992
-#: umbrielmod/widgets.py:1019
+#: umbrielmod/widgets.py:1000
+#: umbrielmod/widgets.py:1027
 msgid "empty"
 msgstr "leer"
 
@@ -2554,52 +2561,52 @@ msgstr "Feder"
 msgid "{message} (in {file}, line {line})"
 msgstr "{message} (in {file}, Zeile {line})"
 
-#: umbrielmod/widgets.py:341
+#: umbrielmod/widgets.py:347
 msgid "Set in {file}"
 msgstr "Festgelegt in {file}"
 
-#: umbrielmod/widgets.py:756
+#: umbrielmod/widgets.py:764
 msgid "Range: {min} – {max}"
 msgstr "Bereich: {min} – {max}"
 
-#: umbrielmod/widgets.py:896
+#: umbrielmod/widgets.py:904
 msgid "Default ({value})"
 msgstr "Standard ({value})"
 
-#: umbrielmod/widgets.py:1095
+#: umbrielmod/widgets.py:1103
 msgid "Add option"
 msgstr "Option hinzufügen"
 
-#: umbrielmod/widgets.py:353
+#: umbrielmod/widgets.py:359
 msgid "Copy the value into {file} and edit it there; the include stays as it is."
 msgstr "Den Wert in {file} übernehmen und dort bearbeiten; die eingebundene Datei bleibt, wie sie ist."
 
-#: umbrielmod/widgets.py:668
+#: umbrielmod/widgets.py:676
 msgid "Remove key"
 msgstr "Schlüssel entfernen"
 
-#: umbrielmod/widgets.py:670
+#: umbrielmod/widgets.py:678
 msgid "Umbriel does not know this key and ignores it. Remove it from {file}; Undo brings it back."
 msgstr "Umbriel kennt diesen Schlüssel nicht und ignoriert ihn. Aus {file} entfernen; „Rückgängig“ holt ihn zurück."
 
-#: umbrielmod/widgets.py:758
-#: umbrielmod/widgets.py:741
+#: umbrielmod/widgets.py:766
+#: umbrielmod/widgets.py:749
 msgid "Default: {value}"
 msgstr "Standard: {value}"
 
-#: umbrielmod/widgets.py:763
+#: umbrielmod/widgets.py:771
 msgid "Right-click: try temporarily"
 msgstr "Rechtsklick: vorübergehend ausprobieren"
 
-#: umbrielmod/widgets.py:1023
+#: umbrielmod/widgets.py:1031
 msgid "Entry {n}"
 msgstr "Eintrag {n}"
 
-#: umbrielmod/widgets.py:743
+#: umbrielmod/widgets.py:751
 msgid "Not set – Umbriel decides"
 msgstr "Nicht gesetzt – Umbriel entscheidet"
 
-#: umbrielmod/widgets.py:761
+#: umbrielmod/widgets.py:769
 msgid "Description taken from {path}"
 msgstr "Beschreibung übernommen von {path}"
 

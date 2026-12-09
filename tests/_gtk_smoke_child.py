@@ -2324,7 +2324,10 @@ def check_umbriel_1_0(work: Path) -> None:
             if r.item.path == ("input", "mouse", "scroll_wheel_step")]
     (row,) = rows
     assert row.migrate_button is not None and row.remove_button is None
-    assert "layout.scrolling.scroll_step" in row.migrate_button.get_tooltip_text()
+    # a long target: the button says "Switch", the subtitle and the tooltip say where to
+    assert row.migrate_button.get_child().get_label() == "Switch"
+    assert "Switch to layout.scrolling.scroll_step" in row.get_subtitle()
+    assert row.migrate_button.get_tooltip_text().startswith("Switch to layout.scrolling.scroll_step\n")
     row.migrate_button.emit("clicked")
     assert toasts[-1] == "input.mouse.scroll_wheel_step switched – Undo brings it back", toasts
     now = ctx.cfg.main.as_string()

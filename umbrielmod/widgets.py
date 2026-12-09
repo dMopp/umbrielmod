@@ -269,9 +269,15 @@ def diagnostic_hint(item: Located, row_file: str | None = None) -> RowHint:
 MIGRATE_ICON = "emblem-synchronizing-symbolic"
 
 
+MIGRATE_LABEL_MAX = 16  # a longer target goes into the tooltip: the button would squeeze the row's title
+
+
 def migration_action(ctx: AppContext, fix: migrate.Fix) -> tuple[str, str, Callable[[], None]]:
-    """The "Switch to …" button of a finding about an old spelling: label, tooltip, callback."""
-    return fix.label, fix.explanation, lambda: ctx.migrate(fix)
+    """The "Switch to …" button of a finding about an old spelling: label, tooltip, callback.
+    With a long target the label is just "Switch" and the tooltip starts with the whole of it."""
+    if len(fix.target) <= MIGRATE_LABEL_MAX:
+        return fix.label, fix.explanation, lambda: ctx.migrate(fix)
+    return _("Switch"), f"{fix.label}\n{fix.explanation}", lambda: ctx.migrate(fix)
 
 
 def finding_hint(ctx: AppContext, item: Located, row_file: str | None = None) -> RowHint:
@@ -642,6 +648,9 @@ def problem_row(ctx: AppContext, item: Located) -> Adw.ActionRow:
     subtitle = " · ".join(parts)
     if note := migrate.note_for(item):
         subtitle += "\n" + esc(note)
+    fix = ctx.migration_for(item)
+    if fix is not None and len(fix.target) > MIGRATE_LABEL_MAX:  # the button says only "Switch"
+        subtitle += "\n" + esc(fix.label)
     row = Adw.ActionRow(title=esc(item.diag.message), subtitle=subtitle, title_lines=4,
                         css_classes=["diagnostic"])
     row.add_prefix(_hint_icon(RowHint(DIAGNOSTIC_ICONS[kind], severity, kind)))
@@ -654,7 +663,6 @@ def problem_row(ctx: AppContext, item: Located) -> Adw.ActionRow:
         btn.connect("clicked", lambda *_a: ctx.show_in_raw(item))
         row.add_suffix(btn)
         row.edit_button = btn
-    fix = ctx.migration_for(item)
     row.migrate_button = None
     if fix is not None:
         label, tooltip, callback = migration_action(ctx, fix)

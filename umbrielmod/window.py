@@ -63,7 +63,7 @@ PAGES: list[tuple[str, str, str, object, str]] = [
     ("outputs", N_("Outputs"), "device-desktop", "outputs", "outputs"),
     ("input", N_("Input"), "keyboard", ["input"], "input"),
     ("keybinds", N_("Keybinds"), "command", "keybinds", "keybinds"),
-    # only with an Umbriel whose schema has [global_shortcuts] (see MainWindow._sidebar)
+    # only with an Umbriel whose schema has [global_shortcuts] (see MainWindow._page_visible)
     ("global_shortcuts", N_("Global shortcuts"), "world", "global_shortcuts", "configuration"),
     ("appearance", N_("Appearance"), "palette", ["appearance", "colors"], "appearance"),
     ("layout", N_("Layout"), "layout-columns", ["layout"], "layout"),
