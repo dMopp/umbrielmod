@@ -219,7 +219,8 @@ class Group:
 
 def groups(configured: dict[str, dict[str, str]], reported: Iterable[App] | None) -> list[Group]:
     """One group per application, with the shortcuts Umbriel reports and the ones the configuration sets,
-    sorted by application (running ones first) and shortcut id."""
+    running ones first, then remembered ones, then those only the configuration names; by application
+    and shortcut id within."""
     by_app: dict[str, Group] = {}
     for app in reported or ():
         g = by_app.setdefault(app.application, Group(app.application))
@@ -237,7 +238,8 @@ def groups(configured: dict[str, dict[str, str]], reported: Iterable[App] | None
                 entry.override = chord
     for g in by_app.values():
         g.entries.sort(key=lambda e: e.id.lower())
-    return sorted(by_app.values(), key=lambda g: (not g.live, g.application.lower()))
+    order = {True: 0, False: 1, None: 2}  # running, remembered, only in the configuration
+    return sorted(by_app.values(), key=lambda g: (order[g.live], g.application.lower()))
 
 
 # --------------------------------------------------------------------------- chords

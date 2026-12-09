@@ -181,12 +181,13 @@ def test_writing_an_override_quotes_the_application_id(tmp_path):
 
 def test_groups_join_configuration_and_report():
     reported = shortcuts.parse_global_shortcuts(LISTING)
-    configured = {"org.example.Voice": {"mute": "Mod+F9", "extra": ""}, "net.example.Offline": {"go": "Mod+G"}}
+    configured = {"org.example.Voice": {"mute": "Mod+F9", "extra": ""}, "net.example.Offline": {"go": "Mod+G"},
+                  "a.example.First": {"x": "Mod+X"}}
     groups = shortcuts.groups(configured, reported)
-    # running applications first, then by name
+    # running applications first, then remembered ones, then those only in the configuration; by name within
     assert [(g.application, g.live) for g in groups] == [
         ("org.example.Voice", True), ("broken.Shortcuts", False), ("com.example.Recorder", False),
-        ("net.example.Offline", None)]
+        ("a.example.First", None), ("net.example.Offline", None)]
     voice = groups[0]
     assert [(e.id, e.override) for e in voice.entries] == [("extra", ""), ("mute", "Mod+F9"), ("push-to-talk", None)]
     # the second session of push-to-talk is not listed twice
