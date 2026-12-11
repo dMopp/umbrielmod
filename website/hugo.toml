@@ -1,0 +1,61 @@
+# Project website, published by .github/workflows/pages.yml to GitHub Pages.
+# Build and check locally: nix develop .#website -c tools/website.py check
+# (or `serve` to look at it under the same /umbrielmod/ path as on GitHub).
+baseURL = "https://dmopp.github.io/umbrielmod/"
+locale = "en"
+title = "UmbrielMod"
+disableKinds = ["taxonomy", "term", "rss"]
+enableRobotsTXT = false
+
+[params]
+description = "GTK 4/libadwaita configuration editor for the Umbriel Wayland compositor"
+repo = "https://github.com/dMopp/umbrielmod"
+
+[outputs]
+home = ["html"]
+section = ["html"]
+page = ["html"]
+
+[markup.goldmark.renderer]
+unsafe = false
+[markup.highlight]
+# Code blocks go through layouts/_markup/render-codeblock.html, which does not
+# highlight; should anything highlight, it must use classes, not inline styles
+# (the Content-Security-Policy allows none).
+noClasses = false
+[markup.tableOfContents]
+startLevel = 2
+endLevel = 2
+
+# The pictures and the icon are the repository's own files, not copies; the
+# version shown on the site is read from the package at build time.
+[[module.mounts]]
+source = "../media"
+target = "assets/media"
+[[module.mounts]]
+source = "../data/io.github.umbrielmod.svg"
+target = "assets/icon.svg"
+[[module.mounts]]
+source = "../umbrielmod/__init__.py"
+target = "assets/version.py"
+[[module.mounts]]
+source = "assets"
+target = "assets"
+
+[menus]
+[[menus.main]]
+name = "Home"
+pageRef = "/"
+weight = 10
+[[menus.main]]
+name = "Install"
+pageRef = "/install"
+weight = 20
+[[menus.main]]
+name = "Documentation"
+pageRef = "/docs"
+weight = 30
+[[menus.main]]
+name = "GitHub"
+url = "https://github.com/dMopp/umbrielmod"
+weight = 40

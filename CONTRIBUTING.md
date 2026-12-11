@@ -37,14 +37,35 @@ an Umbriel checkout:
 uv run python -m umbrielmod.docs /path/to/umbriel -v
 ```
 
+### Website
+
+The [project website](https://dmopp.github.io/umbrielmod/) is built with Hugo
+from `website/` (pages in `website/content/`, layout in `website/layouts/`,
+plain CSS). It uses the pictures in `media/` and the icon in `data/` directly
+and reads the version from `umbrielmod/__init__.py`, so a release needs no
+change to it. Its dev shell has Hugo and the W3C HTML checker:
+
+```bash
+nix develop .#website -c tools/website.py check   # build, check links, CSP rules and HTML
+nix develop .#website -c tools/website.py serve   # http://127.0.0.1:8000/umbrielmod/
+```
+
+The site lives under the path `/umbrielmod/`: link pages in Markdown as
+`/install#nixos` or `/docs/updates` (they are resolved, and a missing page
+stops the build), never with a bare `/`. No inline styles or scripts and
+nothing from other sites – the Content-Security-Policy blocks them, and the
+check fails.
+
 ### Continuous integration
 
 CI runs the tests in a Debian 13 container (the oldest supported libadwaita,
 1.7), `ruff check`, `shellcheck`, `pip-audit` against `uv.lock` and `zizmor`
-for the workflows. Dependencies are installed with `uv sync --locked`, so
-change `pyproject.toml` and `uv.lock` together (`uv lock`). Dependabot
-updates Python packages and actions; `flake.lock` is updated by a weekly
-workflow that opens a pull request after `nix flake check` passed.
+for the workflows. The *Pages* workflow builds and checks the website on pull
+requests that touch it and publishes it from `main`. Dependencies are
+installed with `uv sync --locked`, so change `pyproject.toml` and `uv.lock`
+together (`uv lock`). Dependabot updates Python packages and actions;
+`flake.lock` is updated by a weekly workflow that opens a pull request after
+`nix flake check` passed.
 
 `tomlkit` is capped below the next untested release because `config.py` uses
 its private API. Raise the cap only after the tests pass with the new release.

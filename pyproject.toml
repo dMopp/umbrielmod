@@ -18,6 +18,13 @@ dependencies = [
     "tomlkit>=0.13,<0.16",
 ]
 
+[project.urls]
+Homepage = "https://dmopp.github.io/umbrielmod/"
+Documentation = "https://dmopp.github.io/umbrielmod/docs/"
+Source = "https://github.com/dMopp/umbrielmod"
+Issues = "https://github.com/dMopp/umbrielmod/issues"
+Changelog = "https://github.com/dMopp/umbrielmod/blob/main/CHANGELOG.md"
+
 [project.scripts]
 umbrielmod = "umbrielmod.__main__:main"
 

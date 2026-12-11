@@ -4,6 +4,8 @@
 
   **GTK4/libadwaita configuration editor for the [Umbriel](https://github.com/noctalia-dev/umbriel) Wayland compositor.**
 
+  **[Website](https://dmopp.github.io/umbrielmod/) · [Installation](https://dmopp.github.io/umbrielmod/install/) · [Documentation](https://dmopp.github.io/umbrielmod/docs/)**
+
   [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
   [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python&logoColor=white)](https://python.org)
   [![GTK4](https://img.shields.io/badge/GTK-4%20%2B%20libadwaita-4A90D9?logo=gnome&logoColor=white)](https://gtk.org)

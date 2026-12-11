@@ -1,0 +1,18 @@
+{{ define "main" }}
+<div class="wrap doc-layout">
+  {{ partial "sidenav.html" . }}
+  <article class="prose">
+    <h1>{{ .Title }}</h1>
+    {{ with .Description }}<p class="lede">{{ . }}</p>{{ end }}
+    {{ .Content }}
+    <ul class="cards" role="list">
+      {{- range .Pages.ByWeight }}
+      <li class="card">
+        <h2><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
+        <p>{{ .Description }}</p>
+      </li>
+      {{- end }}
+    </ul>
+  </article>
+</div>
+{{ end }}

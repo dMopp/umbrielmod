@@ -110,6 +110,17 @@
             export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
           '';
         };
+
+        # The project website (website/): `nix develop .#website -c tools/website.py check`
+        # builds it with Hugo and checks links and HTML (vnu); .github/workflows/pages.yml
+        # runs the same. Versions come from flake.lock.
+        website = pkgs.mkShell {
+          packages = with pkgs; [
+            hugo
+            python3
+            validator-nu
+          ];
+        };
       });
     };
 }

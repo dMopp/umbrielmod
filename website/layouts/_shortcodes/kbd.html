@@ -1,0 +1,2 @@
+{{- /* {{< kbd "Ctrl+Shift+D" >}} → <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> */ -}}
+{{- range $i, $k := split (.Get 0) "+" }}{{ if $i }}+{{ end }}<kbd>{{ $k }}</kbd>{{ end -}}

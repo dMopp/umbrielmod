@@ -1,0 +1,99 @@
+---
+title: Umbriel Test Drive
+description: >-
+  Build an unreleased Umbriel – a pull request, branch or commit – with Nix or
+  from source and try it on a copy of your configuration.
+weight: 20
+---
+
+Umbriel Test Drive tries an unreleased Umbriel next to your installed one. The
+page is hidden until you turn it on with *Menu → Show Umbriel Test Drive*. It
+builds with Nix (with flakes) where Nix is installed, and from source on Arch
+Linux, Fedora and openSUSE Tumbleweed/Slowroll; where both work, you choose.
+
+{{< note >}}
+Building and starting a test build runs that author's code with your user
+rights. UmbrielMod never starts a build by itself.
+{{< /note >}}
+
+## Pinned and built
+
+The ref you enter is pinned to its full commit SHA (with title, author, state
+and a diff link from GitHub when it can be reached) and built in the
+background, with its log and *Cancel*. With Nix, `nix build --out-link` keeps
+the build from garbage collection until you remove it.
+
+## From source, without root
+
+UmbrielMod fetches exactly that commit (one shared clone without file
+contents, `git archive` per build), reads the build dependencies and their
+versions from its `meson.build` and checks them with `pkg-config` before
+anything is compiled. What is missing is listed with the command for pacman,
+dnf or zypper; *Install and build* installs it with pkexec, only when you
+choose it. Meson then builds and installs Umbriel into the build's own prefix
+in your home directory (about 10 MB); the object directory is removed
+afterwards, the log is kept.
+
+## Kept up to date
+
+A build says when its pull request or branch got new commits, was merged (and
+into which branch) or was closed. *Build new state…* asks to build the new
+head right away; afterwards UmbrielMod offers to remove the older build.
+
+## On a copy of your configuration
+
+Each build gets a writable copy of your whole configuration directory, without
+what is never configuration (version control, caches, backups, `nix build`
+out-links, UmbrielMod's own data). A directory holding far more than a
+configuration (over 5,000 files or 100 MB, such as your home directory) is
+refused.
+
+*Check configuration* validates the copy with the build. *Edit for this build*
+switches schema, validation and the edited file to the build and its copy, and
+back to the system Umbriel; live previews, *Try* and *Keep these display
+settings?* are off meanwhile, because they act on the running Umbriel.
+
+## Starting a build
+
+Each build has a start script. From a free text console (for example
+{{< kbd "Ctrl+Alt+F3" >}}) run the short path the page shows, such as:
+
+```bash
+~/.local/share/umbrielmod/builds/pr-947-8288835/start
+```
+
+It starts the build's `umbriel` on the copy with its own state, log and D-Bus
+session. `start-umbriel` is not used: on systemd it starts the installed
+`umbriel.service` and ignores `-c`.
+
+### On the login screen
+
+Outside NixOS, *Add to the login screen…* writes
+`/usr/share/wayland-sessions/umbriel-test-<uid>-<id>.desktop` with pkexec,
+named for example "Umbriel (test: PR #753 1a2b3c4)". It runs the same start
+script, so the copy, the autostart choice and UmbrielMod come along. Your
+default session and Umbriel's own `umbriel.desktop` are never touched.
+Removing the build removes its entry; entries whose build is gone are listed
+with *Remove…*. On NixOS the page shows a snippet for your configuration
+instead.
+
+### Quiet autostart
+
+The programs your configuration autostarts each get a switch on the build, all
+off at first, so the session you left keeps running undisturbed. The copy keeps
+the full list; the choice only changes what the test session starts.
+
+### UmbrielMod comes along
+
+The test session opens UmbrielMod on the copy with the build's options,
+focused and in front. There, previews, *Try* and the display-settings check act
+on the build itself; log out to get back. It is always the UmbrielMod that
+wrote the start script, also when you open it from a launcher in the session,
+never an older one on `PATH`. If that one is gone (a `nix run` collected by the
+garbage collector), the script says so and starts nothing.
+
+## Removing a build
+
+*Remove* deletes the build and its login-screen entry; with Nix, the next
+garbage collection frees it. Builds live in `~/.local/share/umbrielmod/builds/`
+(the shared clone in `builds/src`).

@@ -1,0 +1,21 @@
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="{{ site.Home.RelPermalink }}">
+      {{- with resources.Get "icon.svg" }}<img src="{{ .RelPermalink }}" alt="" width="32" height="32">{{ end -}}
+      <span>UmbrielMod</span>
+    </a>
+    <nav class="mainnav" aria-label="Main">
+      <ul>
+        {{- range site.Menus.main }}
+        {{- if .Page }}
+        {{- $here := eq .Page.RelPermalink $.RelPermalink }}
+        {{- $inside := and (not .Page.IsHome) ($.IsDescendant .Page) }}
+        <li><a href="{{ .Page.RelPermalink }}"{{ if $here }} aria-current="page"{{ end }}{{ if or $here $inside }} class="active"{{ end }}>{{ .Name }}</a></li>
+        {{- else }}
+        <li><a href="{{ .URL }}">{{ .Name }}</a></li>
+        {{- end }}
+        {{- end }}
+      </ul>
+    </nav>
+  </div>
+</header>
