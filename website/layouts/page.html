@@ -1,0 +1,10 @@
+{{ define "main" }}
+<div class="wrap doc-layout">
+  {{ partial "sidenav.html" . }}
+  <article class="prose">
+    <h1>{{ .Title }}</h1>
+    {{ with .Description }}<p class="lede">{{ . }}</p>{{ end }}
+    {{ .Content }}
+  </article>
+</div>
+{{ end }}

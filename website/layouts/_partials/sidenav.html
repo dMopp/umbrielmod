@@ -1,0 +1,20 @@
+{{- /* Documentation: every page of the section, the current one with its sections.
+       Other pages: their own sections. */ -}}
+{{- $docs := site.GetPage "/docs" }}
+<nav class="sidenav" aria-label="{{ if eq .Section "docs" }}Documentation{{ else }}On this page{{ end }}">
+  {{- if eq .Section "docs" }}
+  <ul>
+    {{- $self := . }}
+    {{- range slice $docs | append $docs.Pages.ByWeight }}
+    {{- $here := eq .RelPermalink $self.RelPermalink }}
+    <li>
+      <a href="{{ .RelPermalink }}"{{ if $here }} aria-current="page"{{ end }}>{{ cond .IsSection "Overview" .Title }}</a>
+      {{- if and $here (not .IsSection) }}{{ partial "toc.html" . }}{{ end }}
+    </li>
+    {{- end }}
+  </ul>
+  {{- else }}
+  <p class="sidenav-title">On this page</p>
+  {{ partial "toc.html" . }}
+  {{- end }}
+</nav>

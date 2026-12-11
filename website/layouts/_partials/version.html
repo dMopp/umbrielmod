@@ -1,0 +1,10 @@
+{{- /* The version of umbrielmod/__init__.py (mounted as assets/version.py), e.g. "0.8.0".
+       tools/release.sh sets it in the release pull request, so the site follows releases. */ -}}
+{{- $v := "" }}
+{{- with resources.Get "version.py" }}
+  {{- with findRESubmatch `(?m)^__version__ = "([0-9][^"]*)"` .Content 1 }}
+    {{- $v = index (index . 0) 1 }}
+  {{- end }}
+{{- end }}
+{{- if not $v }}{{ errorf "website: no __version__ found in umbrielmod/__init__.py" }}{{ end }}
+{{- return $v }}

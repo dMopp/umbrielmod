@@ -6,3 +6,6 @@ dist/
 build/
 *.egg-info/
 result
+website/public/
+website/resources/
+website/.hugo_build.lock

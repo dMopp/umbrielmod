@@ -1,0 +1,90 @@
+{{ define "main" }}
+{{- $repo := site.Params.repo }}
+{{- $version := partial "version.html" . }}
+<section class="hero">
+  <div class="wrap">
+    {{- with resources.Get "icon.svg" }}
+    <img class="hero-icon" src="{{ .RelPermalink }}" alt="" width="112" height="112">
+    {{- end }}
+    <h1>UmbrielMod</h1>
+    <p class="hero-lede">{{ .Params.lede }}</p>
+    <p class="actions">
+      <a class="button suggested" href="{{ (site.GetPage "/install").RelPermalink }}">Install</a>
+      <a class="button" href="{{ (site.GetPage "/docs").RelPermalink }}">Documentation</a>
+      <a class="button" href="{{ $repo }}">Source on GitHub</a>
+    </p>
+    <p class="release-line">
+      Latest release: <a href="{{ $repo }}/releases/latest">v{{ $version }}</a> ·
+      <a href="{{ $repo }}/blob/main/CHANGELOG.md">What changed</a> · MIT licence
+    </p>
+  </div>
+</section>
+
+<section class="wrap intro" aria-labelledby="every-option-straight-from-umbriel">
+  <div class="intro-text prose">
+    {{ .Content }}
+  </div>
+  {{- with resources.Get "media/live-preview.webm" }}
+  <figure class="showcase">
+    <video src="{{ .RelPermalink }}" width="1100" height="1078" autoplay muted loop playsinline controls preload="metadata"
+      aria-describedby="showcase-caption">
+      Your browser cannot play this video.
+    </video>
+    <figcaption id="showcase-caption">{{ $.Params.showcase | markdownify }}</figcaption>
+  </figure>
+  {{- end }}
+</section>
+
+<section class="wrap band" aria-labelledby="features">
+  <h2 id="features">Features</h2>
+  <ul class="cards" role="list">
+    {{- range .Params.features }}
+    <li class="card">
+      <h3>{{ .title }}</h3>
+      <p>{{ .text | markdownify }}</p>
+    </li>
+    {{- end }}
+  </ul>
+</section>
+
+<section class="wrap band" aria-labelledby="screenshots">
+  <h2 id="screenshots">Screenshots</h2>
+  <ul class="gallery" role="list">
+    {{- range .Params.gallery }}
+    {{- $img := resources.Get (printf "media/%s" .image) }}
+    {{- if not $img }}{{ errorf "website: media/%s not found" .image }}{{ end }}
+    {{- if not .alt }}{{ errorf "website: media/%s needs alt text" .image }}{{ end }}
+    <li>
+      <figure>
+        <a href="{{ $img.RelPermalink }}">
+          <img src="{{ $img.RelPermalink }}" alt="{{ .alt }}" width="{{ $img.Width }}" height="{{ $img.Height }}" loading="lazy" decoding="async">
+        </a>
+        <figcaption><strong>{{ .title }}</strong> – {{ .caption | markdownify }}</figcaption>
+      </figure>
+    </li>
+    {{- end }}
+  </ul>
+  <p class="more">The pictures in full size open with a click.</p>
+</section>
+
+<section class="wrap band" aria-labelledby="safety">
+  <h2 id="safety">Your configuration stays yours</h2>
+  <ul class="cards" role="list">
+    {{- range .Params.safety }}
+    <li class="card">
+      <h3>{{ .title }}</h3>
+      <p>{{ .text | markdownify }}</p>
+    </li>
+    {{- end }}
+  </ul>
+</section>
+
+<section class="wrap band closing" aria-labelledby="get-it">
+  <h2 id="get-it">Get UmbrielMod</h2>
+  <p>{{ .Params.closing | markdownify }}</p>
+  <p class="actions">
+    <a class="button suggested" href="{{ (site.GetPage "/install").RelPermalink }}">Installation</a>
+    <a class="button" href="{{ $repo }}/releases/latest">Latest release</a>
+  </p>
+</section>
+{{ end }}

@@ -1,0 +1,15 @@
+{{- /* Links in Markdown: site pages are written as "/install#nixos" or "/docs/updates"
+       and resolved here, so they carry the /umbrielmod/ prefix; a page that does not
+       exist stops the build. Anything with a scheme is left as it is. */ -}}
+{{- $u := urls.Parse .Destination }}
+{{- $href := .Destination }}
+{{- if and (not $u.IsAbs) $u.Path }}
+  {{- with $.PageInner.GetPage $u.Path }}
+    {{- $href = .RelPermalink }}
+  {{- else }}
+    {{- errorf "%s: link to a page that does not exist: %q" $.PageInner.File.Path .Destination }}
+  {{- end }}
+  {{- with $u.Fragment }}{{ $href = printf "%s#%s" $href . }}{{ end }}
+{{- end -}}
+<a href="{{ $href }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>
+{{- /* no trailing newline */ -}}

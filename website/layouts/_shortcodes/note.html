@@ -1,0 +1,2 @@
+{{- /* A highlighted paragraph: {{< note >}}Markdown text{{< /note >}} */ -}}
+<div class="note">{{ .Inner | .Page.RenderString (dict "display" "block") }}</div>

@@ -74,9 +74,10 @@
     <keyword>shader</keyword>
   </keywords>
 
-  <url type="homepage">https://github.com/dMopp/umbrielmod</url>
+  <url type="homepage">https://dmopp.github.io/umbrielmod/</url>
   <url type="bugtracker">https://github.com/dMopp/umbrielmod/issues</url>
   <url type="vcs-browser">https://github.com/dMopp/umbrielmod</url>
+  <url type="help">https://dmopp.github.io/umbrielmod/docs/</url>
   <url type="translate">https://github.com/dMopp/umbrielmod/blob/main/docs/TRANSLATING.md</url>
 
   <screenshots>

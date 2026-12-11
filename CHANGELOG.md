@@ -10,6 +10,19 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **Project website** at [dmopp.github.io/umbrielmod](https://dmopp.github.io/umbrielmod/):
+  an overview with the screenshots, installation and downloads, and
+  documentation for using UmbrielMod, the Umbriel Test Drive, Umbriel 1.0 and
+  updates with signature checks. It is built with Hugo from `website/`, reuses
+  the pictures in `media/` and reads the version from the package. A new
+  *Pages* workflow builds and checks it on every pull request that touches it
+  (links under the `/umbrielmod/` prefix, Content-Security-Policy rules, the
+  W3C HTML checker) and publishes it from `main`; locally,
+  `nix develop .#website -c tools/website.py check` does the same and `serve`
+  shows it. The README, `pyproject.toml` and the AppStream metadata link to it.
+
 ## [0.8.0] - 2026-12-09
 
 ### Added

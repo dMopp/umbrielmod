@@ -1,0 +1,7 @@
+{{- /* Images in Markdown come from assets/ (media/ is the repository's media folder). */ -}}
+{{- if not .PlainText }}{{ errorf "%s: image %q has no alt text" $.PageInner.File.Path .Destination }}{{ end }}
+{{- with resources.Get .Destination -}}
+<img src="{{ .RelPermalink }}" alt="{{ $.PlainText }}" width="{{ .Width }}" height="{{ .Height }}" loading="lazy" decoding="async">
+{{- else }}
+{{- errorf "%s: image %q not found in assets/" $.PageInner.File.Path .Destination }}
+{{- end -}}

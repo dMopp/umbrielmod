@@ -1,0 +1,14 @@
+{{- /* Links to the h2 sections of a page. The heading tree starts at the highest
+       level used; this page content starts at h2. */ -}}
+{{- $h2 := slice }}
+{{- range .Fragments.Headings }}
+  {{- if eq .Level 2 }}{{ $h2 = $h2 | append . }}{{ end }}
+  {{- range .Headings }}{{ if eq .Level 2 }}{{ $h2 = $h2 | append . }}{{ end }}{{ end }}
+{{- end }}
+{{- with $h2 }}
+<ul>
+  {{- range . }}
+  <li><a href="#{{ .ID }}">{{ .Title | safeHTML }}</a></li>
+  {{- end }}
+</ul>
+{{- end }}
