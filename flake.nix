@@ -70,7 +70,7 @@
 
           meta = {
             description = "GTK4/libadwaita configuration editor for the Umbriel Wayland compositor";
-            homepage = "https://github.com/dMopp/umbrielmod";
+            homepage = "https://dmopp.github.io/umbrielmod/";
             license = pkgs.lib.licenses.mit;
             platforms = pkgs.lib.platforms.linux;
             mainProgram = "umbrielmod";

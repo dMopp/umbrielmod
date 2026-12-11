@@ -21,7 +21,8 @@ that section into the next version.
   (links under the `/umbrielmod/` prefix, Content-Security-Policy rules, the
   W3C HTML checker) and publishes it from `main`; locally,
   `nix develop .#website -c tools/website.py check` does the same and `serve`
-  shows it. The README, `pyproject.toml` and the AppStream metadata link to it.
+  shows it. The README, `pyproject.toml`, the AppStream metadata, the About
+  dialog, the flake and the PKGBUILD link to it.
 
 ## [0.8.0] - 2026-12-09
 

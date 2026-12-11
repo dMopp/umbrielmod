@@ -1266,7 +1266,7 @@ class MainWindow(Adw.ApplicationWindow):
             comments=_("Graphical configuration for the Umbriel Wayland compositor"),
             translator_credits=_("translator-credits") if _("translator-credits") != "translator-credits" else "",
             license_type=Gtk.License.MIT_X11,
-            website="https://github.com/dMopp/umbrielmod",
+            website="https://dmopp.github.io/umbrielmod/",
             developer_name="Daniel Quolke",
             debug_info=f"Umbriel schema: {self.ctx.schema.version} ({self.ctx.schema.revision})\n"
                        f"Descriptions: revision {self.ctx.docs.revision or '—'}\n"

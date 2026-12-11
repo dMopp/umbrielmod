@@ -18,7 +18,7 @@ pkgver=0.8.0
 pkgrel=1
 pkgdesc='GTK4/libadwaita configuration editor for the Umbriel Wayland compositor'
 arch=('any')
-url='https://github.com/dMopp/umbrielmod'
+url='https://dmopp.github.io/umbrielmod/'
 license=('MIT')
 # git: shader catalogue and docs update; umbriel: provided by umbriel-git (AUR)
 depends=(
