@@ -10,8 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from umbrielmod import split
+from umbrielmod import split, umbriel
 from umbrielmod.config import Config, plain
+
+
+@pytest.fixture
+def no_umbriel(monkeypatch):
+    """Saving validates with `umbriel`, which CI and the Nix build do not have."""
+    monkeypatch.setattr(umbriel, "check", lambda path: umbriel.Validation([], ""))
 
 
 def write(path: Path, text: str) -> Path:
@@ -164,7 +170,7 @@ def test_the_file_object_stays_when_the_includes_are_read_again(tmp_path):
     assert binds in cfg.dirty_files()
 
 
-def test_saving_writes_only_the_edited_include_with_a_backup(tmp_path):
+def test_saving_writes_only_the_edited_include_with_a_backup(tmp_path, no_umbriel):
     cfg = make(tmp_path)
     unlock(cfg, "keybinds.toml")
     binds = cfg.write_file(("keybinds", "Mod+A"))
@@ -241,7 +247,7 @@ def split_config(tmp_path: Path, text: str = FULL) -> Config:
     return Config(write(tmp_path / "config.toml", text))
 
 
-def test_split_keeps_the_configuration_comments_and_existing_includes(tmp_path):
+def test_split_keeps_the_configuration_comments_and_existing_includes(tmp_path, no_umbriel):
     cfg = split_config(tmp_path)
     merged = cfg.merged()
     plan = split.plan(cfg, ASSIGN)
