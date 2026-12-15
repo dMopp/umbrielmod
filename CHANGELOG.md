@@ -26,6 +26,8 @@ that section into the next version.
 
 ### Changed
 
+- The Nix flake builds with nixpkgs of 2026-12-09 (was 2026-12-01); ruff
+  0.17.7 for the lint check.
 - The list of options that need a restart (`umbrielmod/restart.py`) cites the
   places in Umbriel's code that read them only at startup, instead of
   Umbriel's maintainer notes under `docs/design/`, which Umbriel removed
