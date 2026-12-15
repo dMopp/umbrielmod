@@ -20,31 +20,32 @@ import tomlkit
 from .config import Config, merge_files, plain
 
 # Schema paths (``<name>`` matches any key) whose changes need a restart.
+# Sources: the user docs, and where Umbriel reads the option only once (file:line at Umbriel ddbaab4).
 RESTART: tuple[str, ...] = (
-    # docs/user/configuration.md:109 "Changes require a restart."; only spawned at startup:
-    # src/server/server.cpp:1505, docs/design/configuration-reload.md:46
+    # docs/user/configuration.md:109 "Changes require a restart."; spawned once at startup:
+    # src/server/server.cpp:1175
     "general.autostart",
     # docs/user/configuration.md:111 "Changes require a restart."; Xwayland is created once:
-    # src/server/server.cpp:1431, docs/design/configuration-reload.md:47
+    # src/server/server.cpp:1105-1114
     "general.xwayland",
     # docs/user/configuration.md:112 "Changes require a restart."; read in the Xwayland
-    # constructor: src/xwayland/xwayland.cpp:72
+    # constructor: src/xwayland/xwayland.cpp:73
     "general.xwayland_native_resolution",
-    # docs/user/configuration.md:113 "Changes require a restart."; src/xwayland/xwayland.cpp:73
+    # docs/user/configuration.md:113 "Changes require a restart."; src/xwayland/xwayland.cpp:74
     "general.xwayland_xsettings",
     # docs/user/configuration.md:116 "Show the keybind cheatsheet when Umbriel starts.";
-    # only shown at startup: src/server/server.cpp:1494
+    # only shown at startup: src/server/server.cpp:1166
     "general.show_cheatsheet",
     # docs/user/configuration.md:152 "Changes require a restart."; GPUs are selected before the
-    # backend exists: src/server/server.cpp:725, a reload only logs a warning:
-    # src/server/server_events.cpp:1005, docs/design/configuration-reload.md:48
+    # backend exists: src/server/backend_manager.cpp:560, a reload only logs "restart Umbriel to
+    # apply it": src/server/server_config.cpp:206-207
     "drm.ignored_devices",
     "drm.ignored_pci_addresses",
-    # docs/user/configuration.md:187 "Environment changes require an Umbriel restart.";
-    # exported only at startup: src/server/server.cpp:208/1463, docs/design/configuration-reload.md:49
+    # docs/user/configuration.md:189 "Environment changes require an Umbriel restart.";
+    # exported only at startup: src/server/server.cpp:220 (called at :1139)
     "environment.<name>",
     # docs/user/outputs.md:43 "Move the mouse cursor to this monitor on startup.";
-    # only done at startup: src/server/server.cpp:1324
+    # only done at startup: src/server/server.cpp:1001
     "output.<name>.focus_at_startup",
 )
 
