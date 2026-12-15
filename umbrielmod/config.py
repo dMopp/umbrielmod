@@ -850,8 +850,8 @@ class Config:
                 root = Path(tmp) / "umbriel"
                 main, outside = self._write_copy(root, Path(tmp) / "outside", overrides, files)
                 result = umbriel.check(str(main))
-                for real, copy in outside.items():
-                    result.replace_path(str(copy), str(real))
+                for real, scratch in outside.items():
+                    result.replace_path(str(scratch), str(real))
                 result.replace_path(str(root), str(src))
                 return result
         except CopyTooLarge as exc:  # not validated; saving asks, as for warnings
