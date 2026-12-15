@@ -279,12 +279,15 @@ def test_split_is_undone_and_redone_as_one_step(tmp_path):
 
 @pytest.mark.skipif(shutil.which("umbriel") is None, reason="needs the umbriel binary")
 def test_split_validates_like_before(tmp_path):
-    cfg = split_config(tmp_path, FULL.replace('note = """\n[also not a header]\n"""\n', ""))
+    text = FULL.replace('note = """\n[also not a header]\n"""\n', "")
+    cfg = split_config(tmp_path, text.replace("[keybinds]\n", '[keybinds]\n"Mod+Z" = "close-window"\n'))  # a warning
     before = cfg.check()
     split.apply(cfg, split.plan(cfg, ASSIGN))
     after = cfg.check()
     assert after.ok == before.ok
     assert sorted(d.message for d in after.diagnostics) == sorted(d.message for d in before.diagnostics)
+    moved = [d for d in after.diagnostics if "Mod+Z" in d.message]
+    assert moved and Path(moved[0].file).name == "keybinds.toml", after.diagnostics
     assert cfg.save(accept_warnings=True).ok
     assert sorted(d.message for d in Config(cfg.main.path).check().diagnostics) == sorted(
         d.message for d in before.diagnostics)
