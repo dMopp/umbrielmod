@@ -15,7 +15,15 @@ from .. import shortcuts
 from ..context import AppContext
 from ..docs import section_url
 from ..i18n import _
-from ..widgets import ProblemsGroup, doc_button, esc, icon_button, mark_entry, update_diagnostics
+from ..widgets import (
+    ProblemsGroup,
+    TargetGroup,
+    doc_button,
+    esc,
+    icon_button,
+    mark_entry,
+    update_diagnostics,
+)
 from .keybinds import KeyRecorder, keycaps
 
 SECTION = shortcuts.SECTION
@@ -93,6 +101,7 @@ class GlobalShortcutsPage(Gtk.Box):
         for g in self._groups:
             self.page.remove(g)
         self._groups.clear()
+        self._push(TargetGroup(self.ctx, (SECTION,)))
         text = self._status_text()
         self.status_row.set_title(esc(text))
         self.status.set_visible(bool(text))
@@ -160,7 +169,8 @@ class GlobalShortcutsPage(Gtk.Box):
                              css_classes=["error" if any(c.wins for c in clashes) else "warning"])
             row.add_suffix(icon)
             row.clash_icon = icon
-        mark_entry(self.ctx, row, (SECTION, entry.application, entry.id), self.ctx.cfg.main)
+        path = (SECTION, entry.application, entry.id)
+        mark_entry(self.ctx, row, path, self.ctx.cfg.write_file(path))
         row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         row.entry = entry
         row.connect("activated", lambda *_a: ShortcutDialog(self.ctx, entry, s, self).present(self))
@@ -180,8 +190,8 @@ class ShortcutDialog(Adw.Dialog):
         super().__init__(title=_("Global shortcut") if entry else _("New global shortcut"),
                          content_width=560, content_height=560)
         self.ctx, self.entry, self.page = ctx, entry, page
-        tf = ctx.cfg.main
-        here = tf.get((SECTION, entry.application, entry.id)) if entry else None
+        path = (SECTION, entry.application, entry.id) if entry else None
+        here = ctx.cfg.write_file(path).get(path) if entry else None
 
         tv = Adw.ToolbarView()
         header = Adw.HeaderBar(show_end_title_buttons=False, show_start_title_buttons=False)
@@ -274,13 +284,13 @@ class ShortcutDialog(Adw.Dialog):
         value = self._value()
         if not app or not sid or shortcuts.chord_problem(value):
             return
-        tf = self.ctx.cfg.main
+        tf = self.ctx.cfg.write_file((SECTION, app, sid))
         self.ctx.edit(tf, lambda: tf.set((SECTION, app, sid), value))
         self.close()
         self.page.refresh()
 
     def _remove(self) -> None:
         app, sid = self._target()
-        self.ctx.delete(self.ctx.cfg.main, (SECTION, app, sid))
+        self.ctx.delete(self.ctx.cfg.write_file((SECTION, app, sid)), (SECTION, app, sid))
         self.close()
         self.page.refresh()

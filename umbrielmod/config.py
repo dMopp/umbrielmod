@@ -22,12 +22,16 @@ import tomlkit
 from tomlkit.container import Container
 from tomlkit.items import AoT, Array, InlineTable, Item, Table, Whitespace
 
-from . import paths, umbriel
+from . import paths, settings, umbriel
 from .i18n import _
 
 Path_ = tuple  # tuple[str | int, ...]
 
 _MISSING = object()
+
+# UmbrielMod's own settings (umbrielmod/settings.py)
+EDITABLE_SETTING = "editable_includes"  # included files to edit in UmbrielMod, by path
+TARGET_SETTING = "new_entry_files"  # top-level section -> the file new entries of it go to
 
 
 def config_dir() -> Path:
@@ -151,6 +155,15 @@ def _child(container, seg):
     if isinstance(container, (Table, InlineTable, Container, dict)) and seg in container:
         return container[seg]
     return _MISSING
+
+
+def toml_array(items: list):
+    """A TOML array that goes multi-line once it holds several entries."""
+    arr = tomlkit.array()
+    arr.extend(items)
+    if len(items) > 1:
+        arr.multiline(True)
+    return arr
 
 
 def plain(value):
@@ -609,8 +622,13 @@ class Config:
         self.main = TomlFile(path, seed=packaged_config() if path == default_config_path() else None)
         self.files: list[TomlFile] = []
         self.pending_raw: dict[Path, str] = {}  # non-TOML files (shaders) to write on save
-        self.undo_stack: list[tuple[Path, str]] = []
-        self.redo_stack: list[tuple[Path, str]] = []
+        # one step: the texts of the files it changes, to restore together
+        self.undo_stack: list[tuple[tuple[Path, str], ...]] = []
+        self.redo_stack: list[tuple[tuple[Path, str], ...]] = []
+        unlocked = settings.get(EDITABLE_SETTING, [])
+        self.unlocked: set[str] = set(unlocked) if isinstance(unlocked, list) else set()
+        targets = settings.get(TARGET_SETTING, {})
+        self.entry_targets: dict[str, str] = dict(targets) if isinstance(targets, dict) else {}
         self.resolve_includes()
 
     @property
@@ -645,9 +663,14 @@ class Config:
                 if real in seen:
                     continue
                 seen.add(real)
+                # the same object stays: rows and dialogs hold on to the file they edit
                 child = old.get(real)
-                if child is None or child.dirty is False:
+                if child is None:
                     child = TomlFile(p, included_by=tf, optional=optional)
+                else:
+                    child.path, child.included_by, child.optional = p, tf, optional
+                    if not child.dirty:
+                        child.reload()
                 out.append(child)
                 self._walk(child, depth + 1, seen, old, out, order)
                 order.append(child)  # after its own includes
@@ -740,34 +763,131 @@ class Config:
                 out, collecting = [], isinstance(value, list) and not value
         return out
 
+    # ----------------------------------------------------------------- where edits go
+
+    @staticmethod
+    def _key(tf: TomlFile) -> str:
+        """How the settings name a file: where it is linked in (stable across Nix rebuilds)."""
+        return str(tf.abs_path)
+
+    def unlock_blocker(self, tf: TomlFile) -> str | None:
+        """Why the included file ``tf`` can never be edited in UmbrielMod, None when it can."""
+        if tf.error is not None:
+            return _("It is not valid TOML: {error}").format(error=tf.error)
+        if not tf.exists and not tf.dirty:
+            return _("The file does not exist.")
+        if not _writable(tf.real_path) or (tf.real_path.exists() and not os.access(tf.real_path, os.W_OK)):
+            if str(tf.real_path).startswith(_NIX_STORE):
+                return _("It is in the Nix store: change it in your Nix configuration.")
+            return _("It cannot be written (read-only).")
+        return None
+
+    def is_unlocked(self, tf: TomlFile) -> bool:
+        """The user wants to edit this included file (it may still be blocked, see unlock_blocker)."""
+        return self._key(tf) in self.unlocked
+
+    def editable(self, tf: TomlFile) -> bool:
+        return tf is self.main or (tf in self.files and self.is_unlocked(tf) and self.unlock_blocker(tf) is None)
+
+    def set_unlocked(self, tf: TomlFile, on: bool) -> None:
+        if on:
+            self.unlocked.add(self._key(tf))
+        else:
+            self.unlocked.discard(self._key(tf))
+        settings.set(EDITABLE_SETTING, sorted(self.unlocked) or None)
+
+    def editable_files(self) -> list[TomlFile]:
+        """The main file and the unlocked includes, in the order Umbriel applies them."""
+        return [f for f in self._order if self.editable(f)]
+
+    def set_entry_target(self, section: str, tf: TomlFile | None) -> None:
+        """Where new entries of ``section`` go (None: decide by where the section is)."""
+        if tf is None:
+            self.entry_targets.pop(section, None)
+        else:
+            self.entry_targets[section] = self._key(tf)
+        settings.set(TARGET_SETTING, self.entry_targets or None)
+
+    def chosen_entry_file(self, section: str) -> TomlFile | None:
+        """The file picked for new entries of ``section``, when it can still be edited."""
+        key = self.entry_targets.get(section)
+        return None if key is None else next((f for f in self.editable_files() if self._key(f) == key), None)
+
+    def new_entry_file(self, section: str, *, picked: bool = True) -> TomlFile:
+        """The file a new entry of ``section`` is written to: the one picked for it,
+        else the unlocked include that already has the section (the last applied of
+        several), else the main file. ``picked=False``: as if none was picked."""
+        chosen = self.chosen_entry_file(section) if picked else None
+        if chosen is not None:
+            return chosen
+        value = self.effective((section,))
+        lists = isinstance(value, list) and _tables_only(value)
+        alive = {f.real_path for f, _i in self.collected((section,))} if lists else set()
+        for f in reversed(self.editable_files()):
+            if f is not self.main and f.has((section,)) and (not lists or f.real_path in alive):
+                return f
+        return self.main
+
+    def write_file(self, path: Path_) -> TomlFile:
+        """The file an edit of ``path`` is written to.
+
+        A value that is set is edited where Umbriel takes it from, when that file
+        can be edited; otherwise the main file gets it (and the row shows it as
+        locked until then). A new value goes to the file of the entry it belongs
+        to (``[output.DP-1]``, a bind, a preset), else to ``new_entry_file``.
+        Entries of rule lists belong to their file and are not looked up here."""
+        winner = self.winner(path)
+        if winner is not None:
+            return winner if self.editable(winner) else self.main
+        for i in range(len(path) - 1, 1, -1):
+            winner = self.winner(path[:i])
+            if winner is not None and self.editable(winner):
+                return winner
+        return self.new_entry_file(path[0])
+
+    def shadowing(self, tf: TomlFile, path: Path_) -> TomlFile | None:
+        """A file applied after ``tf`` that sets ``path``: what ``tf`` writes there would have no effect."""
+        if tf not in self._order:
+            return None
+        later = [f for f in self._order[self._order.index(tf) + 1:] if f.has(path)]
+        return later[-1] if later else None
+
     # ----------------------------------------------------------------- undo
 
-    def checkpoint(self, tf: TomlFile | None = None) -> None:
-        tf = tf or self.main
-        snap = (tf.real_path, tf.as_string())
-        if not self.undo_stack or self.undo_stack[-1] != snap:
-            self.undo_stack.append(snap)
+    def checkpoint(self, *files: TomlFile) -> None:
+        """One undo step for ``files`` (the main file when none is given)."""
+        step = tuple((tf.real_path, tf.as_string()) for tf in files or (self.main,))
+        if not self.undo_stack or self.undo_stack[-1] != step:
+            self.undo_stack.append(step)
             del self.undo_stack[:-200]
         self.redo_stack.clear()
 
     def _restore(self, src: list, dst: list) -> bool:
         while src:
-            real, text = src.pop()
-            tf = self.file_for(real)
-            if tf is None:
-                continue
-            current = tf.as_string()
-            if current == text:
+            step = src.pop()
+            # the main file first: it decides which of the other files are part of the configuration
+            main_first = sorted(step, key=lambda item: item[0] != self.main.real_path)
+            current = []
+            for real, _text in main_first:
+                tf = self.file_for(real)
+                current.append((real, None if tf is None else tf.as_string()))
+            if all(now is None or now == text for (_r, now), (_r2, text) in zip(current, main_first, strict=True)):
                 continue
             try:
                 # parse before touching the other stack: a step that cannot be
                 # restored (text of a file that was broken on disk) is dropped
-                tf.set_text(text)
-            except ValueError:
+                for _real, text in main_first:
+                    tomlkit.parse(text)
+            except Exception:  # tomlkit raises its own exception hierarchy
                 continue
-            dst.append((real, current))
-            if tf is self.main:
-                self.resolve_includes()
+            for real, text in main_first:
+                tf = self.file_for(real)
+                if tf is not None and tf.as_string() != text:
+                    tf.set_text(text)
+                    if tf is self.main:
+                        self.resolve_includes()
+            # a file that only comes back with this step was empty before it
+            dst.append(tuple((real, "" if now is None else now) for real, now in current))
             return True
         return False
 
@@ -1016,7 +1136,7 @@ class Config:
             raise
         new_real = tf.real_path
         for stack in (self.undo_stack, self.redo_stack):
-            stack[:] = [(new_real if r == target else r, text) for r, text in stack]
+            stack[:] = [tuple((new_real if r == target else r, text) for r, text in step) for step in stack]
         return target
 
     def save(self, *, accept_warnings: bool = False, overwrite_external: bool = False,
@@ -1057,7 +1177,8 @@ class Config:
                 backup_file(path, stamp)
                 atomic_write(path, text)
                 self.pending_raw.pop(path, None)
-            for f in dirty:
+            # includes before the files that include them: a new one exists before it is read
+            for f in [f for f in self._order if f in dirty]:
                 text = f.as_string()
                 backup_file(f.real_path, stamp)
                 atomic_write(f.real_path, text)

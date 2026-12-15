@@ -2587,6 +2587,137 @@ def check_umbriel_1_0(work: Path) -> None:
     fake.close()
 
 
+def check_include_editing(work: Path) -> None:
+    """#63: unlock an included file, edit its values on the pages, and split the main file."""
+    from umbrielmod import diff_dialog, settings, split, umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.files_dialog import SplitDialog
+    from umbrielmod.pages.keybinds import KeybindDialog
+    from umbrielmod.schema import Schema
+    from umbrielmod.widgets import OptionBinding, TargetGroup, find_option_row
+    from umbrielmod.window import PAGES, MainWindow
+
+    if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary
+        sys.exit(SKIP)
+    real_check, checked = umbriel.check, []
+
+    def check_copy(path: str):
+        result = real_check(path)  # the real `umbriel config validate` on the scratch copy
+        checked.append((sorted(f.name for f in Path(path).parent.glob("*.toml")), result))
+        return result
+
+    umbriel.check = check_copy
+    settings.set(diff_dialog.SETTING, True)  # saving shows the changes first
+    cfg_dir = work / "cfg"
+    cfg_dir.mkdir()
+    main = cfg_dir / "config.toml"
+    main.write_text('[include]\nfiles = ["binds.toml"]\n\n[general]\nautostart = ["kitty"]\n\n'
+                    '[layout]\ngap = 4\n')
+    binds = cfg_dir / "binds.toml"
+    binds.write_text('[keybinds]\n"Mod+X" = "spawn foot"\n\n[[window_rule]]\nmatch.app_id = "kitty"\n'
+                     'opacity = 0.9\n\n[output."DP-1"]\nscale = 1.5\n')
+    cfg = Config(main)
+    ctx = AppContext(cfg, Schema.load(), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    win.present()
+    spin(300)
+
+    def show_all() -> None:
+        for pid, *_rest in PAGES:
+            win.sidebar.select_row(win._row_of(pid))
+            spin(30)
+
+    def targets(page: str) -> list[TargetGroup]:
+        return [w for w in descendants(win._pages[page]) if isinstance(w, TargetGroup) and w.get_visible()]
+
+    show_all()
+    assert not targets("keybinds")
+
+    # the menu's overview: a switch per included file, off by default
+    files = win.show_config_files()
+    spin()
+    row = files.switches["binds.toml"]
+    assert row.get_sensitive() and not row.get_active()
+    row.set_active(True)
+    spin(300)
+    assert [f.path.name for f in cfg.editable_files()] == ["binds.toml", "config.toml"]
+
+    # "Split into files…" from that dialog, with the sidebar's names for the new files
+    names = {s: split.default_file(s, files.pages)
+             for s in ("keybinds", "window_rule", "layer_rule", "output", "appearance", "colors")}
+    assert names == {"keybinds": "keybinds.toml", "window_rule": "rules.toml", "layer_rule": "rules.toml",
+                     "output": "outputs.toml", "appearance": "appearance.toml", "colors": "appearance.toml"}, names
+    assert set(names.values()) <= split.PRESELECTED
+    files.split_row.emit("activated")
+    spin(300)
+    opened = win.get_visible_dialog()
+    assert isinstance(opened, SplitDialog), opened
+    opened.force_close()
+    spin()
+    show_all()
+    win.sidebar.select_row(win._row_of("keybinds"))
+    spin()
+    assert targets("keybinds")
+
+    # a new keybind goes to the file that has [keybinds]; an edited one stays there
+    dlg = KeybindDialog(ctx, None, lambda: None)
+    assert dlg.tf is None and cfg.new_entry_file("keybinds").path.name == "binds.toml"
+    KeybindDialog(ctx, "Mod+X", lambda: None)
+
+    # the split shows its changes first and is one undo step
+    dialog = SplitDialog(ctx, [("general", ("general",)), ("layout", ("layout",))])
+    dialog.present(win)
+    assert set(dialog.rows) == {"general", "layout"}, set(dialog.rows)
+    check, entry = dialog.rows["layout"]
+    check.set_active(True)
+    entry.set_text("look.toml")
+    dialog.rows["general"][0].set_active(False)
+    diff = dialog.preview()
+    assert isinstance(diff, diff_dialog.DiffDialog), dialog.problem.get_label()
+    diff.buttons["accept"].emit("clicked")
+    spin(300)
+    assert sorted(f.path.name for f in cfg.files) == ["binds.toml", "config.toml", "look.toml"], cfg.files
+    assert "[layout]" not in cfg.main.as_string() and find_option_row(win, ("layout", "gap")) is not None
+    assert not (cfg_dir / "look.toml").exists()
+    show_all()
+    win.lookup_action("undo").activate(None)
+    spin(300)
+    assert "[layout]" in cfg.main.as_string() and "look.toml" not in cfg.main.as_string()
+    win.lookup_action("redo").activate(None)
+    spin(300)
+
+    # saving: the review lists the new file, the validated copy has it, and it is written
+    checked.clear()
+    win.lookup_action("save").activate(None)
+    spin(500)
+    review = win.get_visible_dialog()
+    assert isinstance(review, diff_dialog.DiffDialog) and review.mode == "save", review
+    assert [d.status for d in review.changes.files if d.label == "look.toml"] == ["new"], review.changes.files
+    review.buttons["accept"].emit("clicked")
+    spin(500)
+    assert checked and "look.toml" in checked[-1][0] and checked[-1][1].ok, checked
+    assert "[layout]" in (cfg_dir / "look.toml").read_text() and '"look.toml"' in main.read_text()
+    assert "[layout]" not in main.read_text() and not cfg.dirty
+    # a rule of an include at the same index does not lock a row of the main file's rule
+    rules = work / "rules"
+    rules.mkdir()
+    (rules / "config.toml").write_text('[include]\nfiles = ["more.toml"]\n\n[[window_rule]]\nmatch.app_id = "a"\n')
+    (rules / "more.toml").write_text('[[window_rule]]\nmatch.app_id = "b"\nopacity = 0.5\n')
+    other = AppContext(Config(rules / "config.toml"), ctx.schema, ctx.docs)
+    binding = OptionBinding(other, None, ("window_rule", 0, "opacity"), other.cfg.main)
+    assert binding.foreign is None and binding.shadowed is None and not binding.is_set
+
+    again = Config(main)
+    assert again.is_unlocked(next(f for f in again.files if f.path.name == "look.toml"))
+    assert again.merged()["layout"]["gap"] == 4
+    win.close()
+    spin()
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():

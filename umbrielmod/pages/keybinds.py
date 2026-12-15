@@ -10,7 +10,15 @@ from ..context import AppContext
 from ..docs import DOCS_SITE, action_url, section_url
 from ..i18n import N_, _
 from ..umbriel import split_action
-from ..widgets import ProblemsGroup, doc_button, esc, mark_entry, update_diagnostics
+from ..widgets import (
+    ProblemsGroup,
+    TargetGroup,
+    doc_button,
+    esc,
+    mark_entry,
+    unlock_button,
+    update_diagnostics,
+)
 
 MOD_ORDER = ("mod", "super", "ctrl", "alt", "shift")
 MOD_ALIASES = {"control": "ctrl", "ctl": "ctrl", "logo": "super", "win": "super", "meta": "super"}
@@ -162,33 +170,35 @@ class KeybindsPage(Gtk.Box):
         self._groups: list = []
         self.refresh()
 
-    def _binds(self) -> dict:
-        return self.ctx.cfg.main.get(("keybinds",)) or {}
-
     def refresh(self):
         for g in self._groups:
             self.page.remove(g)
         self._groups.clear()
-        binds = self._binds()
-        sources = bind_sources(self.ctx.cfg)
-        here = sources[0][0]
-        overridden = overridden_binds(self.ctx.cfg)
+        cfg = self.ctx.cfg
+        files = {_label(cfg, f): f for f in cfg.files}
+        sources = bind_sources(cfg)
+        overridden = overridden_binds(cfg)
         all_conflicts = find_conflicts_in(sources, overridden)
-        conflicts = {key: [describe_ref(o, here) for o in others]
-                     for (label, key), others in all_conflicts.items() if label == here}
         groups_of = {a.name: a.group for a in self.ctx.actions}
         desc_of = {a.name: a.description for a in self.ctx.actions}
         q = self.search.get_text().lower().strip()
         grouped: dict[str, list] = defaultdict(list)
-        for key, value in binds.items():
-            action, opts = parse_bind(value)
-            name = split_action(action)[0]
-            if q and q not in f"{key} {action} {desc_of.get(name, '')}".lower():
+        # the binds that can be edited here: the main file's and those of unlocked includes
+        for label, binds in sources:
+            tf = files[label]
+            if not cfg.editable(tf):
                 continue
-            if self.conflicts_only.get_active() and key not in conflicts:
-                continue
-            grouped[groups_of.get(name, OTHER)].append((key, action, opts))
+            for key, value in binds.items():
+                action, opts = parse_bind(value)
+                name = split_action(action)[0]
+                if q and q not in f"{key} {action} {desc_of.get(name, '')}".lower():
+                    continue
+                if self.conflicts_only.get_active() and (label, key) not in all_conflicts:
+                    continue
+                conflict = [describe_ref(o, label) for o in all_conflicts.get((label, key), [])]
+                grouped[groups_of.get(name, OTHER)].append((tf, key, action, opts, conflict, overridden.get((label, key))))
 
+        self._push(TargetGroup(self.ctx, ("keybinds",)))
         if all_conflicts:
             warn = Adw.PreferencesGroup()
             n = len(all_conflicts)
@@ -207,11 +217,15 @@ class KeybindsPage(Gtk.Box):
             g = Adw.PreferencesGroup(title=esc(_(group)))
             if group != OTHER:
                 g.set_header_suffix(doc_button(self.ctx, action_url(group), group))
-            for key, action, opts in items:
-                g.add(self._row(key, action, opts, conflicts.get(key), desc_of))
+            for tf, key, action, opts, conflict, winner in items:
+                g.add(self._row(tf, key, action, opts, conflict, desc_of, winner))
             self._push(g)
 
-        for label, extra in sources[1:]:
+        listed = False  # read-only binds are on the page
+        for label, extra in sources:
+            tf = files[label]
+            if cfg.editable(tf):
+                continue
             rows = []
             for key, value in extra.items():
                 conflict = all_conflicts.get((label, key))
@@ -229,12 +243,17 @@ class KeybindsPage(Gtk.Box):
                 r.set_sensitive(False)
                 rows.append(r)
             if rows:
+                blocker = cfg.unlock_blocker(tf)
                 g = Adw.PreferencesGroup(title=esc(_("From {file}").format(file=label)),
-                                         description=_("Read-only"))
+                                         description=esc(_("Read-only") if blocker is None else
+                                                         f"{_('Read-only')} – {blocker}"))
+                if (unlock := unlock_button(self.ctx, tf)) is not None:
+                    g.set_header_suffix(unlock)
                 for r in rows:
                     g.add(r)
                 self._push(g)
-        if not grouped:
+                listed = True
+        if not grouped and not listed:
             empty = Adw.PreferencesGroup()
             empty.add(Adw.ActionRow(title=_("No keybinds found")))
             self._push(empty)
@@ -248,7 +267,7 @@ class KeybindsPage(Gtk.Box):
         self.page.add(g)
         self._groups.append(g)
 
-    def _row(self, key, action, opts, conflict, desc_of) -> Adw.ActionRow:
+    def _row(self, tf, key, action, opts, conflict, desc_of, winner: str | None = None) -> Adw.ActionRow:
         name, arg = split_action(action)
         desc = desc_of.get(name, "")
         if name == "spawn":
@@ -269,6 +288,10 @@ class KeybindsPage(Gtk.Box):
         if opts.get("release"):
             flags.append(_("on release: {action}").format(action=opts["release"]))
         sub = action + (f"  ·  {', '.join(flags)}" if flags else "")
+        if tf is not self.ctx.cfg.main:
+            sub += f"  ·  {tf.path.name}"
+        if winner is not None:  # a file applied later sets the same key
+            sub += "  ·  " + _("Overridden by {file}").format(file=winner)
         row = Adw.ActionRow(title=esc(title), subtitle=esc(sub), activatable=True)
         row.set_title_lines(1)
         caps = keycaps(key)
@@ -279,9 +302,9 @@ class KeybindsPage(Gtk.Box):
                              tooltip_text=_("Conflicts with: {keys}").format(keys=", ".join(conflict)))
             icon.add_css_class("error")
             row.add_suffix(icon)
-        mark_entry(self.ctx, row, ("keybinds", key), self.ctx.cfg.main)  # Umbriel's findings for this bind
+        mark_entry(self.ctx, row, ("keybinds", key), tf)  # Umbriel's findings for this bind
         row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-        row.connect("activated", lambda *_: KeybindDialog(self.ctx, key, self.refresh).present(self))
+        row.connect("activated", lambda *_: KeybindDialog(self.ctx, key, self.refresh, tf).present(self))
         return row
 
 
@@ -370,11 +393,13 @@ class KeyRecorder:
 
 
 class KeybindDialog(Adw.Dialog):
-    def __init__(self, ctx: AppContext, key: str | None, on_done):
+    def __init__(self, ctx: AppContext, key: str | None, on_done, tf=None):
+        """``tf``: the file of the bind ``key`` (by default the one Umbriel takes it from)."""
         super().__init__(title=_("Edit keybind") if key else _("New keybind"),
                          content_width=560, content_height=640)
         self.ctx, self.key, self.on_done = ctx, key, on_done
-        value = ctx.cfg.main.get(("keybinds", key)) if key else None
+        self.tf = tf or (ctx.cfg.write_file(("keybinds", key)) if key else None)
+        value = self.tf.get(("keybinds", key)) if key else None
         action, opts = parse_bind(value)
         self.opts = {**OPTION_DEFAULTS, **opts}
         self.actions = list(ctx.actions)
@@ -401,6 +426,9 @@ class KeybindDialog(Adw.Dialog):
         self.recorder = KeyRecorder(self, self.combo)
         self.record = self.recorder.button
         g.add(self.combo)
+        if len(ctx.cfg.editable_files()) > 1:
+            where = self.tf or ctx.cfg.new_entry_file("keybinds")
+            g.add(Adw.ActionRow(title=_("Saved in"), subtitle=esc(where.path.name), css_classes=["property"]))
         self.conflict_row = Adw.ActionRow(title="", css_classes=["error"])
         self.conflict_row.set_visible(False)
         g.add(self.conflict_row)
@@ -470,17 +498,21 @@ class KeybindDialog(Adw.Dialog):
     def _check_conflict(self):
         combo = self.combo.get_text().strip()
         norm = normalize_combo(combo) if combo else ""
-        sources = bind_sources(self.ctx.cfg)
-        here = sources[0][0]
-        overridden = overridden_binds(self.ctx.cfg)
-        others = [((label, k), v) for i, (label, binds) in enumerate(sources) for k, v in binds.items()
-                  if norm and normalize_combo(k) == norm and not (i == 0 and k == self.key)
+        cfg = self.ctx.cfg
+        sources = bind_sources(cfg)
+        target = self.tf or cfg.write_file(("keybinds", combo))
+        here = _label(cfg, target)
+        overridden = overridden_binds(cfg)
+        others = [((label, k), v) for label, binds in sources for k, v in binds.items()
+                  if norm and normalize_combo(k) == norm and not (label == here and k == self.key)
                   and (label, k) not in overridden]
         if others:
             ref, value = others[0]
             action, _opts = parse_bind(value)
-            # the same key in an included file: the main file is applied last, so this one replaces it
-            text = _("Replaces {key} → {action}") if ref[0] != here and ref[1] == combo else _("Already used: {key} → {action}")
+            # the same key in a file applied earlier: this one replaces it
+            order = [_label(cfg, f) for f in cfg.apply_order()]
+            replaces = ref[1] == combo and ref[0] != here and order.index(ref[0]) < order.index(here)
+            text = _("Replaces {key} → {action}") if replaces else _("Already used: {key} → {action}")
             self.conflict_row.set_title(esc(text.format(key=describe_ref(ref, here), action=action)))
         self.conflict_row.set_visible(bool(others))
 
@@ -502,11 +534,16 @@ class KeybindDialog(Adw.Dialog):
             "cooldown_ms": int(self.cooldown.get_value()),
             "submap": self.submap.get_text().strip(),
         }
-        tf = self.ctx.cfg.main
+        tf = self.tf or self.ctx.cfg.write_file(("keybinds", combo))
         binds = tf.get(("keybinds",)) or {}
         value = edited_bind(binds.get(self.key) if self.key else None, action, opts)
         if combo != self.key and combo in binds:
             self.ctx.toast(_("{key} already exists – edit it there or delete it first").format(key=combo))
+            return
+        later = self.ctx.cfg.shadowing(tf, ("keybinds", combo))
+        if combo != self.key and later is not None:
+            self.ctx.toast(_("{key} is already set in {file}, which Umbriel applies later").format(
+                key=combo, file=later.path.name))
             return
 
         def do():
@@ -524,6 +561,6 @@ class KeybindDialog(Adw.Dialog):
         self.on_done()
 
     def _delete(self):
-        self.ctx.delete(self.ctx.cfg.main, ("keybinds", self.key), prune=False)
+        self.ctx.delete(self.tf, ("keybinds", self.key), prune=False)
         self.close()
         self.on_done()

@@ -28,6 +28,7 @@ from . import (
 from . import docs as docsmod
 from .context import AppContext
 from .diagnostics import Located, count_label, line_of, render_path
+from .files_dialog import FilesDialog
 from .i18n import N_, _
 from .live_check import LiveCheck
 
@@ -166,6 +167,7 @@ class MainWindow(Adw.ApplicationWindow):
         ctx.show_location = self.show_location
         ctx.show_in_raw = self.show_in_raw
         ctx.remove_key = self.remove_key
+        ctx.reload_pages = self.refresh_all
         ctx.migrate = self.apply_migration
         ctx.on_diagnostics(self._on_diagnostics)
         # runtime overrides (`umbriel config set`): asked on start, after saving, when the window
@@ -258,6 +260,7 @@ class MainWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append(_("Reload"), "win.reload")
         menu.append(_("Show changes"), "win.show-changes")
+        menu.append(_("Configuration files…"), "win.config-files")
         menu.append(_("Refresh temporary changes"), "win.refresh-overrides")
         menu.append(_("Update schema and descriptions"), "win.refresh-docs")
         prefs = Gio.Menu()
@@ -644,6 +647,7 @@ class MainWindow(Adw.ApplicationWindow):
         add("refresh-overrides", self.refresh_overrides)
         self.act_show_changes = add("show-changes", self.show_changes, ["<Control><Shift>d"])
         add("search", self.focus_search, ["<Control>f"])
+        add("config-files", self.show_config_files)
         changed_only = Gio.SimpleAction.new_stateful("changed-only", None, GLib.Variant("b", self.ctx.changed_only))
         changed_only.connect("activate", self._toggle_changed_only)
         self.add_action(changed_only)
@@ -676,6 +680,17 @@ class MainWindow(Adw.ApplicationWindow):
                                              GLib.Variant("s", settings.get("language", "") or ""))
         lang.connect("activate", lambda a, v: self.set_language(a, v.get_string()))
         self.add_action(lang)
+
+    def show_config_files(self) -> FilesDialog | None:
+        """Menu "Configuration files": which included files to edit, and splitting."""
+        if self._raw_pending() is not None:  # the file list and the split work on applied text
+            self.toast(_("Apply or discard the text in the raw editor first"))
+            return None
+        pages = [(pid, tuple(spec) if isinstance(spec, list) else FACTORY_SECTIONS.get(spec, ()))
+                 for pid, _title, _icon, spec, _doc in PAGES]
+        dlg = FilesDialog(self.ctx, pages)
+        dlg.present(self)
+        return dlg
 
     def _update_state(self):
         dirty = self._dirty()

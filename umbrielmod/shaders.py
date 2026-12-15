@@ -547,17 +547,8 @@ def add_include(cfg: cfgmod.Config, effect: Effect) -> None:
         return
     files = list(cfg.main.get(("include", "files"), []) or [])
     files.append(include_entry(cfg, effect))
-    cfg.main.set(("include", "files"), _array(files))
+    cfg.main.set(("include", "files"), cfgmod.toml_array(files))
     cfg.resolve_includes()
-
-
-def _array(items: list):
-    """A TOML array that goes multi-line once it holds several paths."""
-    arr = tomlkit.array()
-    arr.extend(items)
-    if len(items) > 1:
-        arr.multiline(True)
-    return arr
 
 
 def remove_include(cfg: cfgmod.Config, effect: Effect) -> None:
@@ -574,16 +565,20 @@ def remove_include(cfg: cfgmod.Config, effect: Effect) -> None:
                 keep.append(e)
         if keep != entries:
             if keep:
-                cfg.main.set(key, _array(keep))
+                cfg.main.set(key, cfgmod.toml_array(keep))
             else:
                 cfg.main.delete(key, prune=True)
     cfg.resolve_includes()
 
 
 def references(cfg: cfgmod.Config, names: set[str]) -> list[tuple]:
-    """Paths in the main config that select one of ``names``."""
+    """Paths that select one of ``names`` in the files that can be edited (the main file
+    and unlocked includes), each once."""
+    return list(dict.fromkeys(path for tf in cfg.editable_files() for path in _file_references(tf, names)))
+
+
+def _file_references(m: cfgmod.TomlFile, names: set[str]) -> list[tuple]:
     out: list[tuple] = []
-    m = cfg.main
     for slot in SLOT_KINDS:
         if m.get(("effects", slot)) in names:
             out.append(("effects", slot))
@@ -604,14 +599,15 @@ def references(cfg: cfgmod.Config, names: set[str]) -> list[tuple]:
 
 
 def clear_references(cfg: cfgmod.Config, names: set[str]) -> int:
-    refs = references(cfg, names)
-    for path in reversed(refs):
-        if path[-1] == "choose":
-            keep = [c for c in cfg.main.get(path) if c not in names]
-            cfg.main.set(path, keep)
-        else:
-            cfg.main.delete(path, prune=True)
-    return len(refs)
+    count = 0
+    for tf in cfg.editable_files():
+        for path in reversed(_file_references(tf, names)):
+            if path[-1] == "choose":
+                tf.set(path, [c for c in tf.get(path) if c not in names])
+            else:
+                tf.delete(path, prune=True)
+            count += 1
+    return count
 
 
 def _flatten(data: dict, prefix: tuple = ()) -> list[tuple[tuple, object]]:
@@ -631,7 +627,7 @@ def activation_changes(effect: Effect) -> list[tuple[tuple, object]]:
 def apply_activation(cfg: cfgmod.Config, effect: Effect) -> list[tuple]:
     changes = activation_changes(effect)
     for path, value in changes:
-        cfg.main.set(path, value)
+        cfg.write_file(path).set(path, value)
     return [p for p, _ in changes]
 
 

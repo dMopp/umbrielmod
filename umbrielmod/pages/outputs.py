@@ -13,7 +13,14 @@ from .. import outputs_confirm as confirm
 from .. import umbriel
 from ..context import AppContext
 from ..i18n import _
-from ..widgets import ProblemsGroup, doc_button, esc, option_row, update_diagnostics
+from ..widgets import (
+    ProblemsGroup,
+    TargetGroup,
+    doc_button,
+    esc,
+    option_row,
+    update_diagnostics,
+)
 from .schema_page import config_path
 
 SNAP = 40  # logical pixels
@@ -187,11 +194,13 @@ class OutputsPage(Adw.PreferencesPage):
         # findings of keys no row here edits (unknown keys of an output, say); first on the page
         self.problems = ProblemsGroup(ctx, ("output",))
         self.add(self.problems)
+        self.target = TargetGroup(ctx, ("output",))
+        self.add(self.target)
         self.refresh()
 
     def _config_key(self, out: umbriel.Output) -> str:
         """Name of the [output.X] table for a connected output."""
-        outputs_cfg = self.ctx.cfg.main.get(("output",)) or {}
+        outputs_cfg = self.ctx.cfg.effective(("output",)) or {}
         for candidate in (out.name, out.config_name, out.description):
             if candidate and candidate in outputs_cfg:
                 return candidate
@@ -202,7 +211,8 @@ class OutputsPage(Adw.PreferencesPage):
             self.remove(g)
         self._groups.clear()
         live = umbriel.outputs()
-        tf = self.ctx.cfg.main
+        cfg = self.ctx.cfg
+        self.target.update()
 
         arr_group = Adw.PreferencesGroup(
             title=_("Arrangement"),
@@ -218,8 +228,8 @@ class OutputsPage(Adw.PreferencesPage):
         for out in live:
             key = self._config_key(out)
             self._keys[out.name] = key
-            pos = _position(tf.get(("output", key, "position")), out.position)
-            scale = _scale(tf.get(("output", key, "scale")), out.scale)
+            pos = _position(cfg.effective(("output", key, "position")), out.position)
+            scale = _scale(cfg.effective(("output", key, "scale")), out.scale)
             mode = out.current_mode
             mw, mh = (mode.width, mode.height) if mode else (1920, 1080)
             if out.transform in ("90", "270", "flipped-90", "flipped-270"):
@@ -242,7 +252,7 @@ class OutputsPage(Adw.PreferencesPage):
             self._push(g)
 
         self._remember()
-        for key in (tf.get(("output",)) or {}):
+        for key in (cfg.effective(("output",)) or {}):
             if key in handled:
                 continue
             g = Adw.PreferencesGroup(title=esc(key), description=_("Not connected – settings are kept."))
@@ -256,9 +266,8 @@ class OutputsPage(Adw.PreferencesPage):
         self.problems.update(self)
 
     def _mode_row(self, out: umbriel.Output, key: str) -> Adw.ComboRow:
-        tf = self.ctx.cfg.main
         path = ("output", key, "mode")
-        current = tf.get(path)
+        current = self.ctx.cfg.effective(path)
         keywords = list(umbriel.mode_keywords()) if out.modes else []  # nothing to pick from without modes
         values = [None] + keywords + [m.config_string() for m in out.modes]
         labels = ([_("Automatic (preferred mode)")] + [mode_keyword_label(w) for w in keywords]
@@ -274,9 +283,12 @@ class OutputsPage(Adw.PreferencesPage):
 
         def changed(*_):
             v = values[row.get_selected()]
+            tf = self.ctx.cfg.write_file(path)
             if v is None:
                 if tf.has(path):
                     self.ctx.delete(tf, path)
+                elif (owner := self.ctx.cfg.winner(path)) is not None:  # a locked include sets it
+                    self.ctx.toast(_("Set in {file}").format(file=owner.path.name))
             else:
                 self.ctx.set(tf, path, v)
 
@@ -284,13 +296,14 @@ class OutputsPage(Adw.PreferencesPage):
         return row
 
     def _moved(self, positions: dict):
-        tf = self.ctx.cfg.main
+        moves = [(("output", self._keys.get(name, name), "position"), [x, y]) for name, (x, y) in positions.items()]
+        files = {path: self.ctx.cfg.write_file(path) for path, _value in moves}
 
         def do():
-            for name, (x, y) in positions.items():
-                tf.set(("output", self._keys.get(name, name), "position"), [x, y])
+            for path, value in moves:
+                files[path].set(path, value)
 
-        self.ctx.edit(tf, do)
+        self.ctx.edit(list(dict.fromkeys(files.values())), do)
         self.ctx.toast(_("Positions updated – not saved yet"))
         GLib.idle_add(lambda: self.refresh() and False)
 

@@ -13,6 +13,7 @@ from ..widgets import (
     EDIT_ICON,
     LOCKED_ICON,
     ProblemsGroup,
+    TargetGroup,
     add_option_button,
     descendants,
     doc_button,
@@ -21,6 +22,7 @@ from ..widgets import (
     mark_entry,
     option_doc_url,
     option_row,
+    unlock_button,
     update_diagnostics,
     zero_value,
 )
@@ -117,6 +119,8 @@ def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path
                      css_classes=["flat"], tooltip_text=_("Edit {file} in the raw editor").format(file=tf.path))
     btn.connect("clicked", lambda *_a: ctx.show_location(str(tf.real_path), path))
     row.add_suffix(btn)
+    if (unlock := unlock_button(ctx, tf)) is not None:
+        row.add_suffix(unlock)
     row.option_path, row.option_file = tuple(path), str(tf.real_path)
     mark_entry(ctx, row, path, tf)  # findings of keys inside the entry
     return row
@@ -128,10 +132,9 @@ def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path
 class MapGroup(Adw.PreferencesGroup):
     """Editor for a TOML map such as ``[animation.beziers]``."""
 
-    def __init__(self, ctx: AppContext, schema_path: str, path: tuple, tf: TomlFile | None = None):
+    def __init__(self, ctx: AppContext, schema_path: str, path: tuple):
         super().__init__(title=esc(section_title(schema_path)))
         self.ctx, self.schema_path, self.path = ctx, schema_path, path
-        self.tf = tf or ctx.cfg.main
         self.value_opt = ctx.schema.options.get(f"{schema_path}.<name>")
         self.fields = ctx.schema.leaves(f"{schema_path}.<name>", stop_at_collections=False)
         desc = ctx.docs.describe(schema_path) or ctx.docs.describe(f"{schema_path}.<name>")
@@ -171,27 +174,25 @@ class MapGroup(Adw.PreferencesGroup):
     def _create(self, name: str) -> bool:
         """Add an entry; an existing name is refused instead of being replaced."""
         path = self.path + (name,)
-        if self.tf.has(path):
-            self.ctx.toast(_("{name} already exists").format(name=name))
+        owner = self.ctx.cfg.winner(path)
+        if owner is not None:  # another file would merge into it key by key; edit it where it is
+            self.ctx.toast(_("{name} already exists").format(name=name) if owner is self.ctx.cfg.main else
+                           _("{name} is already defined in {file}").format(name=name, file=owner.path.name))
             return False
-        if self.tf is self.ctx.cfg.main:
-            owner = self.ctx.cfg.winner(path)
-            if owner is not None:  # the main file would merge into it key by key; edit it where it is
-                self.ctx.toast(_("{name} is already defined in {file}").format(name=name, file=owner.path.name))
-                return False
+        tf = self.ctx.cfg.write_file(path)
 
         def do():
             if self.value_opt is not None and not self.value_opt.is_container:
-                self.tf.set(path, zero_value(self.value_opt))
+                tf.set(path, zero_value(self.value_opt))
             else:
                 for f in self.fields:
                     if not f.has_default:
                         rel = f.path.split("<name>.", 1)[1].split(".")
-                        self.tf.set(path + tuple(rel), zero_value(f))
-                if not self.tf.has(path):
-                    self.tf.set(path, {})
+                        tf.set(path + tuple(rel), zero_value(f))
+                if not tf.has(path):
+                    tf.set(path, {})
 
-        self.ctx.edit(self.tf, do)
+        self.ctx.edit(tf, do)
         self.refresh()
         return True
 
@@ -199,45 +200,47 @@ class MapGroup(Adw.PreferencesGroup):
         for r in self._rows:
             self.remove(r)
         self._rows.clear()
-        entries = self.tf.get(self.path) or {}
-        foreign = {}
-        if self.tf is self.ctx.cfg.main:
-            for f in self.ctx.cfg.apply_order():  # the file applied last wins
-                if f is not self.tf:
-                    for k in f.get(self.path) or {}:
-                        foreign[k] = f
-        for name in entries:
-            self._add_row(self._entry_row(name))
-        for name, f in foreign.items():
-            if name in entries:
-                continue
-            self._add_row(from_file_row(self.ctx, esc(name), _("From {file} (read-only)").format(file=f.path.name),
-                                        f, self.path + (name,)))
-        if not entries and not foreign:
+        main = self.ctx.cfg.main
+        names = list(main.get(self.path) or {})
+        for f in self.ctx.cfg.apply_order():
+            if f is not main:
+                names += [k for k in f.get(self.path) or {} if k not in names]
+        for name in names:
+            path = self.path + (name,)
+            tf = self.ctx.cfg.write_file(path)
+            if tf.has(path):
+                self._add_row(self._entry_row(name, tf))
+            elif (f := self.ctx.cfg.winner(path)) is not None:
+                self._add_row(from_file_row(self.ctx, esc(name), _("From {file} (read-only)").format(file=f.path.name),
+                                            f, path))
+        if not names:
             self._add_row(Adw.ActionRow(title=_("No entries"), css_classes=["dim-label"]))
 
     def _add_row(self, row):
         self.add(row)
         self._rows.append(row)
 
-    def _entry_row(self, name: str) -> Gtk.Widget:
+    def _entry_row(self, name: str, tf: TomlFile) -> Gtk.Widget:
         path = self.path + (name,)
         if self.value_opt is not None and not self.value_opt.is_container and self.value_opt.type != "string_or_table":
-            return option_row(self.ctx, self.value_opt, path, self.tf, title=name)
+            return option_row(self.ctx, self.value_opt, path, title=name)
         exp = Adw.ExpanderRow(title=esc(name))
-        val = self.tf.get(path)
+        val = self.ctx.cfg.effective(path)
         if isinstance(val, dict):
-            exp.set_subtitle(esc(", ".join(f"{k}={v}" for k, v in val.items()))[:200])
+            subtitle = ", ".join(f"{k}={v}" for k, v in val.items())[:200]
+            if tf is not self.ctx.cfg.main:
+                subtitle = f"{tf.path.name} · {subtitle}"
+            exp.set_subtitle(esc(subtitle))
 
         def delete():
-            self.ctx.delete(self.tf, path, prune=False)
+            self.ctx.delete(tf, path, prune=False)
             self.refresh()
 
         exp.add_suffix(icon_button("user-trash-symbolic", _("Delete entry"), delete))
-        mark_entry(self.ctx, exp, path, self.tf)
+        mark_entry(self.ctx, exp, path, tf)
         for f in self.fields:
             rel = f.path.split("<name>.", 1)[1].split(".")
-            exp.add_row(option_row(self.ctx, f, path + tuple(rel), self.tf))
+            exp.add_row(option_row(self.ctx, f, path + tuple(rel)))
         return exp
 
 
@@ -281,10 +284,9 @@ class AoTGroup(Adw.PreferencesGroup):
                  template: dict | None = None):
         super().__init__(title=esc(section_title(schema_path)))
         self.ctx, self.schema_path, self.path = ctx, schema_path, path
-        self.tf = ctx.cfg.main
         self.template = template or {}
         self.fields = ctx.schema.leaves(f"{schema_path}[]", stop_at_collections=False)
-        self.expanded: set[int] = set()
+        self.expanded: set[tuple] = set()  # (real path of the file, index in it)
         desc = ctx.docs.intro(schema_path.replace("_", "-") + "s")
         if desc:
             self.set_description(esc(desc))
@@ -300,70 +302,78 @@ class AoTGroup(Adw.PreferencesGroup):
         self._rows: list[Gtk.Widget] = []
         self.refresh()
 
-    def add_entry(self, value: dict):
+    def add_entry(self, value: dict, tf: TomlFile | None = None):
+        """A new entry at the end of ``tf``, by default the file new entries of this list go to."""
+        tf = tf or self.ctx.cfg.new_entry_file(self.path[0])
         idx_box = []
 
         def do():
-            idx_box.append(self.tf.append_table(self.path, {}))
+            idx_box.append(tf.append_table(self.path, {}))
             for k, v in value.items():
-                self.tf.set(self.path + (idx_box[0], k), v)
+                tf.set(self.path + (idx_box[0], k), v)
 
-        self.ctx.edit(self.tf, do)
-        self.expanded.add(idx_box[0])
+        self.ctx.edit(tf, do)
+        self.expanded.add((tf.real_path, idx_box[0]))
         self.refresh()
 
     def refresh(self):
         for r in self._rows:
             self.remove(r)
         self._rows.clear()
-        entries = self.tf.get(self.path) or []
+        main = self.ctx.cfg.main
+        entries = main.get(self.path) or []
         # in the order Umbriel applies them: entries of included files first, the main file's
         # last (so they win); an empty list drops what files before it added
         collected = self.ctx.cfg.collected(self.path)
-        if entries and not any(f is self.tf for f, _i in collected):  # not a list of tables: still editable
-            collected = [(self.tf, i) for i in range(len(entries))]
+        if entries and not any(f is main for f, _i in collected):  # not a list of tables: still editable
+            collected = [(main, i) for i in range(len(entries))]
         for f, i in collected:
-            if f is self.tf:
-                self._add(self._entry_row(i, entries[i], len(entries)))
+            if self.ctx.cfg.editable(f):
+                own = f.get(self.path) or []
+                self._add(self._entry_row(f, i, own[i], len(own)))
                 continue
             title, sub = entry_summary(self.schema_path, f.get(self.path + (i,)) or {})
             self._add(from_file_row(self.ctx, esc(title),
                                     sub + "\n" + _("(from {file}, read-only)").format(file=f.path.name),
                                     f, self.path + (i,)))
         dropped = sum(len(f.get(self.path) or []) for f in self.ctx.cfg.includes()
-                      if isinstance(f.get(self.path), list)) - sum(f is not self.tf for f, _i in collected)
+                      if isinstance(f.get(self.path), list)) - sum(f is not main for f, _i in collected)
         if dropped > 0:
             self._add(Adw.ActionRow(title=esc(_("Entries from included files that a later empty list drops: {n}")
                                               .format(n=dropped)), css_classes=["dim-label"]))
-        if not entries:
+        if not collected:
             self._add(Adw.ActionRow(title=_("No entries yet"), css_classes=["dim-label"]))
 
     def _add(self, row):
         self.add(row)
         self._rows.append(row)
 
-    def _entry_row(self, i: int, entry: dict, count: int) -> Gtk.Widget:
+    def _entry_row(self, tf: TomlFile, i: int, entry: dict, count: int) -> Gtk.Widget:
         title, sub = entry_summary(self.schema_path, entry)
+        if tf is not self.ctx.cfg.main:
+            sub = f"{tf.path.name} · {sub}"
+        real = tf.real_path
         exp = Adw.ExpanderRow(title=f"{i + 1}. {esc(title)}", subtitle=esc(sub[:240]))
         exp.set_subtitle_lines(2)
-        exp.set_expanded(i in self.expanded)
-        exp.connect("notify::expanded", lambda r, *_: (self.expanded.add(i) if r.get_expanded() else self.expanded.discard(i)))
+        exp.set_expanded((real, i) in self.expanded)
+        exp.connect("notify::expanded", lambda r, *_: (self.expanded.add((real, i)) if r.get_expanded()
+                                                       else self.expanded.discard((real, i))))
 
         def move(delta: int):
             j = i + delta
-            self.ctx.edit(self.tf, lambda: self.tf.move_table(self.path, i, j))
-            if i in self.expanded:
-                self.expanded.discard(i)
-                self.expanded.add(j)
+            self.ctx.edit(tf, lambda: tf.move_table(self.path, i, j))
+            if (real, i) in self.expanded:
+                self.expanded.discard((real, i))
+                self.expanded.add((real, j))
             self.refresh()
 
         def delete():
-            self.ctx.edit(self.tf, lambda: self.tf.delete(self.path + (i,)))
-            self.expanded = {j - (j > i) for j in self.expanded if j != i}
+            self.ctx.edit(tf, lambda: tf.delete(self.path + (i,)))
+            self.expanded = {(f, j - (f == real and j > i)) for f, j in self.expanded if (f, j) != (real, i)}
             self.refresh()
 
         def duplicate():
-            self.add_entry(dict(entry))
+            self.add_entry(dict(entry), tf)
 
         up = icon_button("go-up-symbolic", _("Move up (later entries override earlier ones)"), lambda: move(-1))
         up.set_sensitive(i > 0)
@@ -372,20 +382,20 @@ class AoTGroup(Adw.PreferencesGroup):
         for w in (up, down, icon_button("edit-copy-symbolic", _("Duplicate"), duplicate),
                   icon_button("user-trash-symbolic", _("Delete"), delete)):
             exp.add_suffix(w)
-        mark_entry(self.ctx, exp, self.path + (i,), self.tf)
+        mark_entry(self.ctx, exp, self.path + (i,), tf)
 
         set_fields, unset = [], []
         for f in self.fields:
             rel = tuple(f.path.split("[].", 1)[1].split("."))
-            (set_fields if self.tf.has(self.path + (i,) + rel) else unset).append((f, rel))
+            (set_fields if tf.has(self.path + (i,) + rel) else unset).append((f, rel))
         for f, rel in set_fields:
             title = " › ".join(humanize(p) for p in rel)
-            exp.add_row(option_row(self.ctx, f, self.path + (i,) + rel, self.tf, title=title))
+            exp.add_row(option_row(self.ctx, f, self.path + (i,) + rel, tf, title=title))
 
         def pick(opt: Option):
             rel = tuple(opt.path.split("[].", 1)[1].split("."))
-            self.ctx.set(self.tf, self.path + (i,) + rel, zero_value(opt))
-            self.expanded.add(i)
+            self.ctx.set(tf, self.path + (i,) + rel, zero_value(opt))
+            self.expanded.add((real, i))
             GLib.idle_add(lambda: self.refresh() and False)
 
         add_row = Adw.ActionRow(title=_("More options…"))
@@ -424,6 +434,7 @@ class SchemaPage(Adw.PreferencesPage):
         if self.description:
             intro = Adw.PreferencesGroup(description=esc(self.description))
             self._push(intro)
+        self._push(TargetGroup(self.ctx, [s for s in self.sections if s != "include"]))
         # findings of keys without a field here (unknown keys, say); filled by update_diagnostics
         self._problems = ProblemsGroup(self.ctx, self.sections)
         self._push(self._problems)

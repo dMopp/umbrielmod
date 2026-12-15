@@ -134,6 +134,12 @@ page opens the matching section of the
   in `noctalia.toml`, say) are shown read-only with *Set in noctalia.toml*:
   *Edit* opens the line in the raw editor, *Set here* copies the value into the
   main file. As in Umbriel, the main file wins.
+- **Or edited in place.** *Unlock* (or *Menu → Configuration files*) turns on
+  *Edit in UmbrielMod* for an included file, such as your own `keybinds.toml`:
+  its values are then changed in that file, and new keybinds, rules and outputs
+  go to the file that already has them (*New entries in* changes that). *Split
+  into files* moves sections of `config.toml` into such files without changing
+  what Umbriel reads.
 
 Umbriel watches its config, so saved changes apply at once – except the few
 options marked as needing a restart.
