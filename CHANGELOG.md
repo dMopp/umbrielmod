@@ -24,6 +24,13 @@ that section into the next version.
   shows it. The README, `pyproject.toml`, the AppStream metadata, the About
   dialog, the flake and the PKGBUILD link to it.
 
+### Changed
+
+- The list of options that need a restart (`umbrielmod/restart.py`) cites the
+  places in Umbriel's code that read them only at startup, instead of
+  Umbriel's maintainer notes under `docs/design/`, which Umbriel removed
+  (noctalia-dev/umbriel#1199). The list itself is unchanged.
+
 ## [0.8.0] - 2026-12-09
 
 ### Added
