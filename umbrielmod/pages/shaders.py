@@ -19,6 +19,7 @@ from ..i18n import N_, _
 from ..widgets import (
     AnimatedPicture,
     ProblemsGroup,
+    TargetGroup,
     color_swatches,
     doc_button,
     esc,
@@ -204,14 +205,16 @@ class ShadersPage(Gtk.Box):
             self.window.error_dialog(_("Installation failed"), str(exc))
             return
         installed = shaders.load_effect(shaders.install_root(), shaders.installed_dir(effect))
-        tf = self.ctx.cfg.main
+        files = [self.ctx.cfg.main]
+        if activate:
+            files += [self.ctx.cfg.write_file(path) for path, _value in shaders.activation_changes(effect)]
 
         def do():
             shaders.add_include(self.ctx.cfg, installed)
             if activate:
                 shaders.apply_activation(self.ctx.cfg, effect)
 
-        self.ctx.edit(tf, do)
+        self.ctx.edit(list(dict.fromkeys(files)), do)
 
         def saved(ok: bool) -> None:  # after any question saving asks (warnings, changes on disk)
             if ok:
@@ -246,8 +249,9 @@ class ShadersPage(Gtk.Box):
         def resp(_d, r):
             if r != "remove":
                 return
-            self.ctx.edit(self.ctx.cfg.main, lambda: (shaders.clear_references(self.ctx.cfg, names),
-                                                      shaders.remove_include(self.ctx.cfg, installed)))
+            self.ctx.edit(list(dict.fromkeys([self.ctx.cfg.main, *self.ctx.cfg.editable_files()])),
+                          lambda: (shaders.clear_references(self.ctx.cfg, names),
+                                   shaders.remove_include(self.ctx.cfg, installed)))
             self.window.save(saved)
 
         def saved(ok: bool) -> None:  # after any question saving asks
@@ -507,7 +511,7 @@ class DetailPage(Adw.NavigationPage):
         changes = shaders.activation_changes(self.effect)
         current = []
         for path, value in changes:
-            old = self.page.ctx.cfg.main.get(path)
+            old = self.page.ctx.cfg.effective(path)
             if old is not None and old != value:
                 current.append(f"• {'.'.join(map(str, path))}: {old!r} → {value!r}")
         if not current:
@@ -648,22 +652,26 @@ class PresetPage(Adw.NavigationPage):
 
         # ---- selection
         sel = Adw.PreferencesGroup(title=_("Use"),
-                                   description=_("Selection in your config.toml. Window rules and outputs can "
+                                   description=_("Selection in your configuration. Window rules and outputs can "
                                                  "set their own effects as well."))
         sel.set_header_suffix(doc_button(ctx, section_url("effects", "Settings"), _("Use")))
-        main = ctx.cfg.main
+        cfg = ctx.cfg
+
+        def select(path: tuple, on: bool) -> None:
+            tf = cfg.write_file(path)
+            if on:
+                ctx.set(tf, path, self.name)
+            elif cfg.effective(path) == self.name:
+                if tf.has(path):
+                    ctx.delete(tf, path)
+                elif (owner := cfg.winner(path)) is not None:  # a locked include selects it
+                    ctx.toast(_("Set in {file}").format(file=owner.path.name))
+
         if kind in shaders.SLOT_KINDS:
             sw = Adw.SwitchRow(title=esc(_("Use as default effect ({kind})").format(kind=kind_label(kind))),
                                subtitle=esc(f"[effects] {kind} = \"{self.name}\""),
-                               active=main.get(("effects", kind)) == self.name)
-
-            def toggled(row, *_):
-                if row.get_active():
-                    ctx.set(main, ("effects", kind), self.name)
-                elif main.get(("effects", kind)) == self.name:
-                    ctx.delete(main, ("effects", kind))
-
-            sw.connect("notify::active", toggled)
+                               active=cfg.effective(("effects", kind)) == self.name)
+            sw.connect("notify::active", lambda row, *_, p=("effects", kind): select(p, row.get_active()))
             sel.add(sw)
 
         elif kind == "animation":
@@ -671,15 +679,8 @@ class PresetPage(Adw.NavigationPage):
                 path = ("animation", event, "effect")
                 sw = Adw.SwitchRow(title=esc(_(ANIMATION_EVENTS_LABELS.get(event, event))),
                                    subtitle=esc(f"animation.{event}.effect"),
-                                   active=main.get(path) == self.name)
-
-                def toggled(row, *_, p=path):
-                    if row.get_active():
-                        ctx.set(main, p, self.name)
-                    elif main.get(p) == self.name:
-                        ctx.delete(main, p)
-
-                sw.connect("notify::active", toggled)
+                                   active=cfg.effective(path) == self.name)
+                sw.connect("notify::active", lambda row, *_, p=path: select(p, row.get_active()))
                 eff_opt = ctx.schema.options.get(f"animation.{event}.effect")
                 if eff_opt is not None:
                     sw.add_suffix(doc_button(ctx, option_doc_url(ctx, eff_opt), f"animation.{event}.effect"))
@@ -696,8 +697,12 @@ class PresetPage(Adw.NavigationPage):
             cat = next((e for e in shaders.catalog() if e.rel == self.effect.rel), None)
             if cat is not None and shaders.activation_changes(cat):
                 ex = Adw.ButtonRow(title=_("Apply the activation example"))
-                ex.connect("activated", lambda *_: (ctx.edit(main, lambda: shaders.apply_activation(ctx.cfg, cat)),
-                                                     self.refresh()))
+                def apply(*_args, cat=cat):
+                    files = [ctx.cfg.write_file(path) for path, _value in shaders.activation_changes(cat)]
+                    ctx.edit(list(dict.fromkeys(files)), lambda: shaders.apply_activation(ctx.cfg, cat))
+                    self.refresh()
+
+                ex.connect("activated", apply)
                 sel.add(ex)
         self._push(sel)
 
@@ -899,6 +904,9 @@ class GlobalEffectsView(Adw.PreferencesPage):
         for g in self._groups:
             self.remove(g)
         self._groups = []
+        target = TargetGroup(self.ctx, ("effects",))
+        self.add(target)
+        self._groups.append(target)
         for g in leaf_groups(self.ctx, "effects", ("effects",), title=_("Global effects")):
             self.add(g)
             self._groups.append(g)

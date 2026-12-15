@@ -33,6 +33,7 @@ class AppContext:
         # the line that sets a key in a file, in the raw editor (file: real path, path: config path)
         self.show_location: Callable[[str, tuple], None] = lambda file, path: None
         self.show_in_raw: Callable[[Located], None] = lambda item: None  # a finding's line in the raw editor
+        self.reload_pages: Callable[[], None] = lambda: None  # rebuild them (which file gets an edit changed)
         self.remove_key: Callable[[Located], None] = lambda item: None  # see removable_key
         self.migrate: Callable[[migrate.Fix], None] = lambda fix: None  # see migration_for
         # runtime overrides of the running compositor (`umbriel config set`): config path -> active value
@@ -151,6 +152,15 @@ class AppContext:
         for tf, own in self.files_of(fixes):
             self.edit(tf, lambda tf=tf, own=own: [migrate.apply(tf, fix) for fix in own])
 
+    # ----------------------------------------------------------------- included files
+
+    def set_unlocked(self, tf: TomlFile, on: bool) -> None:
+        """Allow or end editing an included file in UmbrielMod (remembered by its path)."""
+        self.cfg.set_unlocked(tf, on)
+        if on:
+            self.toast(_("{file} can now be edited here").format(file=tf.path.name))
+        self.reload_pages()
+
     # ----------------------------------------------------------------- runtime overrides
 
     def on_overrides(self, callback: Callable[[], None]) -> None:
@@ -240,9 +250,9 @@ class AppContext:
         self._last_edit = ()
         return self.cfg.redo()
 
-    def edit(self, tf: TomlFile, fn: Callable[[], None]) -> None:
-        """Run a structural edit (several changes) as one undo step."""
-        self.cfg.checkpoint(tf)
+    def edit(self, tf: TomlFile | list[TomlFile], fn: Callable[[], None]) -> None:
+        """Run a structural edit (several changes) of one or more files as one undo step."""
+        self.cfg.checkpoint(*(tf if isinstance(tf, list) else [tf]))
         self._last_edit = ()
         fn()
         self.changed()

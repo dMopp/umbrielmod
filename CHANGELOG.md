@@ -10,6 +10,29 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **Edit included files** ([#63](https://github.com/dMopp/umbrielmod/issues/63)):
+  *Menu → Configuration files* (or *Unlock* on a locked row) turns on *Edit in
+  UmbrielMod* for an included file. Every page then changes a value in the file
+  Umbriel takes it from, with undo, the review of changes, backups and
+  validation as for the main file. The choice is remembered per file; files that
+  cannot be written (in the Nix store, read-only, not valid TOML) stay locked
+  and say why. Included files are still read-only until you turn it on.
+- **New entries go where their section is:** a new keybind, rule, output or
+  map entry is written to the unlocked file that already has that section;
+  *New entries in* on the page shows the file and changes it.
+- **Split into files** moves sections of `config.toml` into files of their own
+  (`keybinds.toml`, `outputs.toml`, `rules.toml`, `appearance.toml`, …, names
+  editable) and adds them to `include.files`, keeping comments and formatting.
+  It shows the diff first, leaves the configuration Umbriel reads unchanged and
+  can be undone.
+
+### Fixed
+
+- A rule from the main file could be shown as locked because an included file
+  had a rule at the same position.
+
 ## [0.8.1] - 2026-12-15
 
 ### Added

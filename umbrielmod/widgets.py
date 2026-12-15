@@ -187,14 +187,18 @@ class OptionBinding:
 
     def __init__(self, ctx: AppContext, opt: Option, path: tuple, tf: TomlFile | None = None):
         self.ctx, self.opt, self.path = ctx, opt, path
-        self.tf = tf or ctx.cfg.main
+        # without a given file: the one Umbriel takes the value from when it can be
+        # edited (the main file or an unlocked include), else the main file
+        self.tf = tf or ctx.cfg.write_file(path)
         # Umbriel applies the main file last, so its value wins. Only a key the
-        # main file leaves out comes from an include: then the row is locked
-        # (``foreign``). A row of an included file whose key a later file sets
-        # again is ``shadowed`` by it.
+        # main file leaves out comes from an include: unless that file is unlocked,
+        # the row is locked (``foreign``). A row of an included file whose key a
+        # later file sets again is ``shadowed`` by it.
         self.foreign: TomlFile | None = None
         self.shadowed: TomlFile | None = None
         self.on_change: Callable[[], None] | None = None  # the row's hints follow each edit
+        if any(isinstance(seg, int) for seg in path):
+            return  # an entry of a rule list belongs to its file; another file's entry 0 is another entry
         winner = ctx.cfg.winner(path)
         if self.tf is ctx.cfg.main and not self.tf.has(path):
             self.foreign = winner
@@ -350,6 +354,9 @@ def origin_hint(ctx: AppContext, b: OptionBinding, on_override: Callable[[], Non
     elif b.shadowed is not None:
         tf, text = b.shadowed, _("Overridden by {file}").format(file=b.shadowed.path.name)
         why = _("Umbriel uses the value from that file, which is applied later.")
+    elif b.tf is not ctx.cfg.main and ctx.cfg.is_unlocked(b.tf) and b.is_set:
+        tf, text = b.tf, _("In {file}").format(file=b.tf.path.name)
+        why = _("Changes are written to that file.")
     else:
         return None
     tooltip = _("Edit {file} in the raw editor").format(file=tf.path) + f"\n{why}"
@@ -358,9 +365,81 @@ def origin_hint(ctx: AppContext, b: OptionBinding, on_override: Callable[[], Non
         more = ((SET_HERE_ICON, _("Set here"),
                  _("Copy the value into {file} and edit it there; the include stays as it is.").format(
                      file=ctx.cfg.main.path.name), on_override),)
+    if b.foreign is not None:
+        blocker = ctx.cfg.unlock_blocker(b.foreign)
+        if blocker is None:
+            more += ((UNLOCK_ICON, _("Unlock"), unlock_tooltip(b.foreign), lambda: unlock_later(ctx, tf)),)
+        else:
+            tooltip += "\n" + _("{file} cannot be edited in UmbrielMod. {reason}").format(
+                file=tf.path.name, reason=blocker)
     return RowHint(LOCKED_ICON if b.foreign is not None else "dialog-information-symbolic", text, "origin-hint",
                    (_("Edit"), tooltip, lambda: ctx.show_location(str(tf.real_path), b.path)), more,
                    action_icon=EDIT_ICON)
+
+
+UNLOCK_ICON = "changes-allow-symbolic"
+
+
+def unlock_tooltip(tf: TomlFile) -> str:
+    return _("Edit {file} in UmbrielMod: its values are then changed in that file.").format(file=tf.path.name)
+
+
+def unlock_later(ctx: AppContext, tf: TomlFile) -> None:
+    """Unlock ``tf`` once the click is over (the pages are rebuilt, this button with them)."""
+    GLib.idle_add(lambda: ctx.set_unlocked(tf, True) and False)
+
+
+def unlock_button(ctx: AppContext, tf: TomlFile) -> Gtk.Button | None:
+    """"Unlock" for a read-only entry of an included file; None when it can never be edited."""
+    if ctx.cfg.unlock_blocker(tf) is not None:
+        return None
+    btn = Gtk.Button(child=Adw.ButtonContent(icon_name=UNLOCK_ICON, label=_("Unlock")), valign=Gtk.Align.CENTER,
+                     css_classes=["flat"], tooltip_text=unlock_tooltip(tf))
+    btn.connect("clicked", lambda *_a: unlock_later(ctx, tf))
+    return btn
+
+
+class TargetGroup(Adw.PreferencesGroup):
+    """"New entries in": the file new entries of a page's sections are written to.
+    Shown only when an included file is unlocked (otherwise it is the main file)."""
+
+    def __init__(self, ctx: AppContext, sections):
+        super().__init__()
+        self.ctx, self.sections = ctx, tuple(sections)
+        self.row = Adw.ComboRow(title=_("New entries in"), use_markup=False)
+        self.add(self.row)
+        self._files: list = []
+        self._loading = False
+        self.row.connect("notify::selected", self._picked)
+        self.update()
+
+    def update(self) -> None:
+        cfg = self.ctx.cfg
+        self._files = cfg.editable_files()
+        self._files.sort(key=lambda f: f is not cfg.main)  # the main file first
+        self.set_visible(len(self._files) > 1)
+        chosen = {cfg.chosen_entry_file(s) for s in self.sections}
+        names = [cfg.new_entry_file(s, picked=False).path.name for s in self.sections]
+        auto = _("Automatic ({file})").format(file=", ".join(dict.fromkeys(names)))
+        self._loading = True
+        self.row.set_model(Gtk.StringList.new([auto] + [f.path.name for f in self._files]))
+        only = chosen.pop() if len(chosen) == 1 else None
+        self.row.set_selected(self._files.index(only) + 1 if only in self._files else 0)
+        self._loading = False
+        note = ""
+        if set(self.sections) & {"window_rule", "layer_rule"} and any(
+                cfg.new_entry_file(s) is not cfg.main for s in self.sections):
+            note = _("Rules of an included file apply before those of {file}.").format(file=cfg.main.path.name)
+        self.row.set_subtitle(esc(note))
+
+    def _picked(self, *_args) -> None:
+        if self._loading:
+            return
+        idx = self.row.get_selected()
+        tf = self._files[idx - 1] if 0 < idx <= len(self._files) else None
+        for section in self.sections:
+            self.ctx.cfg.set_entry_target(section, tf)
+        GLib.idle_add(lambda: self.ctx.reload_pages() and False)
 
 
 def override_in_main(ctx: AppContext, b: OptionBinding) -> None:

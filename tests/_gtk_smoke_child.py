@@ -2587,6 +2587,91 @@ def check_umbriel_1_0(work: Path) -> None:
     fake.close()
 
 
+def check_include_editing(work: Path) -> None:
+    """#63: unlock an included file, edit its values on the pages, and split the main file."""
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.diff_dialog import DiffDialog
+    from umbrielmod.docs import Docs
+    from umbrielmod.files_dialog import SplitDialog
+    from umbrielmod.pages.keybinds import KeybindDialog
+    from umbrielmod.schema import Schema
+    from umbrielmod.widgets import TargetGroup, find_option_row
+    from umbrielmod.window import PAGES, MainWindow
+
+    if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary
+        sys.exit(SKIP)
+    umbriel.check = lambda path: umbriel.Validation([], "")
+    cfg_dir = work / "cfg"
+    cfg_dir.mkdir()
+    main = cfg_dir / "config.toml"
+    main.write_text('[include]\nfiles = ["binds.toml"]\n\n[general]\nautostart = ["kitty"]\n\n'
+                    '[layout]\ngap = 4\n')
+    binds = cfg_dir / "binds.toml"
+    binds.write_text('[keybinds]\n"Mod+X" = "close-window"\n\n[[window_rule]]\nmatch.app_id = "kitty"\n'
+                     'opacity = 0.9\n\n[output."DP-1"]\nscale = 1.5\n')
+    cfg = Config(main)
+    ctx = AppContext(cfg, Schema.load(), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    win.present()
+    spin(300)
+
+    def show_all() -> None:
+        for pid, *_rest in PAGES:
+            win.sidebar.select_row(win._row_of(pid))
+            spin(30)
+
+    def targets(page: str) -> list[TargetGroup]:
+        return [w for w in descendants(win._pages[page]) if isinstance(w, TargetGroup) and w.get_visible()]
+
+    show_all()
+    assert not targets("keybinds")
+
+    # the menu's overview: a switch per included file, off by default
+    files = win.show_config_files()
+    spin()
+    row = files.switches["binds.toml"]
+    assert row.get_sensitive() and not row.get_active()
+    row.set_active(True)
+    spin(300)
+    assert [f.path.name for f in cfg.editable_files()] == ["binds.toml", "config.toml"]
+    files.force_close()
+    show_all()
+    win.sidebar.select_row(win._row_of("keybinds"))
+    spin()
+    assert targets("keybinds")
+
+    # a new keybind goes to the file that has [keybinds]; an edited one stays there
+    dlg = KeybindDialog(ctx, None, lambda: None)
+    assert dlg.tf is None and cfg.new_entry_file("keybinds").path.name == "binds.toml"
+    KeybindDialog(ctx, "Mod+X", lambda: None)
+
+    # the split shows its changes first and is one undo step
+    split = SplitDialog(ctx, [("general", ("general",)), ("layout", ("layout",))])
+    split.present(win)
+    assert set(split.rows) == {"general", "layout"}, set(split.rows)
+    check, entry = split.rows["layout"]
+    check.set_active(True)
+    entry.set_text("look.toml")
+    split.rows["general"][0].set_active(False)
+    diff = split.preview()
+    assert isinstance(diff, DiffDialog), split.problem.get_label()
+    diff.buttons["accept"].emit("clicked")
+    spin(300)
+    assert sorted(f.path.name for f in cfg.files) == ["binds.toml", "config.toml", "look.toml"], cfg.files
+    assert "[layout]" not in cfg.main.as_string() and find_option_row(win, ("layout", "gap")) is not None
+    assert not (cfg_dir / "look.toml").exists()
+    show_all()
+    win.lookup_action("undo").activate(None)
+    spin(300)
+    assert "[layout]" in cfg.main.as_string() and "look.toml" not in cfg.main.as_string()
+    win.close()
+    spin()
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():
