@@ -10,6 +10,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-16
+
 ### Added
 
 - **Edit included files** ([#63](https://github.com/dMopp/umbrielmod/issues/63)):
@@ -673,7 +675,8 @@ that section into the next version.
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/dMopp/umbrielmod/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/dMopp/umbrielmod/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/dMopp/umbrielmod/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/dMopp/umbrielmod/compare/v0.7.0...v0.7.1
