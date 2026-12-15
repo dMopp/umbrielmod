@@ -2589,10 +2589,9 @@ def check_umbriel_1_0(work: Path) -> None:
 
 def check_include_editing(work: Path) -> None:
     """#63: unlock an included file, edit its values on the pages, and split the main file."""
-    from umbrielmod import umbriel
+    from umbrielmod import diff_dialog, settings, umbriel
     from umbrielmod.config import Config
     from umbrielmod.context import AppContext
-    from umbrielmod.diff_dialog import DiffDialog
     from umbrielmod.docs import Docs
     from umbrielmod.files_dialog import SplitDialog
     from umbrielmod.pages.keybinds import KeybindDialog
@@ -2602,14 +2601,22 @@ def check_include_editing(work: Path) -> None:
 
     if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary
         sys.exit(SKIP)
-    umbriel.check = lambda path: umbriel.Validation([], "")
+    real_check, checked = umbriel.check, []
+
+    def check_copy(path: str):
+        result = real_check(path)  # the real `umbriel config validate` on the scratch copy
+        checked.append((sorted(f.name for f in Path(path).parent.glob("*.toml")), result))
+        return result
+
+    umbriel.check = check_copy
+    settings.set(diff_dialog.SETTING, True)  # saving shows the changes first
     cfg_dir = work / "cfg"
     cfg_dir.mkdir()
     main = cfg_dir / "config.toml"
     main.write_text('[include]\nfiles = ["binds.toml"]\n\n[general]\nautostart = ["kitty"]\n\n'
                     '[layout]\ngap = 4\n')
     binds = cfg_dir / "binds.toml"
-    binds.write_text('[keybinds]\n"Mod+X" = "close-window"\n\n[[window_rule]]\nmatch.app_id = "kitty"\n'
+    binds.write_text('[keybinds]\n"Mod+X" = "spawn foot"\n\n[[window_rule]]\nmatch.app_id = "kitty"\n'
                      'opacity = 0.9\n\n[output."DP-1"]\nscale = 1.5\n')
     cfg = Config(main)
     ctx = AppContext(cfg, Schema.load(), Docs.load())
@@ -2658,7 +2665,7 @@ def check_include_editing(work: Path) -> None:
     entry.set_text("look.toml")
     split.rows["general"][0].set_active(False)
     diff = split.preview()
-    assert isinstance(diff, DiffDialog), split.problem.get_label()
+    assert isinstance(diff, diff_dialog.DiffDialog), split.problem.get_label()
     diff.buttons["accept"].emit("clicked")
     spin(300)
     assert sorted(f.path.name for f in cfg.files) == ["binds.toml", "config.toml", "look.toml"], cfg.files
@@ -2668,6 +2675,24 @@ def check_include_editing(work: Path) -> None:
     win.lookup_action("undo").activate(None)
     spin(300)
     assert "[layout]" in cfg.main.as_string() and "look.toml" not in cfg.main.as_string()
+    win.lookup_action("redo").activate(None)
+    spin(300)
+
+    # saving: the review lists the new file, the validated copy has it, and it is written
+    checked.clear()
+    win.lookup_action("save").activate(None)
+    spin(500)
+    review = win.get_visible_dialog()
+    assert isinstance(review, diff_dialog.DiffDialog) and review.mode == "save", review
+    assert [d.status for d in review.changes.files if d.label == "look.toml"] == ["new"], review.changes.files
+    review.buttons["accept"].emit("clicked")
+    spin(500)
+    assert checked and "look.toml" in checked[-1][0] and checked[-1][1].ok, checked
+    assert "[layout]" in (cfg_dir / "look.toml").read_text() and '"look.toml"' in main.read_text()
+    assert "[layout]" not in main.read_text() and not cfg.dirty
+    again = Config(main)
+    assert again.is_unlocked(next(f for f in again.files if f.path.name == "look.toml"))
+    assert again.merged()["layout"]["gap"] == 4
     win.close()
     spin()
 
