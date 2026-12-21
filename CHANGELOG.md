@@ -10,6 +10,14 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`makepkg` in `packaging/aur` failed** with "Repository
+  'https://dmopp.github.io/umbrielmod/.git/' not found": since 0.9.0 the
+  PKGBUILD's `url` is the website, and its `source` was built from `url`. The
+  source is now the GitHub repository again; a test expands the PKGBUILD's
+  `source` with bash as makepkg does (`.SRCINFO` was right all along).
+
 ## [0.9.1] - 2026-12-21
 
 ### Added
