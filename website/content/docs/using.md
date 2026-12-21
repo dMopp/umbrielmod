@@ -41,7 +41,7 @@ Besides the option pages there are pages for:
   keyboard, {{< kbd "Tab" >}} and {{< kbd "Shift+Tab" >}} select an output
   in the arrangement, the arrow keys move it by 10 pixels (with
   {{< kbd "Shift" >}} by 100).
-- **Environment variables** – the configuration page has a group for
+- **Environment variables** – the *General* page has a group for
   `[environment]`: add, change and delete variables; changes take effect after
   restarting Umbriel.
 - **Keybinds** – grouped by action category, with search, conflict detection

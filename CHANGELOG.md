@@ -59,9 +59,9 @@ that section into the next version.
   by 100). The selected output is outlined, a focus ring shows keyboard focus,
   and its name and position are announced.
 - **Environment variables:** `[environment]` has its own group on the
-  configuration page – add, change and delete variables (values are text,
-  names are checked); it says that changes take effect after restarting
-  Umbriel.
+  *General* page – add, change and delete variables (values are text,
+  names are checked; to rename one, delete it and add it anew); it says that
+  changes take effect after restarting Umbriel.
 - Dialogs with a single field focus it, *Enter* saves the keybind and global
   shortcut dialogs.
 
@@ -86,6 +86,8 @@ that section into the next version.
 
 ### Fixed
 
+- `[environment]` was not shown anywhere: Umbriel's schema reports it as a
+  table of `<name>` entries rather than as a map, so UmbrielMod skipped it.
 - Rule regexes (`match.app_id`, `match.title`, …) showed doubled backslashes
   (`^org\\.gnome$` instead of `^org\.gnome$`); they are now shown and edited
   as typed and saved correctly escaped, as literal strings where possible.
