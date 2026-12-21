@@ -10,6 +10,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
 ### Highlights
 
 **Umbriel Test Drive – try Umbriel pull requests before they are merged.**
@@ -847,7 +849,8 @@ Also new:
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/dMopp/umbrielmod/compare/v0.9.2...v1.0.0
 [0.9.2]: https://github.com/dMopp/umbrielmod/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/dMopp/umbrielmod/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/dMopp/umbrielmod/compare/v0.8.1...v0.9.0
