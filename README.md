@@ -276,10 +276,14 @@ nix profile add github:dMopp/umbrielmod
 or in a flake-based configuration:
 
 ```nix
-inputs.umbrielmod.url = "github:dMopp/umbrielmod";
+inputs.umbrielmod.url = "github:dMopp/umbrielmod/cachix";
 # …
 environment.systemPackages = [ inputs.umbrielmod.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 ```
+
+The `cachix` branch points at the newest release once its build is in the
+cache, so this input only moves on releases, never on every commit to `main`
+(`github:dMopp/umbrielmod` follows `main`, for testing).
 
 Builds of `main` and of every release are in the binary cache
 [umbrielmod.cachix.org](https://umbrielmod.cachix.org), so nothing has to be
