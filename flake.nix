@@ -4,7 +4,8 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   # Prebuilt packages from main and every release (.github/workflows/nix.yml).
-  # Nix asks once whether to trust these settings; see README, "NixOS".
+  # Only trusted users can accept them here; the recommended system-wide
+  # setup is in the README, "NixOS". tests/test_update_hint.py keeps both in step.
   nixConfig = {
     extra-substituters = [ "https://umbrielmod.cachix.org" ];
     extra-trusted-public-keys = [

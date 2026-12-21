@@ -88,9 +88,32 @@ sudo apt install gir1.2-gtksource-5   # optional: highlighting in the raw editor
 
 ## NixOS and Nix
 
-The installer does not apply to NixOS; use the flake. It builds a wrapped
-package with GTK 4, libadwaita, GtkSourceView 5 and git, plus desktop entry,
-icon and AppStream metadata:
+The installer does not apply to NixOS; use the flake.
+
+### Binary cache (recommended)
+
+Builds of `main` and of every release for x86_64-linux are in
+[umbrielmod.cachix.org](https://umbrielmod.cachix.org), so nothing has to be
+compiled or tested locally. On NixOS, add it to your system configuration:
+
+```nix
+nix.settings = {
+  extra-substituters = [ "https://umbrielmod.cachix.org" ];
+  extra-trusted-public-keys = [ "umbrielmod.cachix.org-1:WMTTmNJ7smWSSSuYC3l/J760gSsqRrAzBpF+BenWFJU=" ];
+};
+```
+
+Switch once with this before adding the package – settings from the same
+switch only apply to the next build. With Nix on another distribution, put
+the same two settings into `/etc/nix/nix.conf` or run `cachix use umbrielmod`.
+The flake's own cache prompt in `nix run` only works for trusted users (on
+NixOS by default only root), and a system flake ignores the `nixConfig` of its
+inputs, so set the cache up once as above.
+
+### Install
+
+The flake builds a wrapped package with GTK 4, libadwaita, GtkSourceView 5
+and git, plus desktop entry, icon and AppStream metadata:
 
 ```bash
 nix run github:dMopp/umbrielmod            # try it
@@ -101,30 +124,15 @@ or in a flake-based configuration:
 
 ```nix
 inputs.umbrielmod.url = "github:dMopp/umbrielmod";
+# no inputs.umbrielmod.inputs.nixpkgs.follows: the cache holds builds
+# against the flake's own locked nixpkgs, with yours it builds locally
 # …
 environment.systemPackages = [ inputs.umbrielmod.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 ```
 
-### Binary cache
-
-Builds of `main` and of every release are in the binary cache
-[umbrielmod.cachix.org](https://umbrielmod.cachix.org), so nothing has to be
-compiled or tested locally. `nix run` and `nix profile` ask once whether to
-trust the cache the flake names; answer `y`, or add it to your system (in a
-flake input, `nixConfig` of another flake is not applied):
-
-```nix
-nix.settings = {
-  extra-substituters = [ "https://umbrielmod.cachix.org" ];
-  extra-trusted-public-keys = [ "umbrielmod.cachix.org-1:WMTTmNJ7smWSSSuYC3l/J760gSsqRrAzBpF+BenWFJU=" ];
-};
-```
-
-The cache holds builds against the flake's own locked `nixpkgs`; with
-`inputs.umbrielmod.inputs.nixpkgs.follows = "nixpkgs"` the package is built
-locally with yours. An overlay is available as `umbrielmod.overlays.default`.
-`umbriel` still has to be on `PATH`, and Noctalia's icon font is found through
-`XDG_DATA_DIRS` or next to the `noctalia` binary.
+An overlay is available as `umbrielmod.overlays.default`. `umbriel` still has
+to be on `PATH`, and Noctalia's icon font is found through `XDG_DATA_DIRS` or
+next to the `noctalia` binary.
 
 ### Home Manager and hjem
 

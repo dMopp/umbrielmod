@@ -10,6 +10,13 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Changed
+
+- **Nix installation docs:** README and website lead with the binary cache
+  umbrielmod.cachix.org (`nix.settings` on NixOS, `nix.conf` or
+  `cachix use umbrielmod` elsewhere) and explain why the flake's own cache
+  prompt is not enough and why `inputs.nixpkgs.follows` turns the cache off.
+
 ### Fixed
 
 - **Install command in fish:** the one-line installer kept the version in a

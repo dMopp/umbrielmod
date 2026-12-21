@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -227,6 +228,18 @@ def test_upgrade_steps_per_source():
     for source in updater.PACKAGED:
         assert all(text and cmd for text, cmd in updater.upgrade_steps(source, "v0.7.0"))
         assert updater.source_name(source) != source
+
+
+def test_nix_docs_name_the_flakes_binary_cache():
+    """README and install page set up the cache flake.nix names, with its key."""
+    flake = (ROOT / "flake.nix").read_text()
+    url = re.search(r'extra-substituters = \[ "([^"]+)" \]', flake).group(1)
+    key = re.search(r'"(umbrielmod\.cachix\.org-1:[^"]+)"', flake).group(1)
+    for doc in (ROOT / "README.md", ROOT / "website" / "content" / "install.md"):
+        text = doc.read_text()
+        assert f'extra-substituters = [ "{url}" ];' in text, doc
+        assert f'extra-trusted-public-keys = [ "{key}" ];' in text, doc
+        assert "cachix use umbrielmod" in text, doc
 
 
 def test_nix_input_name_matches_the_readme():
