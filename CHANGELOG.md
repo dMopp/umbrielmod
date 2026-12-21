@@ -49,6 +49,21 @@ that section into the next version.
   most 64 files and 8 MiB unpacked (counted while reading, headers included),
   matching SHA-256 checksums. Imported profiles are marked, and
   loading one says that a configuration can start programs.
+- **Accessibility:** every icon-only button has a tooltip and a name screen
+  readers announce (with what it acts on, e.g. *Delete entry 2*, *Uninstall
+  glitch*); decorative icons are hidden from them, status icons (warning,
+  conflict, installed, active) are named. The raw editor's ✓/✗ status is
+  spoken as *Valid* or the error.
+- **Outputs with the keyboard:** the arrangement can be focused; Tab and
+  Shift+Tab select an output, the arrow keys move it by 10 pixels (with Shift
+  by 100). The selected output is outlined, a focus ring shows keyboard focus,
+  and its name and position are announced.
+- **Environment variables:** `[environment]` has its own group on the
+  configuration page – add, change and delete variables (values are text,
+  names are checked); it says that changes take effect after restarting
+  Umbriel.
+- Dialogs with a single field focus it, *Enter* saves the keybind and global
+  shortcut dialogs.
 
 ### Changed
 
@@ -59,9 +74,23 @@ that section into the next version.
   pull request, branch or commit needs the tick *I understand the risk*
   (remembered per source, `test_drive_risk_accepted` in `settings.json`);
   *Build…* stays locked until then.
+- **Toasts no longer pile up:** the same message again restarts the one
+  shown, a new message replaces the previous one; a message with a button
+  (such as *Details* after saving) is not pushed out by plain messages.
+- **Same order of row buttons everywhere:** in expandable rows (map entries,
+  list options, rule entries) the buttons now follow the same order as in
+  plain rows – hints and source first, the row's own action (reset, delete,
+  move, duplicate) last.
+- Dialogs with details, findings or lists (errors, confirmations, the rule
+  match dialog, the shader overwrite question) are wider.
 
 ### Fixed
 
+- Rule regexes (`match.app_id`, `match.title`, …) showed doubled backslashes
+  (`^org\\.gnome$` instead of `^org\.gnome$`); they are now shown and edited
+  as typed and saved correctly escaped, as literal strings where possible.
+- The mode and other choice lists cut long labels off (*5120×2160 @ 165 Hz
+  (b…*); labels are shown in full.
 - The GTK smoke tests gave their child processes no `XDG_DATA_HOME` of their
   own.
 - Tests ran with the real `HOME`: every test, and the GTK smoke tests' child

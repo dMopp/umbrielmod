@@ -25,7 +25,8 @@ features:
       count in the sidebar and as a marked line in the raw editor.
   - title: Outputs
     text: >-
-      Drag-and-drop arrangement with edge snapping, modes, scale, VRR and HDR.
+      Drag-and-drop or keyboard arrangement with edge snapping, modes, scale,
+      VRR and HDR.
       After a change to how an output is driven, *Keep these display
       settings?* puts the old ones back after 15 seconds unless you confirm.
   - title: Keybinds

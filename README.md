@@ -72,7 +72,8 @@ page opens the matching section of the
   restarting Umbriel*.
 - **Outputs** – drag-and-drop arrangement with edge snapping, modes from
   `umbriel outputs` (including *Highest refresh rate* and *Highest
-  resolution*), scale, VRR, HDR and every other output key. After saving a
+  resolution*), scale, VRR, HDR and every other output key; with the
+  keyboard, Tab selects an output and the arrow keys move it. After saving a
   change to how an output is driven (mode, scale, position, HDR, …), *Keep
   these display settings?* puts the old ones back after 15 seconds unless you
   confirm, so a black screen repairs itself.
@@ -107,6 +108,11 @@ page opens the matching section of the
 - **Try before you save** – an option changed but not saved yet has *Try*,
   which applies the value to the running Umbriel without writing it. Values
   set at runtime (`umbriel config set`) show at their option with *Unset*.
+- **Environment variables** – add, change and delete the variables of
+  `[environment]` (they take effect after restarting Umbriel).
+- **Accessible** – every icon button has a tooltip and a name for screen
+  readers, status icons are named, and the outputs can be arranged with the
+  keyboard.
 - **Profiles** – save the configuration as a named profile, switch between
   profiles (diff first, validated, backed up, the state before kept as a
   profile), and export or import them as `.tar.gz`.
