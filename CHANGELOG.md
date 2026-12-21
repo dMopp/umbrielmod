@@ -24,9 +24,10 @@ that section into the next version.
   and `bash` ran GitHub's "404: Not Found" page. The command is now
   `curl -fsSL https://github.com/dMopp/umbrielmod/releases/latest/download/install.sh | bash`:
   no version, any shell, and `curl -f` stops on HTTP errors. The release
-  workflow attaches `install.sh` from the signed tag to every release (the
-  newest existing release gets it once). The signature check notes the fish
-  spelling (`set v …`).
+  workflow attaches `install.sh` from the signed tag to every release, from
+  this version on: releases are immutable once published, so it is part of
+  creating the release and older releases cannot get it. The signature check
+  notes the fish spelling (`set v …`).
 
 ## [0.9.0] - 2026-12-16
 

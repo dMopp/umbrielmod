@@ -44,14 +44,6 @@ jobs:
             case "$out" in *'Good "git" signature for '*) ;; *) return 1 ;; esac
             git cat-file tag "refs/tags/$1" | sed -n '1,/^$/p' | grep -xF "tag $1" >/dev/null
           }
-          # install.sh of the tag as release asset: releases/latest/download/install.sh
-          # is then one fixed command for the newest release, in every shell
-          attach() {
-            grep -qxF install.sh <<< "$(gh release view "$1" --json assets -q '.assets[].name')" && return 0
-            mkdir -p "$RUNNER_TEMP/$1"
-            git show "$1:install.sh" > "$RUNNER_TEMP/$1/install.sh"
-            gh release upload "$1" "$RUNNER_TEMP/$1/install.sh"
-          }
           mapfile -t versions < <(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' changelog.md | sort -V)
           latest=$(git tag --list 'v*' | sed 's/^v//' | sort -V | tail -n 1)
           for v in "${versions[@]}"; do
@@ -67,15 +59,16 @@ jobs:
             fi
             awk -v v="$v" 'index($0, "## [" v "]") == 1 {f=1; next} /^## \[/ {f=0} f' changelog.md > notes.md
             [ "$v" = "$latest" ] && flag="--latest" || flag="--latest=false"
+            # install.sh of the tag as asset: releases/latest/download/install.sh is one
+            # fixed command for the newest release. Releases are immutable once published,
+            # so the asset goes in with the release (gh drafts, uploads, then publishes).
+            mkdir -p "$RUNNER_TEMP/$tag"
+            git show "$tag:install.sh" > "$RUNNER_TEMP/$tag/install.sh"
             gh release create "$tag" --verify-tag --title "UmbrielMod $tag" --notes-file notes.md "$flag" \
+              "$RUNNER_TEMP/$tag/install.sh" \
               || gh release view "$tag" >/dev/null
-            attach "$tag"
             echo "published $tag"
           done
-          # releases made before the asset existed: the newest one gets it once
-          if gh release view "v$latest" >/dev/null 2>&1 && verify "v$latest" >/dev/null; then
-            attach "v$latest"
-          fi
           # a pushed tag must verify even when its release exists already
           if [ "$GITHUB_REF_TYPE" = "tag" ] && ! verify "$GITHUB_REF_NAME"; then
             echo "::error::$GITHUB_REF_NAME is not signed by a key in data/allowed_signers"; exit 1
