@@ -686,11 +686,11 @@ def install_argv(distro: Distro, pkgs: list[str], *, interactive: bool = False) 
     if distro.manager == "dnf":
         return ["dnf", "install", *([] if interactive else ["-y"]), *pkgs]
     if distro.manager == "apt":
+        # no DEBIAN_FRONTEND through env: the password prompt would name env, not
+        # apt-get; with stdin closed debconf takes its defaults (none of these
+        # packages asks anything)
         target = ["-t", distro.target] if distro.target else []
-        if interactive:
-            return ["apt-get", "install", *target, *pkgs]
-        # no debconf questions: pkexec gives apt no terminal to ask in
-        return ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", *target, *pkgs]
+        return ["apt-get", "install", *([] if interactive else ["-y"]), *target, *pkgs]
     return ["zypper", *([] if interactive else ["--non-interactive"]), "install", *pkgs]
 
 

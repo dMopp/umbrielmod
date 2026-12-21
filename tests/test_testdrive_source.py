@@ -396,7 +396,7 @@ def test_apt_resolve_with_backports():
     assert calls[-1] == ["apt-cache", "-t", "trixie-backports", "policy", "--",
                          "libwlroots-0.20-dev", "libinput-dev", "libxcb-shape0-dev"]
     assert source.install_argv(distro, ["libinput-dev"]) == [
-        "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "-t", "trixie-backports", "libinput-dev"]
+        "apt-get", "install", "-y", "-t", "trixie-backports", "libinput-dev"]
     assert source.install_command(distro, ["a", "b"]) == "sudo apt-get install -t trixie-backports a b"
 
 
@@ -411,8 +411,7 @@ def test_apt_resolve_without_the_repository():
                            source.Unavailable("libinput-dev", LIBINPUT.requirement, "1.28.1-1+deb13u1")]
     assert unavailable[0].text() == "libwlroots-0.20-dev: not available from your package sources"
     assert unavailable[1].text() == "libinput-dev: only 1.28.1-1+deb13u1 available, needs >=1.29"
-    assert source.install_argv(distro, ["x"]) == ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install",
-                                                  "-y", "x"]
+    assert source.install_argv(distro, ["x"]) == ["apt-get", "install", "-y", "x"]
     assert source.install_command(distro, ["x"]) == "sudo apt-get install x"
 
 
@@ -445,6 +444,19 @@ def test_missing_dependencies_asks_apt(monkeypatch):
     monkeypatch.setattr(source, "detect_distro", lambda release=None: ARCH)
     monkeypatch.setattr(source, "apt_resolve", lambda *a, **k: pytest.fail("apt asked on Arch"))
     assert testdrive.missing_dependencies([XCB]).distro == ARCH
+
+
+def test_install_apt_runs_apt_get_under_pkexec():
+    """The password prompt names apt-get itself (no env in between)."""
+    calls = []
+
+    def run(argv, **kw):
+        calls.append((argv, kw.get("stdin")))
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    distro = Distro("ubuntu", "Ubuntu 26.04", "apt", "resolute", "resolute-backports")
+    source.install(distro, ["libwlroots-0.20-dev"], run=run)
+    assert calls == [(["pkexec", "apt-get", "install", "-y", "-t", "resolute-backports", "libwlroots-0.20-dev"],
+                      subprocess.DEVNULL)]
 
 
 def test_install_runs_pkexec_only_when_asked():
