@@ -138,9 +138,9 @@ msgstr ""
 
 #: umbrielmod/diff_dialog.py:124
 #: umbrielmod/pages/shaders.py:188
-#: umbrielmod/window.py:1240
-#: umbrielmod/window.py:1571
-#: umbrielmod/window.py:1134
+#: umbrielmod/window.py:1242
+#: umbrielmod/window.py:1573
+#: umbrielmod/window.py:1136
 msgid "Unsaved changes"
 msgstr ""
 
@@ -266,27 +266,27 @@ msgstr ""
 #: umbrielmod/pages/shaders.py:191
 #: umbrielmod/pages/shaders.py:245
 #: umbrielmod/pages/shaders.py:522
-#: umbrielmod/pages/testdrive.py:574
-#: umbrielmod/pages/testdrive.py:236
-#: umbrielmod/pages/testdrive.py:475
-#: umbrielmod/pages/testdrive.py:731
-#: umbrielmod/pages/testdrive.py:756
-#: umbrielmod/window.py:1089
-#: umbrielmod/window.py:1573
-#: umbrielmod/window.py:908
-#: umbrielmod/window.py:1136
-#: umbrielmod/window.py:1375
-#: umbrielmod/window.py:1241
-#: umbrielmod/window.py:805
-#: umbrielmod/window.py:810
-#: umbrielmod/window.py:833
+#: umbrielmod/pages/testdrive.py:622
+#: umbrielmod/pages/testdrive.py:257
+#: umbrielmod/pages/testdrive.py:517
+#: umbrielmod/pages/testdrive.py:779
+#: umbrielmod/pages/testdrive.py:804
+#: umbrielmod/window.py:1091
+#: umbrielmod/window.py:1575
+#: umbrielmod/window.py:910
+#: umbrielmod/window.py:1138
+#: umbrielmod/window.py:1377
+#: umbrielmod/window.py:1243
+#: umbrielmod/window.py:807
+#: umbrielmod/window.py:812
+#: umbrielmod/window.py:835
 msgid "Cancel"
 msgstr ""
 
 #: umbrielmod/files_dialog.py:108
-#: umbrielmod/pages/testdrive.py:128
-#: umbrielmod/pages/testdrive.py:297
-#: umbrielmod/window.py:262
+#: umbrielmod/pages/testdrive.py:141
+#: umbrielmod/pages/testdrive.py:318
+#: umbrielmod/window.py:264
 msgid "Show changes"
 msgstr ""
 
@@ -319,9 +319,9 @@ msgid "Umbriel ignores the whole rule while its match has a key it does not know
 msgstr ""
 
 #: umbrielmod/migrate.py:275
-#: umbrielmod/pages/testdrive.py:346
-#: umbrielmod/pages/testdrive.py:236
-#: umbrielmod/pages/testdrive.py:731
+#: umbrielmod/pages/testdrive.py:372
+#: umbrielmod/pages/testdrive.py:257
+#: umbrielmod/pages/testdrive.py:779
 #: umbrielmod/widgets.py:1124
 msgid "Remove"
 msgstr ""
@@ -1164,11 +1164,11 @@ msgid "{events} · {ms} ms"
 msgstr ""
 
 #: umbrielmod/pages/raw.py:297
-#: umbrielmod/window.py:1574
-#: umbrielmod/window.py:499
-#: umbrielmod/window.py:909
-#: umbrielmod/window.py:1137
-#: umbrielmod/window.py:1241
+#: umbrielmod/window.py:1576
+#: umbrielmod/window.py:501
+#: umbrielmod/window.py:911
+#: umbrielmod/window.py:1139
+#: umbrielmod/window.py:1243
 msgid "Discard"
 msgstr ""
 
@@ -1282,7 +1282,7 @@ msgstr ""
 #: umbrielmod/pages/raw.py:523
 #: umbrielmod/pages/shaders.py:389
 #: umbrielmod/pages/shaders.py:263
-#: umbrielmod/window.py:936
+#: umbrielmod/window.py:938
 msgid "Error: {message}"
 msgstr ""
 
@@ -1500,7 +1500,7 @@ msgstr ""
 
 #: umbrielmod/pages/schema_page.py:171
 #: umbrielmod/pages/schema_page.py:402
-#: umbrielmod/pages/testdrive.py:756
+#: umbrielmod/pages/testdrive.py:804
 msgid "Add"
 msgstr ""
 
@@ -1731,7 +1731,7 @@ msgid "Update"
 msgstr ""
 
 #: umbrielmod/pages/shaders.py:456
-#: umbrielmod/window.py:1009
+#: umbrielmod/window.py:1011
 msgid "Install"
 msgstr ""
 
@@ -1768,7 +1768,7 @@ msgid "Include"
 msgstr ""
 
 #: umbrielmod/pages/shaders.py:618
-#: umbrielmod/window.py:767
+#: umbrielmod/window.py:769
 msgid "Details"
 msgstr ""
 
@@ -1873,35 +1873,35 @@ msgstr ""
 msgid "Configure preset “{name}”"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:114
+#: umbrielmod/pages/testdrive.py:127
 msgid "For example #753, main or 1a2b3c4"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:135
+#: umbrielmod/pages/testdrive.py:148
 msgid "Building and starting it runs that code. Only build what you trust."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:235
+#: umbrielmod/pages/testdrive.py:256
 msgid "Their builds are gone, so they would only start an error. Removing them needs your password."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:344
+#: umbrielmod/pages/testdrive.py:370
 msgid "Show log"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:456
+#: umbrielmod/pages/testdrive.py:495
 msgid "This runs code of an unknown author with your user rights."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:550
+#: umbrielmod/pages/testdrive.py:598
 msgid "A build dependency is missing or too old for this commit. Nothing was built."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:582
+#: umbrielmod/pages/testdrive.py:630
 msgid "Missing build dependencies"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:724
+#: umbrielmod/pages/testdrive.py:772
 msgid "Deletes the build, its configuration copy and its log."
 msgstr ""
 
@@ -1937,407 +1937,431 @@ msgstr ""
 msgid "Closed"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:84
-#: umbrielmod/window.py:83
-msgid "Umbriel Test Drive"
+#: umbrielmod/pages/testdrive.py:85
+msgid "Danger zone"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:93
+#: umbrielmod/pages/testdrive.py:86
+msgid "The Test Drive builds code from pull requests, branches and commits that nobody has checked for you and runs it as your user, with access to your files. Builds, configuration copies and sessions are kept apart as well as possible, but that cannot rule out damage. Only build what you trust."
+msgstr ""
+
+#: umbrielmod/pages/testdrive.py:97
+#: umbrielmod/window.py:83
+msgid "Test Drive (Danger Zone)"
+msgstr ""
+
+#: umbrielmod/pages/testdrive.py:106
 msgid "Edit for"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:99
+#: umbrielmod/pages/testdrive.py:112
 msgid "New build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:105
-#: umbrielmod/pages/testdrive.py:475
+#: umbrielmod/pages/testdrive.py:118
+#: umbrielmod/pages/testdrive.py:517
 msgid "Build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:112
+#: umbrielmod/pages/testdrive.py:125
 msgid "Pull request, branch or commit"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:121
+#: umbrielmod/pages/testdrive.py:134
 msgid "Before building"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:125
+#: umbrielmod/pages/testdrive.py:138
 msgid "State"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:126
-#: umbrielmod/pages/testdrive.py:294
+#: umbrielmod/pages/testdrive.py:139
+#: umbrielmod/pages/testdrive.py:315
 msgid "Commit"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:129
-#: umbrielmod/pages/testdrive.py:298
+#: umbrielmod/pages/testdrive.py:142
+#: umbrielmod/pages/testdrive.py:319
 msgid "Show the changes on GitHub"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:138
-msgid "Build…"
-msgstr ""
-
-#: umbrielmod/pages/testdrive.py:144
-msgid "Build in progress"
-msgstr ""
-
-#: umbrielmod/pages/testdrive.py:147
-msgid "Build progress"
+#: umbrielmod/pages/testdrive.py:151
+msgid "I understand the risk"
 msgstr ""
 
 #: umbrielmod/pages/testdrive.py:152
+msgid "Required before the first build of a pull request, branch or commit: it runs as your user and can damage your files and system."
+msgstr ""
+
+#: umbrielmod/pages/testdrive.py:159
+msgid "Build…"
+msgstr ""
+
+#: umbrielmod/pages/testdrive.py:165
+msgid "Build in progress"
+msgstr ""
+
+#: umbrielmod/pages/testdrive.py:168
+msgid "Build progress"
+msgstr ""
+
+#: umbrielmod/pages/testdrive.py:173
 msgid "Build log"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:156
-#: umbrielmod/pages/testdrive.py:343
+#: umbrielmod/pages/testdrive.py:177
+#: umbrielmod/pages/testdrive.py:369
 msgid "Cancel build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:162
+#: umbrielmod/pages/testdrive.py:183
 msgid "Builds"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:209
+#: umbrielmod/pages/testdrive.py:230
 msgid "Login screen entries without a build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:212
-#: umbrielmod/pages/testdrive.py:639
+#: umbrielmod/pages/testdrive.py:233
+#: umbrielmod/pages/testdrive.py:687
 msgid "Remove…"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:213
+#: umbrielmod/pages/testdrive.py:234
 msgid "Remove the login screen entries without a build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:252
-#: umbrielmod/pages/testdrive.py:244
-#: umbrielmod/window.py:1258
+#: umbrielmod/pages/testdrive.py:273
+#: umbrielmod/pages/testdrive.py:265
+#: umbrielmod/window.py:1260
 msgid "System Umbriel"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:281
+#: umbrielmod/pages/testdrive.py:302
 msgid "Editing for this build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:327
+#: umbrielmod/pages/testdrive.py:353
 msgid "Check configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:358
+#: umbrielmod/pages/testdrive.py:384
 msgid "Autostart in the test session"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:463
+#: umbrielmod/pages/testdrive.py:502
+msgid "Tick “I understand the risk” first."
+msgstr ""
+
+#: umbrielmod/pages/testdrive.py:505
 msgid "A build is running already – wait for it or cancel it."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:555
+#: umbrielmod/pages/testdrive.py:603
 msgid "Install them with your package manager, then build again."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:726
+#: umbrielmod/pages/testdrive.py:774
 msgid "Its login screen entry is removed too; that needs your password."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:728
+#: umbrielmod/pages/testdrive.py:776
 msgid "Nix frees the space at its next garbage collection (nix-collect-garbage)."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:777
+#: umbrielmod/pages/testdrive.py:825
 msgid "No log yet."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:790
+#: umbrielmod/pages/testdrive.py:838
 msgid "NixOS builds its session list from the system configuration, so UmbrielMod cannot add an entry. To pick this build in the login manager, add it to your configuration as below and rebuild. It stays pinned to this commit; remove it from the configuration when you are done."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:85
+#: umbrielmod/pages/testdrive.py:98
 msgid "Build a pull request, branch or commit of Umbriel and start it in a separate session, from a TTY or the login screen. The installed Umbriel and your configuration stay untouched: each build runs on a copy of the configuration."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:93
+#: umbrielmod/pages/testdrive.py:106
 msgid "Schema, validation and the configuration edited by UmbrielMod"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:101
+#: umbrielmod/pages/testdrive.py:114
 msgid "Nix fetches what it can from its cache. From source compiles Umbriel with Meson in your home directory; it needs the build dependencies from your distribution."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:171
+#: umbrielmod/pages/testdrive.py:192
 msgid "With Nix"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:171
+#: umbrielmod/pages/testdrive.py:192
 msgid "From source"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:198
+#: umbrielmod/pages/testdrive.py:219
 msgid "No builds yet"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:248
+#: umbrielmod/pages/testdrive.py:269
 msgid "This test session runs this build. To edit for the system Umbriel, log out and use UmbrielMod in your normal session."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:279
+#: umbrielmod/pages/testdrive.py:300
 msgid "from source"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:279
+#: umbrielmod/pages/testdrive.py:300
 msgid "with Nix"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:310
+#: umbrielmod/pages/testdrive.py:331
 msgid "Start from a TTY"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:310
+#: umbrielmod/pages/testdrive.py:331
 msgid "Switch to a free text console (for example Ctrl+Alt+F3), log in and run this command. Log out of it to get back; your normal session stays as it is."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:329
+#: umbrielmod/pages/testdrive.py:355
 msgid "Edit for this build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:332
-#: umbrielmod/pages/testdrive.py:799
+#: umbrielmod/pages/testdrive.py:358
+#: umbrielmod/pages/testdrive.py:847
 msgid "Session entry for NixOS"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:341
+#: umbrielmod/pages/testdrive.py:367
 msgid "Build again"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:358
+#: umbrielmod/pages/testdrive.py:384
 msgid "Programs your configuration starts with the session. Only those switched on start in the test session, so the session you left keeps running undisturbed; UmbrielMod always starts. The configuration copy keeps all of them."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:361
+#: umbrielmod/pages/testdrive.py:387
 msgid "Your configuration starts no programs with the session. UmbrielMod always starts."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:373
+#: umbrielmod/pages/testdrive.py:399
 msgid "Start in the test session"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:392
+#: umbrielmod/pages/testdrive.py:418
 msgid "Build new state…"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:455
+#: umbrielmod/pages/testdrive.py:494
 msgid "This runs code from {author} with your user rights."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:467
+#: umbrielmod/pages/testdrive.py:509
 msgid "UmbrielMod fetches commit {sha}, checks the build dependencies and compiles it with Meson in your home directory, without root; this may take several minutes and some hundred megabytes. Your configuration is copied for it."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:471
+#: umbrielmod/pages/testdrive.py:513
 msgid "Nix builds commit {sha} locally; the first build may take several minutes and some hundred megabytes. Your configuration is copied for it."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:474
+#: umbrielmod/pages/testdrive.py:516
 msgid "Build {ref}?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:552
+#: umbrielmod/pages/testdrive.py:600
 msgid "{n} build dependencies are missing or too old for this commit. Nothing was built."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:576
+#: umbrielmod/pages/testdrive.py:624
 msgid "Install and build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:587
+#: umbrielmod/pages/testdrive.py:635
 msgid "Installing packages with {manager}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:592
+#: umbrielmod/pages/testdrive.py:640
 msgid "Could not install the packages"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:602
+#: umbrielmod/pages/testdrive.py:650
 msgid "Building {build}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:636
+#: umbrielmod/pages/testdrive.py:684
 msgid "{build} is built. Remove the older build {old}?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:638
+#: umbrielmod/pages/testdrive.py:686
 msgid "{build} is built. Remove the {n} older builds of it?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:678
+#: umbrielmod/pages/testdrive.py:726
 msgid "Checking the configuration copy with {build}…"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:682
+#: umbrielmod/pages/testdrive.py:730
 msgid "Could not check the configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:730
+#: umbrielmod/pages/testdrive.py:778
 msgid "Remove {build}?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:751
+#: umbrielmod/pages/testdrive.py:799
 msgid "Add {build} to the login screen?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:752
+#: umbrielmod/pages/testdrive.py:800
 msgid "Your login screen then offers “{name}” as a session. It runs the start script of this build, like a TTY: its configuration copy, the autostart programs chosen for it and UmbrielMod. Your default session stays as it is. Writing the entry needs your password; removing the build removes it too."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:90
+#: umbrielmod/pages/testdrive.py:103
 msgid "Builds are not possible here"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:225
+#: umbrielmod/pages/testdrive.py:246
 msgid "Could not remove the login screen entries"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:227
+#: umbrielmod/pages/testdrive.py:248
 msgid "Login screen entries removed"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:233
+#: umbrielmod/pages/testdrive.py:254
 msgid "Remove the login screen entry {name}?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:234
+#: umbrielmod/pages/testdrive.py:255
 msgid "Remove {n} login screen entries?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:291
-#: umbrielmod/pages/testdrive.py:439
+#: umbrielmod/pages/testdrive.py:312
+#: umbrielmod/pages/testdrive.py:465
 msgid "by {author}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:335
+#: umbrielmod/pages/testdrive.py:361
 msgid "Remove from the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:338
+#: umbrielmod/pages/testdrive.py:364
 msgid "Add to the login screen…"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:438
+#: umbrielmod/pages/testdrive.py:464
 msgid "{ref} (GitHub could not be asked for details)"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:441
+#: umbrielmod/pages/testdrive.py:467
 msgid "into {branch}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:491
+#: umbrielmod/pages/testdrive.py:539
 msgid "Fetching the source of {ref}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:492
+#: umbrielmod/pages/testdrive.py:540
 msgid "Copying your configuration for {ref}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:533
+#: umbrielmod/pages/testdrive.py:581
 msgid "Cannot build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:572
+#: umbrielmod/pages/testdrive.py:620
 msgid "No package is known for: {names}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:693
+#: umbrielmod/pages/testdrive.py:741
 msgid "Checked: {path}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:693
-#: umbrielmod/window.py:771
+#: umbrielmod/pages/testdrive.py:741
+#: umbrielmod/window.py:773
 msgid "Close"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:773
-#: umbrielmod/pages/testdrive.py:782
+#: umbrielmod/pages/testdrive.py:821
+#: umbrielmod/pages/testdrive.py:830
 msgid "Build log of {build}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:393
+#: umbrielmod/pages/testdrive.py:419
 msgid "Build the new state of {build}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:398
+#: umbrielmod/pages/testdrive.py:424
 msgid "Build {branch}…"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:558
+#: umbrielmod/pages/testdrive.py:606
 msgid "Your package sources do not offer every package in a version this commit accepts, so nothing is installed. On Debian 13 and Ubuntu 26.04, wlroots 0.20 and the newer libraries come from the APT repository named in Umbriel's installation guide: {url}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:570
+#: umbrielmod/pages/testdrive.py:618
 msgid "A package that is installed but too old needs a system update."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:686
+#: umbrielmod/pages/testdrive.py:734
 msgid "{build} accepts the configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:688
+#: umbrielmod/pages/testdrive.py:736
 msgid "{build} accepts the configuration, with warnings"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:691
+#: umbrielmod/pages/testdrive.py:739
 msgid "{build} rejects the configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:714
+#: umbrielmod/pages/testdrive.py:762
 msgid "{build} removed"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:717
+#: umbrielmod/pages/testdrive.py:765
 msgid "Could not remove {build}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:762
+#: umbrielmod/pages/testdrive.py:810
 msgid "Could not remove {build} from the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:765
+#: umbrielmod/pages/testdrive.py:813
 msgid "{build} removed from the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:90
+#: umbrielmod/pages/testdrive.py:103
 msgid "The Test Drive builds with Nix (NixOS, or Nix with flakes on another system) or from source on {distributions}. Neither was found."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:318
+#: umbrielmod/pages/testdrive.py:339
+msgid "~/{name} exists and was not made by UmbrielMod, so it is left alone and the full path is shown."
+msgstr ""
+
+#: umbrielmod/pages/testdrive.py:344
 msgid "It runs: {command}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:565
+#: umbrielmod/pages/testdrive.py:613
 msgid "UmbrielMod can install them with {manager} (it asks for your password), or run the command below in a terminal and build again."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:742
+#: umbrielmod/pages/testdrive.py:790
 msgid "Could not add {build} to the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:745
+#: umbrielmod/pages/testdrive.py:793
 msgid "“{name}” is on the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:627
+#: umbrielmod/pages/testdrive.py:675
 msgid "{build} is built"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:627
+#: umbrielmod/pages/testdrive.py:675
 msgid "Building {build} failed – see its log"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:628
+#: umbrielmod/pages/testdrive.py:676
 msgid "Build of {build} cancelled"
 msgstr ""
 
@@ -2526,154 +2550,154 @@ msgstr ""
 msgid "{section} is not set in the main file"
 msgstr ""
 
-#: umbrielmod/testdrive.py:473
+#: umbrielmod/testdrive.py:498
 msgid "The UmbrielMod that wrote this script is gone:"
 msgstr ""
 
-#: umbrielmod/testdrive.py:474
+#: umbrielmod/testdrive.py:499
 msgid "Open Umbriel Test Drive in the UmbrielMod to use; it writes this script again."
 msgstr ""
 
-#: umbrielmod/testdrive.py:134
+#: umbrielmod/testdrive.py:159
 msgid "Enter a pull request number, a branch or a commit."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1233
+#: umbrielmod/testdrive.py:1367
 msgid "Umbriel (test: {build}, {user})"
 msgstr ""
 
-#: umbrielmod/testdrive.py:117
+#: umbrielmod/testdrive.py:120
 msgid "Commit {sha}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:151
+#: umbrielmod/testdrive.py:176
 msgid "“{text}” is neither a pull request, a commit nor a branch name."
 msgstr ""
 
-#: umbrielmod/testdrive.py:211
+#: umbrielmod/testdrive.py:236
 msgid "Commit {sha} could not be found. Enter the full commit SHA."
 msgstr ""
 
-#: umbrielmod/testdrive.py:471
+#: umbrielmod/testdrive.py:496
 msgid "This test build belongs to {user} (uid {uid}); only that user can start it."
 msgstr ""
 
-#: umbrielmod/testdrive.py:712
+#: umbrielmod/testdrive.py:755
 msgid "Checking the build dependencies"
 msgstr ""
 
-#: umbrielmod/testdrive.py:114
+#: umbrielmod/testdrive.py:117
 msgid "Pull request #{number}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:116
+#: umbrielmod/testdrive.py:119
 msgid "Branch {name}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:162
-#: umbrielmod/testdrive.py:160
+#: umbrielmod/testdrive.py:187
+#: umbrielmod/testdrive.py:185
 msgid "Could not reach {url}: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:375
+#: umbrielmod/testdrive.py:400
 msgid "PR #{number} ({sha})"
 msgstr ""
 
-#: umbrielmod/testdrive.py:674
+#: umbrielmod/testdrive.py:717
 msgid "Missing build dependencies:"
 msgstr ""
 
-#: umbrielmod/testdrive.py:716
+#: umbrielmod/testdrive.py:759
 msgid "Copying your configuration for {build}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:742
-#: umbrielmod/testdrive.py:774
+#: umbrielmod/testdrive.py:785
+#: umbrielmod/testdrive.py:817
 msgid "Cannot write {path}."
 msgstr ""
 
-#: umbrielmod/testdrive.py:784
+#: umbrielmod/testdrive.py:827
 msgid "{build} is being built – cancel the build first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:789
+#: umbrielmod/testdrive.py:832
 msgid "UmbrielMod is editing for {build} – switch back to the system Umbriel first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1047
+#: umbrielmod/testdrive.py:1181
 msgid "This test session's build cannot be read: {path}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1049
+#: umbrielmod/testdrive.py:1183
 msgid "{build} is not built or its configuration copy is missing: {path}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1239
+#: umbrielmod/testdrive.py:1373
 msgid "Umbriel Test Drive build {id} (commit {sha}), written by UmbrielMod"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1253
-#: umbrielmod/testdrive.py:771
+#: umbrielmod/testdrive.py:1387
+#: umbrielmod/testdrive.py:814
 msgid "{build} is not built."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1324
+#: umbrielmod/testdrive.py:1458
 msgid "The pull request was merged."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1326
+#: umbrielmod/testdrive.py:1460
 msgid "The pull request was closed without merging."
 msgstr ""
 
-#: umbrielmod/testdrive.py:143
+#: umbrielmod/testdrive.py:168
 msgid "“{text}” is not a valid branch name."
 msgstr ""
 
-#: umbrielmod/testdrive.py:193
+#: umbrielmod/testdrive.py:218
 msgid "Pull request #{number} does not exist upstream."
 msgstr ""
 
-#: umbrielmod/testdrive.py:199
+#: umbrielmod/testdrive.py:224
 msgid "Branch “{name}” does not exist upstream."
 msgstr ""
 
-#: umbrielmod/testdrive.py:710
+#: umbrielmod/testdrive.py:753
 msgid "Fetching the source of {build}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:787
+#: umbrielmod/testdrive.py:830
 msgid "This test session runs {build}; remove it from your normal session."
 msgstr ""
 
-#: umbrielmod/testdrive.py:655
+#: umbrielmod/testdrive.py:698
 msgid "{build} is already built – remove it first to build it again."
 msgstr ""
 
-#: umbrielmod/testdrive.py:657
+#: umbrielmod/testdrive.py:700
 msgid "{build} is being built already."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1319
+#: umbrielmod/testdrive.py:1453
 msgid "The pull request has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1321
+#: umbrielmod/testdrive.py:1455
 msgid "The branch has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1323
+#: umbrielmod/testdrive.py:1457
 msgid "The pull request was merged into {branch}; its changes are in {branch} now."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1111
+#: umbrielmod/testdrive.py:1245
 msgid "Could not start nix: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1143
+#: umbrielmod/testdrive.py:1277
 msgid "Cancelled."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1110
+#: umbrielmod/testdrive.py:1244
 msgid "Could not start the build: {error}"
 msgstr ""
 
@@ -3026,466 +3050,466 @@ msgstr ""
 msgid "Raw editor"
 msgstr ""
 
-#: umbrielmod/window.py:1466
+#: umbrielmod/window.py:1468
 msgid "These settings are written as older Umbriel versions wrote them, and Umbriel ignores them now. Switching writes them as Umbriel reads them today; nothing is saved yet."
 msgstr ""
 
-#: umbrielmod/window.py:261
-#: umbrielmod/window.py:805
+#: umbrielmod/window.py:263
+#: umbrielmod/window.py:807
 msgid "Reload"
 msgstr ""
 
-#: umbrielmod/window.py:263
+#: umbrielmod/window.py:265
 msgid "Configuration files…"
 msgstr ""
 
-#: umbrielmod/window.py:264
+#: umbrielmod/window.py:266
 msgid "Refresh temporary changes"
 msgstr ""
 
-#: umbrielmod/window.py:265
+#: umbrielmod/window.py:267
 msgid "Update schema and descriptions"
 msgstr ""
 
-#: umbrielmod/window.py:267
+#: umbrielmod/window.py:269
 msgid "Changed options only"
 msgstr ""
 
-#: umbrielmod/window.py:268
+#: umbrielmod/window.py:270
 msgid "Show changes before saving"
 msgstr ""
 
-#: umbrielmod/window.py:269
-msgid "Show Umbriel Test Drive"
+#: umbrielmod/window.py:271
+msgid "Show Test Drive (Danger Zone)"
 msgstr ""
 
-#: umbrielmod/window.py:272
+#: umbrielmod/window.py:274
 msgid "System default"
 msgstr ""
 
-#: umbrielmod/window.py:275
+#: umbrielmod/window.py:277
 msgid "Language"
 msgstr ""
 
-#: umbrielmod/window.py:281
+#: umbrielmod/window.py:283
 msgid "About UmbrielMod"
 msgstr ""
 
-#: umbrielmod/window.py:924
+#: umbrielmod/window.py:926
 msgid "Fetching the Umbriel documentation for the installed version…"
 msgstr ""
 
-#: umbrielmod/window.py:1090
+#: umbrielmod/window.py:1092
 msgid "Install anyway"
 msgstr ""
 
-#: umbrielmod/window.py:1102
+#: umbrielmod/window.py:1104
 msgid "Installing an UmbrielMod update…"
 msgstr ""
 
-#: umbrielmod/window.py:1129
+#: umbrielmod/window.py:1131
 msgid "Restart now"
 msgstr ""
 
-#: umbrielmod/window.py:1217
+#: umbrielmod/window.py:1219
 msgid "Validate with the test build and save its config copy (Ctrl+S)"
 msgstr ""
 
-#: umbrielmod/window.py:1308
+#: umbrielmod/window.py:1310
 msgid "Fix it here in the raw editor, apply and save. Until then the other pages do not show its settings."
 msgstr ""
 
-#: umbrielmod/window.py:1373
+#: umbrielmod/window.py:1375
 msgid "Unset all temporary changes?"
 msgstr ""
 
-#: umbrielmod/window.py:1575
-#: umbrielmod/window.py:497
-#: umbrielmod/window.py:1138
-#: umbrielmod/window.py:1241
+#: umbrielmod/window.py:1577
+#: umbrielmod/window.py:499
+#: umbrielmod/window.py:1140
+#: umbrielmod/window.py:1243
 msgid "Save"
 msgstr ""
 
-#: umbrielmod/window.py:216
+#: umbrielmod/window.py:218
 msgid "A leftover preview configuration was reset"
 msgstr ""
 
-#: umbrielmod/window.py:278
+#: umbrielmod/window.py:280
 msgid "Check for updates"
 msgstr ""
 
-#: umbrielmod/window.py:279
+#: umbrielmod/window.py:281
 msgid "Check for updates automatically"
 msgstr ""
 
-#: umbrielmod/window.py:308
+#: umbrielmod/window.py:310
 msgid "Search options…"
 msgstr ""
 
-#: umbrielmod/window.py:309
+#: umbrielmod/window.py:311
 msgid "Search all options"
 msgstr ""
 
-#: umbrielmod/window.py:318
+#: umbrielmod/window.py:320
 msgid "Search results"
 msgstr ""
 
-#: umbrielmod/window.py:325
+#: umbrielmod/window.py:327
 msgid "Changed only: show the options that differ from the default (set in a file, unsaved or temporary)"
 msgstr ""
 
-#: umbrielmod/window.py:493
+#: umbrielmod/window.py:495
 msgid "Undo (Ctrl+Z)"
 msgstr ""
 
-#: umbrielmod/window.py:494
+#: umbrielmod/window.py:496
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr ""
 
-#: umbrielmod/window.py:498
-#: umbrielmod/window.py:1201
+#: umbrielmod/window.py:500
+#: umbrielmod/window.py:1203
 msgid "Validate and save (Ctrl+S) – Umbriel reloads automatically"
 msgstr ""
 
-#: umbrielmod/window.py:505
+#: umbrielmod/window.py:507
 msgid "The configuration was changed outside UmbrielMod."
 msgstr ""
 
-#: umbrielmod/window.py:506
+#: umbrielmod/window.py:508
 msgid "Reload (discards changes)"
 msgstr ""
 
-#: umbrielmod/window.py:512
-#: umbrielmod/window.py:1375
+#: umbrielmod/window.py:514
+#: umbrielmod/window.py:1377
 msgid "Unset all"
 msgstr ""
 
-#: umbrielmod/window.py:516
+#: umbrielmod/window.py:518
 msgid "Switch all"
 msgstr ""
 
-#: umbrielmod/window.py:519
+#: umbrielmod/window.py:521
 msgid "Back to System Umbriel"
 msgstr ""
 
-#: umbrielmod/window.py:687
+#: umbrielmod/window.py:689
 msgid "Apply or discard the text in the raw editor first"
 msgstr ""
 
-#: umbrielmod/window.py:861
+#: umbrielmod/window.py:863
 msgid "Saving writes these changes. A backup of each file is made first."
 msgstr ""
 
-#: umbrielmod/window.py:868
+#: umbrielmod/window.py:870
 msgid "No unsaved changes"
 msgstr ""
 
-#: umbrielmod/window.py:983
+#: umbrielmod/window.py:985
 msgid "Checking for updates…"
 msgstr ""
 
-#: umbrielmod/window.py:1009
+#: umbrielmod/window.py:1011
 msgid "How to update?"
 msgstr ""
 
-#: umbrielmod/window.py:1037
+#: umbrielmod/window.py:1039
 msgid "Release notes"
 msgstr ""
 
-#: umbrielmod/window.py:1054
-#: umbrielmod/window.py:1065
+#: umbrielmod/window.py:1056
+#: umbrielmod/window.py:1067
 msgid "Copy"
 msgstr ""
 
-#: umbrielmod/window.py:1061
+#: umbrielmod/window.py:1063
 msgid "Copied"
 msgstr ""
 
-#: umbrielmod/window.py:1085
+#: umbrielmod/window.py:1087
 msgid "Install an unsigned development build?"
 msgstr ""
 
-#: umbrielmod/window.py:1210
+#: umbrielmod/window.py:1212
 msgid "Validate with the test build and save its config copy; this session reloads it (Ctrl+S)"
 msgstr ""
 
-#: umbrielmod/window.py:1224
+#: umbrielmod/window.py:1226
 msgid "Cannot switch in a test session"
 msgstr ""
 
-#: umbrielmod/window.py:1240
+#: umbrielmod/window.py:1242
 msgid "Save the changes before switching?"
 msgstr ""
 
-#: umbrielmod/window.py:1281
+#: umbrielmod/window.py:1283
 msgid "Graphical configuration for the Umbriel Wayland compositor"
 msgstr ""
 
-#: umbrielmod/window.py:1351
+#: umbrielmod/window.py:1353
 msgid "No temporary changes"
 msgstr ""
 
-#: umbrielmod/window.py:1374
+#: umbrielmod/window.py:1376
 msgid "The file and the defaults apply again."
 msgstr ""
 
-#: umbrielmod/window.py:1385
+#: umbrielmod/window.py:1387
 msgid "Temporary value still applies"
 msgstr ""
 
-#: umbrielmod/window.py:1385
+#: umbrielmod/window.py:1387
 msgid "Temporary values still apply"
 msgstr ""
 
-#: umbrielmod/window.py:1436
+#: umbrielmod/window.py:1438
 msgid "This cannot be switched here now – edit it in the raw editor"
 msgstr ""
 
-#: umbrielmod/window.py:1450
+#: umbrielmod/window.py:1452
 msgid "Nothing to switch"
 msgstr ""
 
-#: umbrielmod/window.py:1501
+#: umbrielmod/window.py:1503
 msgid "The key cannot be removed here now – edit it in the raw editor"
 msgstr ""
 
-#: umbrielmod/window.py:1572
+#: umbrielmod/window.py:1574
 msgid "Save the changes before closing?"
 msgstr ""
 
-#: umbrielmod/window.py:282
+#: umbrielmod/window.py:284
 msgid "Menu"
 msgstr ""
 
-#: umbrielmod/window.py:290
+#: umbrielmod/window.py:292
 msgid "No matches"
 msgstr ""
 
-#: umbrielmod/window.py:291
+#: umbrielmod/window.py:293
 msgid "Try a key such as layout.gap, or another word."
 msgstr ""
 
-#: umbrielmod/window.py:483
+#: umbrielmod/window.py:485
 msgid "Changed options: {n}"
 msgstr ""
 
-#: umbrielmod/window.py:733
-#: umbrielmod/window.py:836
-#: umbrielmod/window.py:824
+#: umbrielmod/window.py:735
+#: umbrielmod/window.py:838
+#: umbrielmod/window.py:826
 msgid "Configuration not saved"
 msgstr ""
 
-#: umbrielmod/window.py:774
+#: umbrielmod/window.py:776
 msgid "Saved – Umbriel applies the changes automatically"
 msgstr ""
 
-#: umbrielmod/window.py:802
+#: umbrielmod/window.py:804
 msgid "Changed outside UmbrielMod"
 msgstr ""
 
-#: umbrielmod/window.py:803
+#: umbrielmod/window.py:805
 msgid "The configuration was changed on disk since it was loaded. Overwrite those changes with yours, or reload it from disk (your changes are lost)?"
 msgstr ""
 
-#: umbrielmod/window.py:857
+#: umbrielmod/window.py:859
 msgid "Changes are no longer shown before saving – turn it back on in the menu"
 msgstr ""
 
-#: umbrielmod/window.py:906
+#: umbrielmod/window.py:908
 msgid "Discard unsaved changes?"
 msgstr ""
 
-#: umbrielmod/window.py:907
+#: umbrielmod/window.py:909
 msgid "The configuration will be reloaded from disk."
 msgstr ""
 
-#: umbrielmod/window.py:1121
+#: umbrielmod/window.py:1123
 msgid "Update failed"
 msgstr ""
 
-#: umbrielmod/window.py:1135
+#: umbrielmod/window.py:1137
 msgid "Save the changes before restarting?"
 msgstr ""
 
-#: umbrielmod/window.py:1282
-#: umbrielmod/window.py:1282
+#: umbrielmod/window.py:1284
+#: umbrielmod/window.py:1284
 msgid "translator-credits"
 msgstr ""
 
-#: umbrielmod/window.py:1307
+#: umbrielmod/window.py:1309
 msgid "{file} is not valid TOML"
 msgstr ""
 
-#: umbrielmod/window.py:1361
+#: umbrielmod/window.py:1363
 msgid "1 temporary change"
 msgstr ""
 
-#: umbrielmod/window.py:1386
+#: umbrielmod/window.py:1388
 msgid "Set with “umbriel config set”, it wins over the file until Umbriel exits."
 msgstr ""
 
-#: umbrielmod/window.py:1388
+#: umbrielmod/window.py:1390
 msgid "Set with “umbriel config set”, they win over the file until Umbriel exits."
 msgstr ""
 
-#: umbrielmod/window.py:1390
+#: umbrielmod/window.py:1392
 msgid "Keep"
 msgstr ""
 
-#: umbrielmod/window.py:1409
+#: umbrielmod/window.py:1411
 msgid "Problems reported by Umbriel: {n}"
 msgstr ""
 
-#: umbrielmod/window.py:1463
+#: umbrielmod/window.py:1465
 msgid "1 setting switched – Undo brings it back"
 msgstr ""
 
-#: umbrielmod/window.py:1505
+#: umbrielmod/window.py:1507
 msgid "{key} removed – Undo brings it back"
 msgstr ""
 
-#: umbrielmod/window.py:1560
+#: umbrielmod/window.py:1562
 msgid "The configuration changed on disk and was reloaded"
 msgstr ""
 
-#: umbrielmod/window.py:217
+#: umbrielmod/window.py:219
 msgid "A leftover preview configuration could not be reset: {message}"
 msgstr ""
 
-#: umbrielmod/window.py:707
+#: umbrielmod/window.py:709
 msgid "Unsaved: {files}"
 msgstr ""
 
-#: umbrielmod/window.py:808
+#: umbrielmod/window.py:810
 msgid "Umbriel reports warnings"
 msgstr ""
 
-#: umbrielmod/window.py:809
+#: umbrielmod/window.py:811
 msgid "The configuration is valid, but Umbriel reports problems it will ignore. Save anyway?"
 msgstr ""
 
-#: umbrielmod/window.py:1008
-#: umbrielmod/window.py:1044
+#: umbrielmod/window.py:1010
+#: umbrielmod/window.py:1046
 msgid "Update {version} available"
 msgstr ""
 
-#: umbrielmod/window.py:1086
+#: umbrielmod/window.py:1088
 msgid "You follow the branch {branch}. Its builds are not signed: UmbrielMod cannot check who made them, and installing runs their install script. Only continue if you trust every commit on this branch."
 msgstr ""
 
-#: umbrielmod/window.py:1107
+#: umbrielmod/window.py:1109
 msgid "Another UmbrielMod window is already installing an update."
 msgstr ""
 
-#: umbrielmod/window.py:1127
+#: umbrielmod/window.py:1129
 msgid "UmbrielMod was updated ({version}). Restart to use it."
 msgstr ""
 
-#: umbrielmod/window.py:1213
+#: umbrielmod/window.py:1215
 msgid "Editing for test build {build}: its config copy, schema and validation. Your configuration is not touched."
 msgstr ""
 
-#: umbrielmod/window.py:1224
+#: umbrielmod/window.py:1226
 msgid "This session runs {build}, so UmbrielMod edits for it. Log out of the session to get back to the system Umbriel."
 msgstr ""
 
-#: umbrielmod/window.py:1249
+#: umbrielmod/window.py:1251
 msgid "Cannot edit for {build}"
 msgstr ""
 
-#: umbrielmod/window.py:1250
+#: umbrielmod/window.py:1252
 msgid "Its configuration copy is missing: {path}"
 msgstr ""
 
-#: umbrielmod/window.py:1390
+#: umbrielmod/window.py:1392
 msgid "Unset override"
 msgstr ""
 
-#: umbrielmod/window.py:1390
+#: umbrielmod/window.py:1392
 msgid "Unset overrides"
 msgstr ""
 
-#: umbrielmod/window.py:1423
+#: umbrielmod/window.py:1425
 msgid "1 setting uses a name from an older Umbriel version"
 msgstr ""
 
-#: umbrielmod/window.py:766
+#: umbrielmod/window.py:768
 msgid "Saved – some changes take effect only after restarting Umbriel"
 msgstr ""
 
-#: umbrielmod/window.py:769
+#: umbrielmod/window.py:771
 msgid "Restart Umbriel to apply"
 msgstr ""
 
-#: umbrielmod/window.py:770
+#: umbrielmod/window.py:772
 msgid "Umbriel reads these options only when it starts. Log out and back in to apply them."
 msgstr ""
 
-#: umbrielmod/window.py:805
+#: umbrielmod/window.py:807
 msgid "Overwrite"
 msgstr ""
 
-#: umbrielmod/window.py:829
+#: umbrielmod/window.py:831
 msgid "Create your own copy?"
 msgstr ""
 
-#: umbrielmod/window.py:830
+#: umbrielmod/window.py:832
 msgid "These files are links to files you cannot change. UmbrielMod can replace each link with a copy of its own that you can edit; the linked files stay as they are, and a backup is made first. A tool that manages the link (e.g. Home Manager) may complain or put it back."
 msgstr ""
 
-#: umbrielmod/window.py:838
+#: umbrielmod/window.py:840
 msgid "Umbriel reports errors – configuration not saved"
 msgstr ""
 
-#: umbrielmod/window.py:993
+#: umbrielmod/window.py:995
 msgid "Could not check for updates"
 msgstr ""
 
-#: umbrielmod/window.py:993
+#: umbrielmod/window.py:995
 msgid "UmbrielMod is up to date"
 msgstr ""
 
-#: umbrielmod/window.py:1029
+#: umbrielmod/window.py:1031
 msgid "You have {installed}, installed with {manager}. UmbrielMod does not update this installation itself – update it with {manager}:"
 msgstr ""
 
-#: umbrielmod/window.py:1204
+#: umbrielmod/window.py:1206
 msgid "Test session of {build}: UmbrielMod edits its config copy, and previews and temporary changes act on this session. To get back to the system Umbriel, log out."
 msgstr ""
 
-#: umbrielmod/window.py:1257
+#: umbrielmod/window.py:1259
 msgid "Could not read the schema of {build}"
 msgstr ""
 
-#: umbrielmod/window.py:1362
+#: umbrielmod/window.py:1364
 msgid "{n} temporary changes"
 msgstr ""
 
-#: umbrielmod/window.py:1464
+#: umbrielmod/window.py:1466
 msgid "{n} settings switched – Undo brings them back"
 msgstr ""
 
-#: umbrielmod/window.py:1559
+#: umbrielmod/window.py:1561
 msgid "{file} is not valid TOML – fix it before saving"
 msgstr ""
 
-#: umbrielmod/window.py:810
+#: umbrielmod/window.py:812
 msgid "Save anyway"
 msgstr ""
 
-#: umbrielmod/window.py:1424
+#: umbrielmod/window.py:1426
 msgid "{n} settings use names from older Umbriel versions"
 msgstr ""
 
-#: umbrielmod/window.py:1441
+#: umbrielmod/window.py:1443
 msgid "{key} switched – Undo brings it back"
 msgstr ""
 
-#: umbrielmod/window.py:833
+#: umbrielmod/window.py:835
 msgid "Create copy and save"
 msgstr ""
 
-#: umbrielmod/window.py:973
+#: umbrielmod/window.py:975
 msgid "Updated to {version}"
 msgstr ""
 

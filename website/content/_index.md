@@ -62,7 +62,7 @@ features:
       A raw editor for every loaded file with search, undo and redo, and a
       backup browser; with GtkSourceView 5 it highlights TOML and shows line
       numbers.
-  - title: Umbriel Test Drive
+  - title: Test Drive (Danger Zone)
     text: >-
       Build an upstream pull request, branch or commit of Umbriel with Nix or
       from source and try it on a copy of your configuration.

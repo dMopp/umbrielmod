@@ -80,8 +80,21 @@ class TestDrivePage(Adw.PreferencesPage):
         self._orphans_row: Gtk.Widget | None = None
         self.backends = testdrive.backends()
 
+        # ---- danger zone: what building someone else's code means, before anything else
+        danger = Adw.PreferencesGroup()
+        self.danger_row = Adw.ActionRow(title=_("Danger zone"), use_markup=False, css_classes=["error"],
+                                        subtitle=_(
+            "The Test Drive builds code from pull requests, branches and commits that nobody has checked for "
+            "you and runs it as your user, with access to your files. Builds, configuration copies and "
+            "sessions are kept apart as well as possible, but that cannot rule out damage. Only build what "
+            "you trust."))
+        self.danger_row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["error"],
+                                             accessible_role=Gtk.AccessibleRole.PRESENTATION))
+        danger.add(self.danger_row)
+        self.add(danger)
+
         intro = Adw.PreferencesGroup(
-            title=_("Umbriel Test Drive"),
+            title=_("Test Drive (Danger Zone)"),
             description=esc(_("Build a pull request, branch or commit of Umbriel and start it in a separate "
                               "session, from a TTY or the login screen. The installed Umbriel and your "
                               "configuration stay untouched: each build runs on a copy of the configuration.")))
@@ -133,7 +146,15 @@ class TestDrivePage(Adw.PreferencesPage):
         self.p_warning.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic",
                                             accessible_role=Gtk.AccessibleRole.PRESENTATION))
         self.p_warning.set_subtitle(_("Building and starting it runs that code. Only build what you trust."))
-        for row in (self.p_title, self.p_state, self.p_commit, self.p_warning):
+        # the first build of each source needs this tick (remembered per pull request, branch or commit)
+        self.risk_check = Gtk.CheckButton(valign=Gtk.Align.CENTER)
+        self.risk_row = Adw.ActionRow(title=_("I understand the risk"), use_markup=False,
+                                      activatable_widget=self.risk_check, subtitle=_(
+            "Required before the first build of a pull request, branch or commit: it runs as your user and "
+            "can damage your files and system."))
+        self.risk_row.add_prefix(self.risk_check)
+        self.risk_check.connect("notify::active", lambda *_a: self._update_build_btn())
+        for row in (self.p_title, self.p_state, self.p_commit, self.p_warning, self.risk_row):
             self.preview.add(row)
         self.build_btn = Gtk.Button(label=_("Build…"), halign=Gtk.Align.END, margin_top=12,
                                     css_classes=["suggested-action", "pill"])
@@ -313,7 +334,12 @@ class TestDrivePage(Adw.PreferencesPage):
             row.add_row(start)
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=12, margin_end=12,
                           margin_top=6, margin_bottom=6)
-            box.append(self.window._command_row(build.start_path() if script else build.start_command()))
+            box.append(self.window._command_row(build.tty_path() if script else build.start_command()))
+            if script and build.home_link_blocked():  # never replaced: the long path instead
+                taken = Gtk.Label(label=_("~/{name} exists and was not made by UmbrielMod, so it is left alone "
+                                          "and the full path is shown.").format(name=build.home_link.name),
+                                  wrap=True, xalign=0, margin_start=12, css_classes=["dim-label", "caption"])
+                box.append(taken)
             if script:  # what the script runs, for transparency
                 runs = Gtk.Label(label=_("It runs: {command}").format(command=build.start_command()),
                                  wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
@@ -444,11 +470,24 @@ class TestDrivePage(Adw.PreferencesPage):
         self.p_state.set_visible(ref.kind == "pr")
         self.p_commit.set_subtitle(sha)
         self.p_warning.set_title(self._warning(meta))
+        accepted = testdrive.risk_accepted(ref)
+        self.risk_check.set_active(False)
+        self.risk_row.set_visible(not accepted)
+        self._update_build_btn()
         self.preview.set_visible(True)
-        self.build_btn.grab_focus()
-        if then_build:  # the preview, filled above, is what the question is about
+        (self.build_btn if accepted else self.risk_check).grab_focus()
+        if then_build and accepted:  # the preview, filled above, is what the question is about
             self.scroll_to_top()
             self.confirm_build()
+
+    def _risk_ok(self) -> bool:
+        """The looked-up source may be built: its risk was accepted before, or now."""
+        if self._looked_up is None:
+            return False
+        return not self.risk_row.get_visible() or self.risk_check.get_active()
+
+    def _update_build_btn(self) -> None:
+        self.build_btn.set_sensitive(not self._preparing and self._risk_ok())
 
     @staticmethod
     def _warning(meta: Meta) -> str:
@@ -459,6 +498,9 @@ class TestDrivePage(Adw.PreferencesPage):
         if self._looked_up is None:
             return
         ref, sha, meta = self._looked_up
+        if not self._risk_ok():  # the button is locked; this is for every other way in
+            self.ctx.toast(_("Tick “I understand the risk” first."))
+            return
         if self._preparing or any(p.poll() is None for p in RUNNING.values()):
             self.ctx.toast(_("A build is running already – wait for it or cancel it."))
             return
@@ -473,12 +515,18 @@ class TestDrivePage(Adw.PreferencesPage):
         self.window._ask(
             _("Build {ref}?").format(ref=ref.label()), self._warning(meta) + "\n\n" + how,
             [("cancel", _("Cancel")), ("build", _("Build"))],
-            lambda r: r == "build" and self.start_build(ref, sha, meta, backend), suggested="build")
+            lambda r: r == "build" and self._confirmed(ref, sha, meta, backend), suggested="build")
+
+    def _confirmed(self, ref: Ref, sha: str, meta: Meta, backend: str) -> None:
+        testdrive.accept_risk(ref)  # its first build: not asked again for this source
+        self.risk_row.set_visible(False)
+        self.start_build(ref, sha, meta, backend)
 
     def rebuild(self, build: Build) -> None:
         meta = Meta(title=build.title, author=build.author, state=build.state, base=build.base, url=build.url,
                     diff_url=build.diff_url)
         self._looked_up = (build.ref_obj, build.sha, meta)
+        self.risk_row.set_visible(False)  # this source has a build: its risk was accepted then
         self.confirm_build()
 
     def start_build(self, ref: Ref, sha: str, meta: Meta, backend: str = "nix") -> None:
@@ -520,7 +568,7 @@ class TestDrivePage(Adw.PreferencesPage):
         if self._preparing:
             GLib.source_remove(self._preparing)
         self._preparing = 0
-        self.build_btn.set_sensitive(True)
+        self._update_build_btn()
         self.progress.set_visible(self._watched is not None)
 
     def _build_started(self, result, request: tuple | None = None) -> None:

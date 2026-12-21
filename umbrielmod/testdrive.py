@@ -61,7 +61,7 @@ from pathlib import Path
 
 import tomlkit
 
-from . import paths, umbriel
+from . import paths, settings, umbriel
 from . import testdrive_source as source
 from .i18n import _
 
@@ -71,6 +71,9 @@ API_URL = f"https://api.github.com/repos/{OWNER_REPO}"
 FLAKE = f"github:{OWNER_REPO}"
 SETTING = "show_test_drive"  # settings.json: the page is shown (hidden by default)
 BACKEND_SETTING = "test_drive_backend"  # settings.json: "nix" or "source" where both work
+# settings.json: the sources ("pr:753", "branch:main", "commit:<sha>") whose risk
+# the user accepted with "I understand the risk" before their first build
+RISK_SETTING = "test_drive_risk_accepted"
 BACKENDS = ("nix", "source")
 # set by a build's start script: UmbrielMod started in that test session edits for it
 SESSION_ENV = "UMBRIELMOD_TEST_BUILD"
@@ -115,6 +118,28 @@ class Ref:
         if self.kind == "branch":
             return _("Branch {name}").format(name=self.name)
         return _("Commit {sha}").format(sha=self.name[:7])
+
+
+def source_key(ref: Ref) -> str:
+    """What the risk is accepted for: one pull request, branch or commit."""
+    return f"{ref.kind}:{ref.name}"
+
+
+def risk_accepted(ref: Ref) -> bool:
+    """The user accepted the risk for this source (pull request, branch or
+    commit), or it has a build already: its first build was confirmed then."""
+    accepted = settings.get(RISK_SETTING)
+    if isinstance(accepted, list) and source_key(ref) in accepted:
+        return True
+    return any(b.kind == ref.kind and b.ref == ref.name for b in list_builds())
+
+
+def accept_risk(ref: Ref) -> None:
+    """Remember "I understand the risk" for this source."""
+    accepted = settings.get(RISK_SETTING)
+    accepted = [k for k in accepted if isinstance(k, str)] if isinstance(accepted, list) else []
+    if source_key(ref) not in accepted:
+        settings.set(RISK_SETTING, [*accepted, source_key(ref)])
 
 
 def valid_branch(name: str) -> bool:
@@ -443,8 +468,8 @@ class Build:
         self.pid = 0
         self.finished = now()
         self.save()
-        if self.status == "ok":
-            self.write_start_script()
+        if self.status == "ok" and self.write_start_script():
+            link_home(self)
 
     @property
     def start_script(self) -> Path:
@@ -494,6 +519,24 @@ class Build:
         except OSError:
             return False
         return _write_if_changed(self.shim, shim) and _write_if_changed(self.start_script, text)
+
+    @property
+    def home_link(self) -> Path:
+        """``~/umbriel-pr-753.sh``, ``~/umbriel-<branch>.sh`` or ``~/umbriel-<sha7>.sh``:
+        a link to the start script, short enough to type on a TTY."""
+        return Path.home() / home_link_name(self)
+
+    def tty_path(self) -> str:
+        """What to type on a TTY: the link in the home directory when it is
+        this build's, else the start script's own path."""
+        if own_link_target(self.home_link) == self.start_script:
+            return "~/" + shlex.quote(self.home_link.name)
+        return self.start_path()
+
+    def home_link_blocked(self) -> bool:
+        """The link's name is taken by something UmbrielMod did not make (a
+        file, a directory, a foreign link): it is never replaced."""
+        return os.path.lexists(self.home_link) and own_link_target(self.home_link) is None
 
     def start_path(self) -> str:
         """The start script's path to type, with ``~`` for the home directory."""
@@ -790,7 +833,98 @@ def remove_build(build: Build) -> None:
                              .format(build=build.label()))
     if has_session_entry(build):  # first: a login-screen entry must not outlive its build
         remove_session_entry(build)
+    unlink_home(build)
     _remove_tree(build.path)
+
+
+# --------------------------------------------------------------------------- links in the home directory
+
+
+HOME_LINK_PREFIX = "umbriel-"
+_HOME_LINK_UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def home_link_name(build: Build) -> str:
+    """``umbriel-pr-753.sh``, ``umbriel-<branch>.sh`` (only letters, digits,
+    ``.``, ``_`` and ``-``; anything else becomes ``-``) or ``umbriel-<sha7>.sh``."""
+    if build.kind == "pr":
+        return f"{HOME_LINK_PREFIX}pr-{build.ref}.sh"
+    if build.kind == "branch":
+        name = _HOME_LINK_UNSAFE.sub("-", build.ref).strip("-.")[:60] or "branch"
+        return f"{HOME_LINK_PREFIX}{name}.sh"
+    return f"{HOME_LINK_PREFIX}{build.sha[:7]}.sh"
+
+
+def own_link_target(path: Path) -> Path | None:
+    """The start script a link UmbrielMod made points to (``<builds>/<id>/start``),
+    None for anything else: a file, a directory, a link elsewhere, no link."""
+    try:
+        if not path.is_symlink():
+            return None
+        target = Path(os.readlink(path))
+    except OSError:
+        return None
+    if (target.is_absolute() and target.name == "start" and target.parent.parent == builds_dir()
+            and _BUILD_DIR_NAME.fullmatch(target.parent.name)):
+        return target
+    return None
+
+
+_BUILD_DIR_NAME = re.compile(r"(pr-\d+|branch-[A-Za-z0-9._-]+|commit)-[0-9a-f]{7}")
+
+
+def link_home(build: Build) -> Path | None:
+    """Link the build's start script into the home directory (after a
+    successful build). A link of another build with the same name (an older
+    build of that pull request) is moved over; anything else there is never
+    touched: None, and the page shows the long path."""
+    path, target = build.home_link, build.start_script
+    current = own_link_target(path)
+    if current == target:
+        return path
+    try:
+        if current is not None:  # UmbrielMod's own link of another build: replaced in one step
+            tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+            tmp.unlink(missing_ok=True)
+            os.symlink(target, tmp)
+            os.replace(tmp, path)
+        elif os.path.lexists(path):
+            return None
+        else:
+            os.symlink(target, path)  # fails if something appeared meanwhile: never overwritten
+    except OSError:
+        return None
+    return path
+
+
+def unlink_home(build: Build) -> None:
+    """Remove the build's link from the home directory, only when it points to
+    this build's start script."""
+    path = build.home_link
+    if own_link_target(path) == build.start_script:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def prune_home_links() -> list[Path]:
+    """At start: remove links UmbrielMod made whose build is gone (removed by
+    hand). Nothing else in the home directory is touched."""
+    removed = []
+    try:
+        found = sorted(Path.home().glob(f"{HOME_LINK_PREFIX}*.sh"))
+    except OSError:
+        return removed
+    for path in found:
+        target = own_link_target(path)
+        if target is not None and not target.parent.is_dir():
+            try:
+                path.unlink()
+            except OSError:
+                continue
+            removed.append(path)
+    return removed
 
 
 # --------------------------------------------------------------------------- test session
