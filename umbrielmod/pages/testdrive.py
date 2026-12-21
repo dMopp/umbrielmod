@@ -686,7 +686,7 @@ class TestDrivePage(Adw.PreferencesPage):
             _("{build} is built. Remove the {n} older builds of it?").format(build=built.label(), n=len(older)))
         toast = Adw.Toast(title=esc(title), button_label=_("Remove…"), timeout=15)
         toast.connect("button-clicked", lambda *_a: self.remove(*older))
-        self.window.toasts.add_toast(toast)
+        self.window.show_toast(toast)
         return toast
 
     def _append_log(self, build: Build) -> None:

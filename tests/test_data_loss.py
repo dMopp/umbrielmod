@@ -114,6 +114,7 @@ def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
     w._live = SimpleNamespace(apply=lambda validation: [d.message for d in validation.diagnostics])
     w.listed = []  # findings listed in each question or error (5a)
     w.toast = w.toasts.append
+    w.show_toast = w.toasts.add_toast
     w._save = lambda done, **kw: MainWindow._save(w, done, **kw)
     w._warn_overrides = lambda edited: MainWindow._warn_overrides(w, edited)
     w.banner = SimpleNamespace(set_revealed=lambda revealed: None)

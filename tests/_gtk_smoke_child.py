@@ -3114,10 +3114,16 @@ def check_outputs_keyboard(work: Path) -> None:
     new = page.arrangement
     assert new is not arr, "the page is rebuilt after the move"
     assert new.selected == "DP-9" and new.has_focus(), (new.selected, new.has_focus())
+    # (d) a second move does not queue a second "Positions updated" toast behind the first
+    assert new._key(None, Gdk.KEY_Up, 0, Gdk.ModifierType(0))
+    spin(500)
+    titles = [t.get_title() for t in win._toast_queue.alive]
+    assert titles.count("Positions updated – not saved yet") == 1, titles
+    assert ctx.cfg.main.get(("output", "DP-9", "position")) == [round(start[0]) + 100, 0]
     # one move = one undo step
     win.lookup_action("undo").activate(None)
     spin()
-    assert ctx.cfg.main.get(("output", "DP-9", "position")) is None
+    assert ctx.cfg.main.get(("output", "DP-9", "position")) == [round(start[0]) + 100, 10]
 
 
 def review_body(dlg) -> str:

@@ -23,6 +23,7 @@ from . import (
     settings,
     testdrive,
     theme,
+    toasts,
     umbriel,
     updater,
 )
@@ -198,6 +199,8 @@ class MainWindow(Adw.ApplicationWindow):
                     PAGES[i] = (page[0], page[1], page[2], list(page[3]) + missing, page[4])
 
         self.toasts = Adw.ToastOverlay()
+        # toasts go through show_toast, so the same notice is not queued again and again (toasts.py)
+        self._toast_queue = toasts.Toasts(lambda t: self.toasts.add_toast(t))
         split = Adw.NavigationSplitView(min_sidebar_width=210, max_sidebar_width=260)
         split.set_sidebar(self._sidebar())
         split.set_content(self._content())
@@ -782,7 +785,7 @@ class MainWindow(Adw.ApplicationWindow):
                     _("Restart Umbriel to apply"),
                     _("Umbriel reads these options only when it starts. Log out and back in to apply them."),
                     [("close", _("Close"))], lambda _r: None, details="\n".join(needs_restart)))
-                self.toasts.add_toast(toast)
+                self.show_toast(toast)
             else:
                 self.toast(_("Saved – Umbriel applies the changes automatically"))
             self._watch_files()
@@ -1306,7 +1309,11 @@ class MainWindow(Adw.ApplicationWindow):
     # ----------------------------------------------------------------- feedback
 
     def toast(self, message: str):
-        self.toasts.add_toast(Adw.Toast(title=esc(message), timeout=4))
+        self.show_toast(Adw.Toast(title=esc(message), timeout=4))
+
+    def show_toast(self, toast: Adw.Toast) -> Adw.Toast:
+        """Show ``toast`` without letting toasts pile up; returns the one shown (an equal earlier one, maybe)."""
+        return self._toast_queue.add(toast)
 
     def open_uri(self, uri: str):
         Gtk.UriLauncher(uri=uri).launch(self, None, None, None)
