@@ -44,7 +44,7 @@ if [[ "$mode" == "tag" ]]; then
     echo "error: origin/main has version $code, not $version – merge the release pull request first" >&2
     exit 1
   fi
-  git show origin/main:CHANGELOG.md | grep -q "^## \[$version\]" \
+  grep -q "^## \[$version\]" <<< "$(git show origin/main:CHANGELOG.md)" \
     || { echo "error: CHANGELOG.md on origin/main has no section for $version" >&2; exit 1; }
   [[ "$(git config gpg.format || true)" == "ssh" ]] \
     || { echo "error: set up SSH signing first (git config gpg.format ssh, user.signingkey)" >&2; exit 1; }
@@ -123,8 +123,10 @@ link = f"[{version}]: {repo}/compare/v{previous}...v{version}" if previous else 
 text = re.sub(r"^(\[Unreleased\]: .*)$", r"\1\n" + link, text, count=1, flags=re.M)
 cl.write_text(text)
 
-readme = Path("README.md")  # the install command loads install.sh from the newest release tag
-readme.write_text(re.sub(r"^v=[0-9.]+(?=   # the newest release)", f"v={version}", readme.read_text(), flags=re.M))
+readme = Path("README.md")  # the signature check names the newest release
+text = re.sub(r"^v=[0-9.]+(?=   # the newest release)", f"v={version}", readme.read_text(), flags=re.M)
+text = re.sub(r"(?<=in fish, write `set v )[0-9.]+(?=`)", version, text)
+readme.write_text(text)
 
 init = Path("umbrielmod/__init__.py")
 init.write_text(re.sub(r'^__version__ = ".*"$', f'__version__ = "{version}"', init.read_text(), flags=re.M))
