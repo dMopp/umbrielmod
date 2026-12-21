@@ -666,9 +666,11 @@ def new_build(ref: Ref, sha: str, meta: Meta, backend: str = "nix") -> Build:
 class MissingDependencies(TestDriveError):
     """A source build needs what is not installed (nothing was built)."""
 
-    def __init__(self, problems: list[source.Problem], distro: source.Distro | None):
+    def __init__(self, problems: list[source.Problem], distro: source.Distro | None,
+                 unavailable: list[source.Unavailable] | None = None):
         self.problems = problems
         self.distro = distro
+        self.unavailable = unavailable or []  # apt: packages the package sources have in no fitting version
         super().__init__(_("Missing build dependencies:") + "\n" + "\n".join(p.text() for p in problems))
 
     def packages(self) -> tuple[list[str], list[str]]:
@@ -676,6 +678,16 @@ class MissingDependencies(TestDriveError):
         if self.distro is None:
             return [], [p.requirement.name for p in self.problems]
         return source.packages(self.distro, self.problems)
+
+
+def missing_dependencies(problems: list[source.Problem]) -> MissingDependencies:
+    """MissingDependencies for this system; with apt, also what its package
+    sources cannot provide (asks ``apt-cache``, so run it in a thread)."""
+    distro = source.detect_distro()
+    unavailable: list[source.Unavailable] = []
+    if distro is not None and distro.manager == "apt":
+        distro, unavailable = source.apt_resolve(distro, problems)
+    return MissingDependencies(problems, distro, unavailable)
 
 
 def prepare_build(ref: Ref, sha: str, meta: Meta, config_path: Path, backend: str = "nix",
@@ -694,13 +706,13 @@ def prepare_build(ref: Ref, sha: str, meta: Meta, config_path: Path, backend: st
         if backend == "source":
             # git fetches the source: without it there is nothing to read the other dependencies from
             if missing := [p for p in source.check(source.TOOLS) if p.requirement.name == "git"]:
-                raise MissingDependencies(missing, source.detect_distro())
+                raise missing_dependencies(missing)
             say(_("Fetching the source of {build}").format(build=build.label()))
             prepare_source(build)
             say(_("Checking the build dependencies"))
             problems = source.check([*source.TOOLS, *source.meson_requirements(build.source_dir)])
             if problems:
-                raise MissingDependencies(problems, source.detect_distro())
+                raise missing_dependencies(problems)
         say(_("Copying your configuration for {build}").format(build=build.label()))
         copy_config(build, Config(config_path))
     except BaseException:

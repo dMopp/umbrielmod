@@ -553,6 +553,14 @@ class TestDrivePage(Adw.PreferencesPage):
                     n=len(missing.problems)))
         if missing.distro is None:
             body += "\n\n" + _("Install them with your package manager, then build again.")
+        elif missing.unavailable:
+            # apt would install older versions and the build would fail after the password
+            body += "\n\n" + _("Your package sources do not offer every package in a version this commit "
+                               "accepts, so nothing is installed. On Debian 13 and Ubuntu 26.04, wlroots 0.20 "
+                               "and the newer libraries come from the APT repository named in Umbriel's "
+                               "installation guide: {url}").format(url=source.INSTALL_GUIDE)
+            lines += ["", *(u.text() for u in missing.unavailable)]
+            pkgs = []  # no install offer: it could not complete the build
         elif pkgs:
             body += "\n\n" + _("UmbrielMod can install them with {manager} (it asks for your password), or "
                                "run the command below in a terminal and build again.").format(

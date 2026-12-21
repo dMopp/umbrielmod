@@ -9,7 +9,8 @@ weight: 20
 Umbriel Test Drive tries an unreleased Umbriel next to your installed one. The
 page is hidden until you turn it on with *Menu → Show Umbriel Test Drive*. It
 builds with Nix (with flakes) where Nix is installed, and from source on Arch
-Linux, Fedora and openSUSE Tumbleweed/Slowroll; where both work, you choose.
+Linux, Fedora, openSUSE Tumbleweed/Slowroll, Debian 13 (Trixie) or newer and
+Ubuntu 26.04 or newer; where both work, you choose.
 
 {{< note >}}
 Building and starting a test build runs that author's code with your user
@@ -29,10 +30,24 @@ UmbrielMod fetches exactly that commit (one shared clone without file
 contents, `git archive` per build), reads the build dependencies and their
 versions from its `meson.build` and checks them with `pkg-config` before
 anything is compiled. What is missing is listed with the command for pacman,
-dnf or zypper; *Install and build* installs it with pkexec, only when you
+dnf, zypper or apt; *Install and build* installs it with pkexec, only when you
 choose it. Meson then builds and installs Umbriel into the build's own prefix
 in your home directory (about 10 MB); the object directory is removed
 afterwards, the log is kept.
+
+### Debian and Ubuntu
+
+Debian testing/unstable and Ubuntu 26.10 have every build dependency in their
+own repositories. Debian 13 and Ubuntu 26.04 lack wlroots 0.20 (Debian 13 also
+newer libinput, libdrm and more): there the packages come from the NickH APT
+repository that
+[Umbriel's installation guide](https://docs.noctalia.dev/umbriel/installation/)
+sets up, and UmbrielMod installs from its backports suite, for example
+`apt-get install -t trixie-backports …`.
+
+UmbrielMod never adds a repository itself. Before installing, it asks apt
+which versions it would get; if one is too old for the commit, it installs
+nothing and points to that guide.
 
 ## Kept up to date
 

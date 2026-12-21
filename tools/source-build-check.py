@@ -1,6 +1,7 @@
 """Umbriel Test Drive: source build of a real upstream state, run inside a
 distribution container by tools/source-build-check.sh (never on the host).
 
+    python3 source-build-check.py unavailable <ref>  # as the user: apt cannot provide everything
     python3 source-build-check.py check <ref>   # as the user: what is missing
     python3 source-build-check.py install       # as root: install it
     python3 source-build-check.py build <ref>   # as the user: build, check, entry
@@ -58,18 +59,40 @@ def check(text: str) -> None:
         print(f"== missing before the build ({len(exc.problems)}):")
         for p in exc.problems:
             print("   " + p.text())
-        print("== install command: " + source.install_command(distro, pkgs))
+        print("== install command: " + source.install_command(exc.distro, pkgs))
         print(f"== no package known for: {unknown}")
-        PACKAGES.write_text(json.dumps(pkgs))
+        print(f"== not available from the package sources: {[u.text() for u in exc.unavailable]}")
+        PACKAGES.write_text(json.dumps({"packages": pkgs, "target": exc.distro.target}))
         assert not unknown, unknown
+        assert not exc.unavailable, exc.unavailable
         assert not testdrive.builds_dir().joinpath(testdrive.build_id(ref, sha)).exists(), "left behind"
         return
     raise SystemExit(f"nothing missing on a fresh system? {build.id}")
 
 
+def unavailable(text: str) -> None:
+    """Debian 13 / Ubuntu 26.04 with their own package sources only: wlroots
+    0.20 is reported as unavailable and there is nothing to install."""
+    ref, sha, meta = look_up(text)
+    try:
+        testdrive.prepare_build(ref, sha, meta, config(), "source", lambda t: print("..", t, flush=True))
+    except testdrive.MissingDependencies as exc:
+        print(f"== without the NickH repository, {len(exc.problems)} missing; not available from the package sources:")
+        for u in exc.unavailable:
+            print("   " + u.text())
+        assert "libwlroots-0.20-dev" in {u.package for u in exc.unavailable}, exc.unavailable
+        # Ubuntu enables its own <codename>-backports by default: it may be the target, it lacks wlroots 0.20
+        print(f"== install target: {exc.distro.target or '(none)'}")
+        assert not testdrive.builds_dir().joinpath(testdrive.build_id(ref, sha)).exists(), "left behind"
+        return
+    raise SystemExit("everything available without the repository?")
+
+
 def install() -> None:
     distro = source.detect_distro()
-    argv = source.install_argv(distro, json.loads(PACKAGES.read_text()))
+    wanted = json.loads(PACKAGES.read_text())
+    distro = source.Distro(distro.id, distro.name, distro.manager, distro.codename, wanted["target"])
+    argv = source.install_argv(distro, wanted["packages"])
     print("== as root in the container: " + " ".join(argv), flush=True)
     subprocess.run(argv, check=True, stdout=subprocess.DEVNULL)
 
@@ -139,5 +162,5 @@ def remove(_ref: str = "") -> None:
 
 
 if __name__ == "__main__":
-    steps = {"check": check, "install": install, "build": build, "foreign": foreign, "remove": remove}
+    steps = {"unavailable": unavailable, "check": check, "install": install, "build": build, "foreign": foreign, "remove": remove}
     steps[sys.argv[1]](*sys.argv[2:])

@@ -1,5 +1,6 @@
 """Umbriel Test Drive, source builds: for distributions without Nix (Arch,
-Fedora, openSUSE Tumbleweed and Slowroll). No GTK in this module.
+Fedora, openSUSE Tumbleweed and Slowroll, Debian 13 and newer, Ubuntu 26.04
+and newer). No GTK in this module.
 
 The upstream repository is cloned once, without file contents
 (``git clone --bare --filter=blob:none``), into ``<builds>/src``. A build
@@ -56,9 +57,11 @@ class SourceError(RuntimeError):
 
 @dataclass(frozen=True)
 class Distro:
-    id: str  # "arch", "fedora" or "opensuse"
+    id: str  # "arch", "fedora", "opensuse", "debian" or "ubuntu"
     name: str  # PRETTY_NAME, for people
-    manager: str  # "pacman", "dnf" or "zypper"
+    manager: str  # "pacman", "dnf", "zypper" or "apt"
+    codename: str = ""  # VERSION_CODENAME (apt only: its backports suite)
+    target: str = ""  # apt only: the release to install from (``apt-get -t``), see apt_resolve
 
 
 def read_os_release(files: Iterable[Path] = OS_RELEASE) -> dict[str, str]:
@@ -82,13 +85,30 @@ def read_os_release(files: Iterable[Path] = OS_RELEASE) -> dict[str, str]:
     return {}
 
 
+def _release_at_least(version: str, minimum: tuple[int, ...]) -> bool:
+    parts = re.findall(r"\d+", version)
+    return bool(parts) and tuple(map(int, parts[:len(minimum)])) >= minimum
+
+
+_CODENAME = re.compile(r"[a-z][a-z0-9]*")
+
+
 def detect_distro(release: dict[str, str] | None = None) -> Distro | None:
     """The supported distribution this is, None for any other (NixOS builds
-    with Nix; Debian and Ubuntu follow later)."""
+    with Nix). Debian from 13 (and testing/unstable, which have no
+    ``VERSION_ID``) and Ubuntu from 26.04, as Umbriel's own installation guide
+    lists them; older releases lack wlroots 0.20 and much else."""
     release = read_os_release() if release is None else release
     ident = release.get("ID", "").lower()
     like = release.get("ID_LIKE", "").lower().split()
     name = release.get("PRETTY_NAME") or release.get("NAME") or ident
+    codename = release.get("VERSION_CODENAME", "").lower()
+    codename = codename if _CODENAME.fullmatch(codename) else ""
+    version = release.get("VERSION_ID", "")
+    if ident == "debian" and (not version or _release_at_least(version, (13,))):
+        return Distro("debian", name, "apt", codename)
+    if ident == "ubuntu" and _release_at_least(version, (26, 4)):
+        return Distro("ubuntu", name, "apt", codename)
     if ident == "arch" or "arch" in like:
         return Distro("arch", name, "pacman")
     if ident == "fedora" or ("fedora" in like and "rhel" not in like):  # RHEL clones lack wlroots 0.20
@@ -99,7 +119,9 @@ def detect_distro(release: dict[str, str] | None = None) -> Distro | None:
     return None
 
 
-SUPPORTED = "Arch Linux, Fedora, openSUSE Tumbleweed, openSUSE Slowroll"
+SUPPORTED = "Arch Linux, Fedora, openSUSE Tumbleweed, openSUSE Slowroll, Debian 13 or newer, Ubuntu 26.04 or newer"
+# where Umbriel says how to get its dependencies on Debian and Ubuntu
+INSTALL_GUIDE = "https://docs.noctalia.dev/umbriel/installation/"
 
 
 # --------------------------------------------------------------------------- requirements from meson.build
@@ -485,6 +507,36 @@ def _pacman_package(module: str) -> str | None:
     if module in PACMAN_MODULES:
         return PACMAN_MODULES[module]
     return "libxcb" if module.startswith("xcb-") else None
+
+
+# Debian and Ubuntu have no pkg-config provides either: the -dev package of
+# each module, the same name on both (checked in Debian 13/testing and Ubuntu
+# 26.04/26.10 containers). Only names from this table ever reach apt-get, never
+# a name from meson.build: apt reads ``foo-`` as "remove foo", ``foo+``,
+# ``foo=1`` and ``foo/suite`` as other actions.
+APT_MODULES = {
+    "wayland-server": "libwayland-dev", "wayland-client": "libwayland-dev", "wayland-cursor": "libwayland-dev",
+    "wayland-egl": "libwayland-dev", "wayland-protocols": "wayland-protocols",
+    "wlroots-0.20": "libwlroots-0.20-dev", "wlroots-0.19": "libwlroots-0.19-dev",
+    "wlroots-0.18": "libwlroots-0.18-dev", "xkbcommon": "libxkbcommon-dev", "libinput": "libinput-dev",
+    "pixman-1": "libpixman-1-dev", "tomlplusplus": "libtomlplusplus-dev", "nlohmann_json": "nlohmann-json3-dev",
+    "cairo": "libcairo2-dev", "pangocairo": "libpango1.0-dev", "pango": "libpango1.0-dev",
+    "libpng": "libpng-dev", "libdrm": "libdrm-dev", "libdisplay-info": "libdisplay-info-dev",
+    "libudev": "libudev-dev", "libeis-1.0": "libeis-dev", "libei-1.0": "libei-dev", "xcb": "libxcb1-dev",
+    "xcb-icccm": "libxcb-icccm4-dev", "xcb-ewmh": "libxcb-ewmh-dev", "xcb-shape": "libxcb-shape0-dev",
+    "xcb-randr": "libxcb-randr0-dev", "xcb-render": "libxcb-render0-dev", "xcb-xfixes": "libxcb-xfixes0-dev",
+    "xcb-xinput": "libxcb-xinput-dev", "xcb-xtest": "libxcb-xtest0-dev", "xcb-res": "libxcb-res0-dev",
+    "xcb-composite": "libxcb-composite0-dev", "xcb-renderutil": "libxcb-render-util0-dev",
+    "xcb-util": "libxcb-util-dev", "xcb-image": "libxcb-image0-dev", "xcb-keysyms": "libxcb-keysyms1-dev",
+    "xcb-cursor": "libxcb-cursor-dev", "xcb-errors": "libxcb-errors-dev", "xcb-dri3": "libxcb-dri3-dev",
+    "xcb-present": "libxcb-present-dev", "egl": "libegl-dev", "glesv2": "libgles-dev", "gbm": "libgbm-dev",
+    "lcms2": "liblcms2-dev", "jemalloc": "libjemalloc-dev", "libseat": "libseat-dev",
+    "libliftoff": "libliftoff-dev", "xwayland": "xwayland", "hwdata": "hwdata", "vulkan": "libvulkan-dev",
+    "libsystemd": "libsystemd-dev", "glib-2.0": "libglib2.0-dev", "freetype2": "libfreetype-dev",
+    "fontconfig": "libfontconfig-dev", "libevdev": "libevdev-dev", "libffi": "libffi-dev", "libcap": "libcap-dev",
+}
+
+
 # packages of the programs, by package manager
 PROGRAMS = {
     "pacman": {"git": "git", "pkg-config": "pkgconf", "ninja": "ninja", "cc": "gcc", "c++": "gcc",
@@ -496,29 +548,135 @@ PROGRAMS = {
     "zypper": {"git": "git", "pkg-config": "pkgconf-pkg-config", "ninja": "ninja", "cc": "gcc",
                "c++": "gcc-c++", "meson": "meson", "wayland-scanner": "wayland-devel",
                "dbus-run-session": "dbus-1-daemon", "glslangValidator": "glslang-devel", "python3": "python3"},
+    "apt": {"git": "git", "pkg-config": "pkgconf", "ninja": "ninja-build", "cc": "gcc", "c++": "g++",
+            "meson": "meson", "wayland-scanner": "libwayland-bin", "dbus-run-session": "dbus-daemon",
+            "glslangValidator": "glslang-tools", "python3": "python3"},
 }
 
 
+def package(distro: Distro, req: Requirement) -> str | None:
+    """The package that provides ``req`` on ``distro``, None when none is known.
+    dnf and zypper install pkg-config modules by what they provide
+    (``pkgconfig(name)``), so nothing has to be mapped there; pacman and apt
+    need the tables above. A name that is no valid module or program name gets
+    no package."""
+    if req.kind == "invalid" or not valid_name(req.name):
+        return None
+    if req.kind == "module":
+        if distro.manager == "pacman":
+            return _pacman_package(req.name)
+        if distro.manager == "apt":
+            return APT_MODULES.get(req.name)
+        return f"pkgconfig({req.name})"
+    return PROGRAMS[distro.manager].get(req.name)
+
+
 def packages(distro: Distro, problems: Iterable[Problem]) -> tuple[list[str], list[str]]:
-    """``(packages to install, names without a known package)``. dnf and zypper
-    install pkg-config modules by what they provide (``pkgconfig(name)``), so
-    nothing has to be mapped there; pacman needs the table above. A name that
-    is no valid module or program name is never installed: it goes to the
-    unknown ones."""
+    """``(packages to install, names without a known package)``. A name that is
+    no valid module or program name is never installed: it goes to the unknown
+    ones."""
     pkgs, unknown = [], []
     for problem in problems:
-        req = problem.requirement
-        if req.kind == "invalid" or not valid_name(req.name):
-            pkg = None
-        elif req.kind == "module":
-            pkg = _pacman_package(req.name) if distro.manager == "pacman" else f"pkgconfig({req.name})"
-        else:
-            pkg = PROGRAMS[distro.manager].get(req.name)
+        pkg = package(distro, problem.requirement)
         if pkg:
             pkgs.append(pkg)
         else:
-            unknown.append(req.name)
+            unknown.append(problem.requirement.name)
     return list(dict.fromkeys(pkgs)), unknown
+
+
+# --------------------------------------------------------------------------- apt: what the package sources offer
+
+
+@dataclass(frozen=True)
+class Unavailable:
+    """A package apt would not install in a version the commit accepts."""
+    package: str
+    requirement: Requirement
+    candidate: str = ""  # the version apt would install, "" when it has none
+
+    def text(self) -> str:
+        if self.candidate:
+            return _("{package}: only {candidate} available, needs {versions}").format(
+                package=self.package, candidate=self.candidate, versions=", ".join(self.requirement.versions))
+        return _("{package}: not available from your package sources").format(package=self.package)
+
+
+_APT_ENV = dict(os.environ, LC_ALL="C")
+
+
+def _apt_cache(args: list[str], run: Run) -> str:
+    try:
+        proc = run(["apt-cache", *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                   timeout=60, env=_APT_ENV, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return proc.stdout or ""
+
+
+def apt_target(distro: Distro, *, run: Run | None = None) -> str:
+    """``<codename>-backports`` when the package sources have such a suite,
+    else "". Backports suites are ``NotAutomatic``: apt installs from them only
+    with ``-t``. On Debian 13 and Ubuntu 26.04 that is where wlroots 0.20 and
+    the newer libraries come from (the NickH repository Umbriel's installation
+    guide sets up; Debian's own trixie-backports matches as well, which only
+    adds newer versions of the same packages)."""
+    if distro.manager != "apt" or not distro.codename:
+        return ""
+    suite = f"{distro.codename}-backports"
+    out = _apt_cache(["policy"], run or subprocess.run)
+    found = re.search(r"\brelease\b[^\n]*\b[an]=" + re.escape(suite) + r"(,|\s|$)", out, re.M)
+    return suite if found else ""
+
+
+def apt_candidates(pkgs: Iterable[str], target: str = "", *, run: Run | None = None) -> dict[str, str]:
+    """The version apt would install of each package (``apt-cache policy``,
+    with ``-t target`` like the install will use); "" for none."""
+    pkgs = list(dict.fromkeys(pkgs))
+    if not pkgs:
+        return {}
+    out = _apt_cache([*(["-t", target] if target else []), "policy", "--", *pkgs], run or subprocess.run)
+    found: dict[str, str] = {}
+    current = None
+    for line in out.splitlines():
+        if m := re.match(r"(\S+?)(?::\S+)?:$", line):
+            current = m.group(1)
+        elif current and (m := re.match(r"\s+Candidate:\s*(\S+)", line)):
+            found[current] = "" if m.group(1) == "(none)" else m.group(1)
+    return {p: found.get(p, "") for p in pkgs}
+
+
+def upstream_version(version: str) -> str:
+    """The upstream part of a Debian version: no epoch, no Debian revision
+    (``1:0.20.1-1~bpo13+1`` → ``0.20.1``)."""
+    version = version.split(":", 1)[1] if re.match(r"\d+:", version) else version
+    return version.rsplit("-", 1)[0] if "-" in version else version
+
+
+def apt_resolve(distro: Distro, problems: Iterable[Problem], *,
+                run: Run | None = None) -> tuple[Distro, list[Unavailable]]:
+    """Before anything is installed: ``distro`` with its install target set
+    (:func:`apt_target`), and the packages apt has in no version the commit
+    accepts. apt would install an older version without complaint and the
+    build would fail after the password was given, so these are reported
+    instead. The meson constraint is compared with the package's upstream
+    version; where the two count differently, meson still has the last word."""
+    if distro.manager != "apt":
+        return distro, []
+    target = apt_target(distro, run=run)
+    distro = Distro(distro.id, distro.name, distro.manager, distro.codename, target)
+    wanted = [(package(distro, p.requirement), p) for p in problems]
+    wanted = [(pkg, p) for pkg, p in wanted if pkg]
+    candidates = apt_candidates([pkg for pkg, _p in wanted], target, run=run)
+    unavailable = []
+    for pkg, problem in wanted:
+        candidate = candidates.get(pkg, "")
+        req = problem.requirement
+        if not candidate:
+            unavailable.append(Unavailable(pkg, req))
+        elif not all(version_ok(upstream_version(candidate), v) for v in req.versions):
+            unavailable.append(Unavailable(pkg, req, candidate))
+    return distro, list({u.package: u for u in unavailable}.values())
 
 
 def install_argv(distro: Distro, pkgs: list[str], *, interactive: bool = False) -> list[str]:
@@ -527,6 +685,12 @@ def install_argv(distro: Distro, pkgs: list[str], *, interactive: bool = False) 
         return ["pacman", "-S", "--needed", *([] if interactive else ["--noconfirm"]), *pkgs]
     if distro.manager == "dnf":
         return ["dnf", "install", *([] if interactive else ["-y"]), *pkgs]
+    if distro.manager == "apt":
+        target = ["-t", distro.target] if distro.target else []
+        if interactive:
+            return ["apt-get", "install", *target, *pkgs]
+        # no debconf questions: pkexec gives apt no terminal to ask in
+        return ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", *target, *pkgs]
     return ["zypper", *([] if interactive else ["--non-interactive"]), "install", *pkgs]
 
 

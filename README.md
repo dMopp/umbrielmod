@@ -149,7 +149,8 @@ options marked as needing a restart.
 Try an unreleased Umbriel – a pull request, branch or commit – next to your
 installed one. Turn the page on with *Menu → Show Umbriel Test Drive*. It
 builds with Nix with flakes where Nix is installed, and from source on Arch
-Linux, Fedora and openSUSE Tumbleweed/Slowroll; where both work, you choose.
+Linux, Fedora, openSUSE Tumbleweed/Slowroll, Debian 13 (Trixie) or newer and
+Ubuntu 26.04 or newer; where both work, you choose.
 
 - **Pinned and built.** The ref is pinned to its full commit SHA and built
   in the background, with its log and *Cancel*. With Nix, `nix build
@@ -159,10 +160,20 @@ Linux, Fedora and openSUSE Tumbleweed/Slowroll; where both work, you choose.
   shared clone without file contents, `git archive` per build), reads the
   build dependencies and their versions from its `meson.build` and checks
   them with `pkg-config` before anything is compiled. What is missing is
-  listed with the command for pacman, dnf or zypper; *Install and build*
+  listed with the command for pacman, dnf, zypper or apt; *Install and build*
   installs it with pkexec, only when you choose it. Meson then builds and
   installs Umbriel into the build's own prefix in your home directory (about
   10 MB); the object directory is removed afterwards, the log is kept.
+- **Debian and Ubuntu.** Debian testing/unstable and Ubuntu 26.10 have
+  everything in their own repositories. Debian 13 and Ubuntu 26.04 lack
+  wlroots 0.20 (Debian 13 also newer libinput, libdrm and more): there the
+  packages come from the NickH APT repository that
+  [Umbriel's installation guide](https://docs.noctalia.dev/umbriel/installation/)
+  sets up, and UmbrielMod installs from its backports suite
+  (`apt-get install -t trixie-backports …`). UmbrielMod never adds a
+  repository itself: before installing it asks apt which versions it would
+  get, and if one is too old for the commit, it installs nothing and points
+  to that guide.
 - **Kept up to date.** A build says when its pull request or branch got new
   commits, was merged (and into which branch) or was closed. *Build new
   state…* asks to build the new head right away; afterwards UmbrielMod offers

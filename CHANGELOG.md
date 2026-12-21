@@ -10,6 +10,21 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **Umbriel Test Drive on Debian and Ubuntu** (phase 3): source builds on
+  Debian 13 (Trixie) or newer and Ubuntu 26.04 or newer, with the same
+  dependency check, private prefix, start script and login-screen entry as on
+  Arch, Fedora and openSUSE. Missing build dependencies are mapped to their
+  Debian packages and installed with `apt-get` through pkexec. Before
+  installing, UmbrielMod asks apt which versions it would get: if one is too
+  old for the commit (Debian 13 and Ubuntu 26.04 without the NickH APT
+  repository from Umbriel's installation guide, which provides wlroots 0.20),
+  nothing is installed and the dialog points to that guide. Where a
+  `<codename>-backports` suite is configured, packages come from it
+  (`apt-get install -t trixie-backports`). `tools/source-build-check.sh`
+  covers Debian forky/sid/trixie and Ubuntu 26.04/26.10.
+
 ## [0.9.1] - 2026-12-21
 
 ### Added

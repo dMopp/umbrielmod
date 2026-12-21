@@ -2232,6 +2232,32 @@ def check_test_drive_source(work: Path) -> None:
     texts = [w.get_label() for w in descendants(row) if isinstance(w, Gtk.Label) and w.get_label()]
     assert f"It runs: {done.start_command()}" in texts and str(done.prefix / "bin" / "umbriel") in done.start_command()
 
+    # ---- Debian/Ubuntu: what apt has only in too old a version is named, nothing is offered to install
+    trixie = source.Distro("debian", "Debian GNU/Linux 13 (trixie)", "apt", "trixie")
+    wlroots = source.Requirement(("wlroots-0.20",), "module", (">=0.20.1",))
+    libinput = source.Requirement(("libinput",), "module", (">=1.29",))
+    answer_all = win._ask
+    win._ask = lambda heading, body, responses, on_response, **kw: asked.append((heading, body, responses, kw)) or \
+        on_response("cancel")  # only the dialog is looked at here
+    asked.clear()
+    installed.clear()
+    page.missing_dependencies(testdrive.MissingDependencies(
+        [source.Problem(wlroots), source.Problem(libinput, "1.28.1")], trixie,
+        [source.Unavailable("libwlroots-0.20-dev", wlroots), source.Unavailable("libinput-dev", libinput, "1.28.1-1")]),
+        ())
+    heading, body, responses, kw = asked[0]
+    assert heading == "Missing build dependencies" and source.INSTALL_GUIDE in body, body
+    assert kw["details"].splitlines()[-2:] == ["libwlroots-0.20-dev: not available from your package sources",
+                                               "libinput-dev: only 1.28.1-1 available, needs >=1.29"], kw["details"]
+    assert [r for r, _label in responses] == ["cancel"] and installed == []
+    # with the backports suite: the install command names it
+    asked.clear()
+    page.missing_dependencies(testdrive.MissingDependencies(
+        [source.Problem(wlroots)], source.Distro("debian", "Debian", "apt", "trixie", "trixie-backports")), ())
+    assert "sudo apt-get install -t trixie-backports libwlroots-0.20-dev" in asked[0][3]["details"]
+    assert [r for r, _label in asked[0][2]] == ["cancel", "install"] and installed == []
+    win._ask = answer_all
+
     # ---- removing a build removes its login-screen entry; the system's entry stays
     asked.clear()
     page.remove(testdrive.get_build(ok.id))

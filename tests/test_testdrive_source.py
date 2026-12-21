@@ -22,6 +22,7 @@ SHA = "0123456789abcdef0123456789abcdef01234567"
 ARCH = Distro("arch", "Arch Linux", "pacman")
 FEDORA = Distro("fedora", "Fedora Linux 45", "dnf")
 SUSE = Distro("opensuse", "openSUSE Tumbleweed", "zypper")
+TRIXIE = Distro("debian", "Debian GNU/Linux 13 (trixie)", "apt", "trixie")
 
 
 @pytest.fixture(autouse=True)
@@ -160,7 +161,7 @@ def test_names_that_are_no_names_are_never_checked_or_installed():
     reqs = [Requirement((n,), kind) for n in BAD_NAMES for kind in ("module", "program", "invalid")]
     problems = source.check(reqs, run=run, which=lambda n: f"/usr/bin/{n}")
     assert problems == [Problem(r) for r in reqs] and calls == []
-    for distro in (ARCH, FEDORA, SUSE):
+    for distro in (ARCH, FEDORA, SUSE, TRIXIE):
         pkgs, unknown = source.packages(distro, problems + [Problem(Requirement(("wlroots-0.20",), "module"))])
         assert len(pkgs) == 1 and not any(n in p for p in pkgs for n in BAD_NAMES), pkgs
         assert unknown == [r.name for r in reqs]
@@ -226,7 +227,16 @@ def test_check(tmp_path):
     ({"ID": "opensuse-tumbleweed", "ID_LIKE": "opensuse suse"}, "zypper"),
     ({"ID": "opensuse-slowroll", "ID_LIKE": "suse opensuse opensuse-tumbleweed"}, "zypper"),
     ({"ID": "opensuse-leap", "ID_LIKE": "suse opensuse"}, None),
-    ({"ID": "nixos"}, None), ({"ID": "debian"}, None), ({"ID": "ubuntu", "ID_LIKE": "debian"}, None), ({}, None),
+    ({"ID": "nixos"}, None), ({}, None),
+    ({"ID": "debian", "VERSION_ID": "13", "VERSION_CODENAME": "trixie"}, "apt"),
+    ({"ID": "debian", "VERSION_CODENAME": "forky"}, "apt"),  # testing and unstable have no VERSION_ID
+    ({"ID": "debian", "VERSION_ID": "14", "VERSION_CODENAME": "forky"}, "apt"),
+    ({"ID": "debian", "VERSION_ID": "12", "VERSION_CODENAME": "bookworm"}, None),
+    ({"ID": "ubuntu", "ID_LIKE": "debian", "VERSION_ID": "26.04", "VERSION_CODENAME": "resolute"}, "apt"),
+    ({"ID": "ubuntu", "ID_LIKE": "debian", "VERSION_ID": "26.10", "VERSION_CODENAME": "stonking"}, "apt"),
+    ({"ID": "ubuntu", "ID_LIKE": "debian", "VERSION_ID": "24.04", "VERSION_CODENAME": "noble"}, None),
+    ({"ID": "ubuntu", "ID_LIKE": "debian", "VERSION_ID": "25.10"}, None), ({"ID": "ubuntu"}, None),
+    ({"ID": "linuxmint", "ID_LIKE": "ubuntu debian", "VERSION_ID": "23"}, None),  # derivatives: not offered
 ])
 def test_detect_distro(release, expected):
     found = source.detect_distro(release)
@@ -265,7 +275,7 @@ def test_packages():
 
 
 def test_every_tool_has_a_package():
-    for manager in ("pacman", "dnf", "zypper"):
+    for manager in ("pacman", "dnf", "zypper", "apt"):
         for req in source.TOOLS:
             assert req.name in source.PROGRAMS[manager], (manager, req.name)
 
@@ -277,6 +287,164 @@ def test_install_commands():
     assert source.install_command(ARCH, ["a"]) == "sudo pacman -S --needed a"
     assert source.install_command(FEDORA, ["pkgconfig(x)"]) == "sudo dnf install 'pkgconfig(x)'"
     assert source.install_command(SUSE, ["pkgconfig(x)"]) == "sudo zypper install 'pkgconfig(x)'"
+
+
+def test_detect_distro_codename():
+    assert source.detect_distro({"ID": "debian", "VERSION_ID": "13", "VERSION_CODENAME": "trixie",
+                                 "PRETTY_NAME": "Debian GNU/Linux 13 (trixie)"}) == TRIXIE
+    # a codename that is no codename never reaches apt
+    assert source.detect_distro({"ID": "debian", "VERSION_ID": "13", "VERSION_CODENAME": "-x y"}).codename == ""
+
+
+def test_packages_apt():
+    """Debian and Ubuntu: the table, never a name from meson.build."""
+    assert source.packages(TRIXIE, PROBLEMS) == (
+        ["libwlroots-0.20-dev", "libeis-dev", "libxcb-randr0-dev", "libxcb-icccm4-dev", "libxcb-ewmh-dev",
+         "ninja-build", "g++", "gcc", "dbus-daemon"], ["libfoo-9", "frobnicate"])
+    # what upstream's meson.build asks for has a package
+    root = Path(__file__).parent / "fixtures" / "umbriel-meson"
+    reqs = source.meson_requirements(root) + list(source.TOOLS)
+    assert source.packages(TRIXIE, [Problem(r) for r in reqs])[1] == []
+
+
+@pytest.mark.parametrize("name", ["foo-", "foo+", "foo=1", "foo/sid", "libinput-dev-", "-x", "*", "a b"])
+def test_apt_never_gets_a_name_from_meson_build(name):
+    """apt-get reads ``foo-`` as "remove foo", ``foo+``, ``=`` and ``/`` as other
+    actions: names from meson.build that are not in the table never reach it."""
+    for kind in ("module", "program"):
+        pkgs, unknown = source.packages(TRIXIE, [Problem(Requirement((name,), kind))])
+        assert pkgs == [] and unknown == [name]
+    # the table's own names: none ends in "-" (remove); "g++" is a real package,
+    # and apt looks for the exact name before it reads a "+" as "install"
+    table = [*source.APT_MODULES.values(), *source.PROGRAMS["apt"].values()]
+    assert all(source.valid_name(p) and not p.endswith("-") and "=" not in p and "/" not in p for p in table)
+    assert [p for p in table if p.endswith("+")] == ["g++"]
+
+
+POLICY = """\
+Package files:
+ 100 /var/lib/dpkg/status
+     release a=now
+ 1 https://pkg.noctalia.dev/deb trixie-backports/ Packages
+     release o=Noctalia,a=trixie-backports,n=trixie-backports,l=Noctalia,c=,b=amd64
+     origin pkg.noctalia.dev
+ 500 https://pkg.noctalia.dev/deb trixie/ Packages
+     release o=Noctalia,a=trixie,n=trixie,l=Noctalia,c=,b=amd64
+ 500 http://deb.debian.org/debian trixie/main amd64 Packages
+     release v=13.2,o=Debian,a=stable,n=trixie,l=Debian,c=main,b=amd64
+Pinned packages:
+"""
+
+
+def apt_cache(policy=POLICY, candidates=None):
+    """A stand-in for ``apt-cache``: ``policy`` alone lists the sources,
+    ``policy -- pkgs`` the candidates (``-t`` picks the backports ones)."""
+    calls = []
+    candidates = candidates or {}
+
+    def run(argv, **kw):
+        calls.append(argv)
+        assert argv[0] == "apt-cache" and kw.get("env", {}).get("LC_ALL") == "C"
+        args = argv[1:]
+        if args == ["policy"]:
+            return subprocess.CompletedProcess(argv, 0, policy, "")
+        target = args[1] if args[0] == "-t" else ""
+        pkgs = args[args.index("--") + 1:]
+        out = "".join(f"{p}:\n  Installed: (none)\n  Candidate: {candidates.get((p, target), '(none)')}\n"
+                      f"  Version table:\n     1.0-1 500\n        500 http://x trixie/main amd64 Packages\n"
+                      for p in pkgs if (p, target) in candidates or (p, "*") in candidates)
+        return subprocess.CompletedProcess(argv, 0, out, "")
+    return run, calls
+
+
+def test_apt_target():
+    run, calls = apt_cache()
+    assert source.apt_target(TRIXIE, run=run) == "trixie-backports"
+    assert calls == [["apt-cache", "policy"]]
+    # no backports suite (or only another release's, or one that merely starts alike)
+    other = POLICY.replace("trixie-backports", "bookworm-backports")
+    assert source.apt_target(TRIXIE, run=apt_cache(other)[0]) == ""
+    sloppy = POLICY.replace("trixie-backports,", "trixie-backports-sloppy,").replace(
+        "trixie-backports/", "trixie-backports-sloppy/")
+    assert source.apt_target(TRIXIE, run=apt_cache(sloppy)[0]) == ""
+    # nothing to ask without a codename, and never for other package managers
+    assert source.apt_target(Distro("debian", "Debian", "apt"), run=run) == ""
+    assert source.apt_target(ARCH, run=run) == "" and len(calls) == 1
+
+
+@pytest.mark.parametrize("version, upstream", [
+    ("0.20.1-1~bpo13+1", "0.20.1"), ("1:2.4.134-3", "2.4.134"), ("1.47-1ubuntu1~bpo26.04.01", "1.47"),
+    ("3.4.0+ds-0.2build2", "3.4.0+ds"), ("1.3.901", "1.3.901"), ("2:1.2-3-4", "1.2-3")])
+def test_upstream_version(version, upstream):
+    assert source.upstream_version(version) == upstream
+
+
+WLROOTS = Problem(Requirement(("wlroots-0.20",), "module", (">=0.20.1", "<0.21.0")))
+LIBINPUT = Problem(Requirement(("libinput",), "module", (">=1.29",)), "1.28.1")
+XCB = Problem(Requirement(("xcb-shape",), "module"))
+
+
+def test_apt_resolve_with_backports():
+    """Debian 13 with the NickH repository: everything from trixie-backports,
+    installed with ``-t trixie-backports``."""
+    run, calls = apt_cache(candidates={
+        ("libwlroots-0.20-dev", "trixie-backports"): "0.20.1-1~bpo13+1",
+        ("libinput-dev", "trixie-backports"): "1.31.3-1~bpo13+1",
+        ("libxcb-shape0-dev", "trixie-backports"): "1.17.0-2"})
+    distro, unavailable = source.apt_resolve(TRIXIE, [WLROOTS, LIBINPUT, XCB], run=run)
+    assert unavailable == [] and distro.target == "trixie-backports" and distro.codename == "trixie"
+    assert calls[-1] == ["apt-cache", "-t", "trixie-backports", "policy", "--",
+                         "libwlroots-0.20-dev", "libinput-dev", "libxcb-shape0-dev"]
+    assert source.install_argv(distro, ["libinput-dev"]) == [
+        "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "-t", "trixie-backports", "libinput-dev"]
+    assert source.install_command(distro, ["a", "b"]) == "sudo apt-get install -t trixie-backports a b"
+
+
+def test_apt_resolve_without_the_repository():
+    """Debian 13 without it: apt would install wlroots 0.18 and libinput 1.28
+    and the build would fail after the password; reported instead."""
+    run, _calls = apt_cache(POLICY.replace("trixie-backports", "bookworm-backports"), candidates={
+        ("libinput-dev", ""): "1.28.1-1+deb13u1", ("libxcb-shape0-dev", ""): "1.17.0-2"})
+    distro, unavailable = source.apt_resolve(TRIXIE, [WLROOTS, LIBINPUT, XCB], run=run)
+    assert distro.target == ""
+    assert unavailable == [source.Unavailable("libwlroots-0.20-dev", WLROOTS.requirement),
+                           source.Unavailable("libinput-dev", LIBINPUT.requirement, "1.28.1-1+deb13u1")]
+    assert unavailable[0].text() == "libwlroots-0.20-dev: not available from your package sources"
+    assert unavailable[1].text() == "libinput-dev: only 1.28.1-1+deb13u1 available, needs >=1.29"
+    assert source.install_argv(distro, ["x"]) == ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install",
+                                                  "-y", "x"]
+    assert source.install_command(distro, ["x"]) == "sudo apt-get install x"
+
+
+def test_apt_resolve_upper_bound_and_unknown():
+    """``<0.21.0`` counts as well; names without a package are left to the
+    unknown ones; other package managers are not asked."""
+    run, calls = apt_cache(candidates={("libwlroots-0.20-dev", "trixie-backports"): "0.21.0-1"})
+    unknown = Problem(Requirement(("libfoo-9",), "module"))
+    distro, unavailable = source.apt_resolve(TRIXIE, [WLROOTS, unknown], run=run)
+    assert [(u.package, u.candidate) for u in unavailable] == [("libwlroots-0.20-dev", "0.21.0-1")]
+    assert "libfoo-9" not in calls[-1]
+    assert source.apt_resolve(FEDORA, [WLROOTS], run=run) == (FEDORA, [])
+    assert len(calls) == 2
+
+
+def test_apt_cache_that_cannot_run():
+    def run(argv, **kw):
+        raise FileNotFoundError(argv[0])
+    distro, unavailable = source.apt_resolve(TRIXIE, [XCB], run=run)
+    assert distro.target == "" and unavailable == [source.Unavailable("libxcb-shape0-dev", XCB.requirement)]
+
+
+def test_missing_dependencies_asks_apt(monkeypatch):
+    monkeypatch.setattr(source, "detect_distro", lambda release=None: TRIXIE)
+    monkeypatch.setattr(source, "apt_resolve", lambda distro, problems, run=None: (
+        Distro(TRIXIE.id, TRIXIE.name, "apt", "trixie", "trixie-backports"), []))
+    missing = testdrive.missing_dependencies([XCB])
+    assert missing.distro.target == "trixie-backports" and missing.unavailable == []
+    assert missing.packages() == (["libxcb-shape0-dev"], [])
+    monkeypatch.setattr(source, "detect_distro", lambda release=None: ARCH)
+    monkeypatch.setattr(source, "apt_resolve", lambda *a, **k: pytest.fail("apt asked on Arch"))
+    assert testdrive.missing_dependencies([XCB]).distro == ARCH
 
 
 def test_install_runs_pkexec_only_when_asked():
