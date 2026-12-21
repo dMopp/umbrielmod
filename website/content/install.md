@@ -123,12 +123,16 @@ nix profile add github:dMopp/umbrielmod
 or in a flake-based configuration:
 
 ```nix
-inputs.umbrielmod.url = "github:dMopp/umbrielmod";
+inputs.umbrielmod.url = "github:dMopp/umbrielmod/cachix";
 # no inputs.umbrielmod.inputs.nixpkgs.follows: the cache holds builds
 # against the flake's own locked nixpkgs, with yours it builds locally
 # …
 environment.systemPackages = [ inputs.umbrielmod.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 ```
+
+The `cachix` branch points at the newest release once its build is in the
+cache, so this input only moves on releases, never on every commit to `main`
+(`github:dMopp/umbrielmod` follows `main`, for testing).
 
 An overlay is available as `umbrielmod.overlays.default`. `umbriel` still has
 to be on `PATH`, and Noctalia's icon font is found through `XDG_DATA_DIRS` or

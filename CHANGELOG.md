@@ -10,6 +10,14 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **`cachix` branch for NixOS:** once a signed release is built and in
+  umbrielmod.cachix.org, CI moves the branch `cachix` to it. A flake input on
+  `github:dMopp/umbrielmod/cachix` only changes with releases and always finds
+  its build in the cache; `main` (and its weekly `flake.lock` updates) is for
+  testing. The README's NixOS example uses it.
+
 ### Changed
 
 - **Nix installation docs:** README and website lead with the binary cache
