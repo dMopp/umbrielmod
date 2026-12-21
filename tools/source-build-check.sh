@@ -66,6 +66,6 @@ for d in $distros; do
     *) echo "unknown distribution: $d" >&2; exit 2 ;;
   esac
   echo "######## $d ($image), ref $ref"
-  podman run --rm --name "claude-umbrielmod-source-build-$d" -v "$here:/src:ro" -e REF="$ref" "$image" \
+  podman run --rm --name "umbrielmod-source-build-$d" -v "$here:/src:ro" -e REF="$ref" "$image" \
     sh /src/tools/source-build-check.sh --inside "$d"
 done
