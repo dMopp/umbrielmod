@@ -15,12 +15,12 @@ that section into the next version.
 **Umbriel Test Drive – try Umbriel pull requests before they are merged.**
 Enter a pull request number, a branch or a commit of Umbriel, tick *I
 understand the risk*, and UmbrielMod builds it next to your installed Umbriel
-– with Nix, or from source on Arch Linux, Fedora, openSUSE, Debian and Ubuntu
-(new in this release). The build runs on a copy of your configuration in a
-session of its own: pick it on the login screen, or type the short command
-the page shows, such as `~/umbriel-pr-947.sh`, on a text console (Ctrl+Alt+F3).
-Your configuration, your session and the installed Umbriel stay untouched, and
-*Remove* takes the build away again.
+– with Nix, or from source on Arch Linux, Fedora and openSUSE and, new in
+this release, on Debian and Ubuntu. The build runs on a copy of your
+configuration in a session of its own: pick it on the login screen, or type
+the short command the page shows, such as `~/umbriel-pr-947.sh`, on a text
+console (Ctrl+Alt+F3). Your configuration, your session and the installed
+Umbriel stay untouched, and *Remove* takes the build away again.
 
 > [!WARNING]
 > **Danger zone.** A test build is code nobody has checked for you, and it
