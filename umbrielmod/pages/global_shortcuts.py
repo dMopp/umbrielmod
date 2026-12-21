@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from gi.repository import Adw, Gtk
 
-from .. import shortcuts
+from .. import a11y, shortcuts
 from ..context import AppContext
 from ..docs import section_url
 from ..i18n import _
@@ -65,7 +65,7 @@ class GlobalShortcutsPage(Gtk.Box):
         self.append(self.page)
         self.status = Adw.PreferencesGroup(visible=False)
         self.status_row = Adw.ActionRow(title="", title_lines=3)
-        self.status_row.add_prefix(Gtk.Image(icon_name="dialog-information-symbolic", valign=Gtk.Align.CENTER))
+        self.status_row.add_prefix(a11y.icon("dialog-information-symbolic", valign=Gtk.Align.CENTER))
         self.status.add(self.status_row)
         self.page.add(self.status)
         # findings of keys that have no row here (a broken entry, one in an included file)
@@ -159,19 +159,17 @@ class GlobalShortcutsPage(Gtk.Box):
         chord.set_size_request(190, -1)
         row.add_prefix(chord)
         if entry.override is not None:
-            row.add_suffix(Gtk.Image(icon_name="document-edit-symbolic", valign=Gtk.Align.CENTER,
-                                     tooltip_text=_("Set in the configuration")))
+            row.add_suffix(a11y.icon("document-edit-symbolic", _("Set in the configuration"), valign=Gtk.Align.CENTER))
         clashes = shortcuts.clashes(entry.override or "", entry.application, entry.id, keybinds=_keybinds(self.ctx),
                                     configured=self.configured(), reported=self.reported, mod_key=_mod_key(self.ctx))
         if clashes:
-            icon = Gtk.Image(icon_name="dialog-warning-symbolic", valign=Gtk.Align.CENTER,
-                             tooltip_text="\n".join(shortcuts.clash_text(c) for c in clashes),
-                             css_classes=["error" if any(c.wins for c in clashes) else "warning"])
+            icon = a11y.icon("dialog-warning-symbolic", "\n".join(shortcuts.clash_text(c) for c in clashes),
+                             valign=Gtk.Align.CENTER, css_classes=["error" if any(c.wins for c in clashes) else "warning"])
             row.add_suffix(icon)
             row.clash_icon = icon
         path = (SECTION, entry.application, entry.id)
         mark_entry(self.ctx, row, path, self.ctx.cfg.write_file(path))
-        row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        row.add_suffix(a11y.icon("go-next-symbolic"))
         row.entry = entry
         row.connect("activated", lambda *_a: ShortcutDialog(self.ctx, entry, s, self).present(self))
         return row
@@ -248,6 +246,10 @@ class ShortcutDialog(Adw.Dialog):
             g.add(remove)
             prefs.add(g)
         self._check()
+        # the first field to fill in (not "Cancel", the first button), Enter in the chord applies
+        self.set_default_widget(self.apply_btn)
+        self.chord.set_activates_default(True)
+        self.set_focus(self.app_row if entry is None else self.chord)
 
     def _target(self) -> tuple[str, str]:
         return self.app_row.get_text().strip(), self.id_row.get_text().strip()
@@ -273,7 +275,7 @@ class ShortcutDialog(Adw.Dialog):
                 lines.append((shortcuts.clash_text(c), c.wins))
         for text, bad in lines:
             row = Adw.ActionRow(title=esc(text), css_classes=["error" if bad else "warning"])
-            row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic"))
+            row.add_prefix(a11y.icon("dialog-warning-symbolic", _("Error") if bad else _("Warning")))
             self.chord_group.add(row)
             self.problem_rows.append(row)
         blocked = bool(shortcuts.chord_problem(value)) or (not self.disable.get_active() and not value)

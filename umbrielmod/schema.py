@@ -54,6 +54,13 @@ class Schema:
                 values=list(raw.get("values", [])),
                 format=raw.get("format"),
             )
+        # A table whose only keys are free names is a map, whatever the schema calls it:
+        # Umbriel lists [environment] as "table" with "environment.<name>".
+        for path, opt in self.options.items():
+            if opt.type == "table":
+                below = [p for p in self.options if p.startswith(path + ".")]
+                if below and all(p.startswith(path + ".<name>") for p in below):
+                    opt.type = "map"
 
     # ----------------------------------------------------------------- loading
 

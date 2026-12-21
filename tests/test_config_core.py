@@ -29,6 +29,8 @@ except (ImportError, ValueError):
 
 from test_data_loss import fake_main_window  # noqa: E402  (the same stand-in window)
 
+REAL_CHECK = umbriel.check  # the real one, for the tests that need it past the stand-in of ``isolated``
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
@@ -72,7 +74,9 @@ def test_json_with_errors_is_invalid():
 
 
 def test_versions_without_json_fall_back_to_text(monkeypatch):
-    monkeypatch.undo()
+    # the real validation, not monkeypatch.undo(): that would also drop conftest's own home and
+    # XDG directories and the pkexec/sudo stand-ins on PATH
+    monkeypatch.setattr(umbriel, "check", REAL_CHECK)
     calls = []
 
     def run(*args, **kw):

@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, GLib, Gtk
 
-from .. import preview, shaders, umbriel
+from .. import a11y, preview, shaders, umbriel
 from ..context import AppContext
 from ..i18n import N_, _
 from ..widgets import AnimatedPicture, color_swatches, esc
@@ -139,7 +139,7 @@ class PreviewWindow(Adw.Window):
             row = Adw.ActionRow(title=esc(_(title)), subtitle=esc(_(desc) + "\n" + _("{events} · {ms} ms").format(
                 events=", ".join(events), ms=ms)))
             row.set_subtitle_lines(3)
-            row.add_prefix(Gtk.Image(icon_name=icon, pixel_size=24))
+            row.add_prefix(a11y.icon(icon, pixel_size=24))
             btn = Gtk.Button(valign=Gtk.Align.CENTER, css_classes=["suggested-action", "pill"])
             btn.set_child(Adw.ButtonContent(icon_name="media-playback-start-symbolic", label=_("Play")))
             btn.connect("clicked", lambda *_, d=demo: self._play(d))
@@ -184,7 +184,7 @@ class PreviewWindow(Adw.Window):
             pal.append(self.palette_switch)
             bar.append(pal)
         if kind in ("border", "window", "screen", "cursor"):
-            again = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=_("Apply again"))
+            again = a11y.icon_button(Gtk.Button(icon_name="view-refresh-symbolic"), _("Apply again"))
             again.connect("clicked", lambda *_: self._apply())
             bar.append(again)
         close = Gtk.Button(label=_("Close preview"))

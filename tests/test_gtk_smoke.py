@@ -74,7 +74,9 @@ def broadway(tmp_path_factory):
                                    "restart_hint", "outputs_confirm", "rules_from_open", "update_hint",
                                    "diagnostics", "rowless_diagnostics", "raw_sourceview", "raw_fallback",
                                    "runtime_overrides", "diff_dialog", "global_search", "test_drive", "test_drive_source",
-                                   "test_session", "umbriel_1_0", "include_editing", "profiles"])
+                                   "test_session", "umbriel_1_0", "include_editing", "profiles",
+                                   "accessibility", "outputs_keyboard", "environment",
+                                   "mode_labels", "regex_field", "dialog_width"])
 def test_gtk(broadway, tmp_path, check):
     env = dict(broadway)
     for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x"),
@@ -83,6 +85,10 @@ def test_gtk(broadway, tmp_path, check):
     # the broadway environment is copied once per session, before each test's own HOME:
     # without this the Test Drive would link start scripts into the real home directory
     env["HOME"] = os.environ["HOME"]
+    if check in ("accessibility", "outputs_keyboard"):
+        # GTK's in-process accessibility backend: lets the check read names and roles; it is also what
+        # GTK falls back to without an accessibility bus, where an announcement crashed GTK 4.24
+        env["GTK_A11Y"] = "test"
     work = tmp_path / "work"
     work.mkdir()
     proc = subprocess.run([sys.executable, str(CHILD), check, str(work)], env=env, cwd=ROOT,

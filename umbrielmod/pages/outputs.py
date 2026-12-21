@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import math
 
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gdk, GLib, Gtk
 
+from .. import a11y, umbriel
+from .. import arrangement as keys
 from .. import outputs_confirm as confirm
-from .. import umbriel
 from ..context import AppContext
 from ..i18n import _
 from ..widgets import (
@@ -18,12 +19,14 @@ from ..widgets import (
     TargetGroup,
     doc_button,
     esc,
+    full_labels,
     option_row,
     update_diagnostics,
 )
 from .schema_page import config_path
 
 SNAP = 40  # logical pixels
+KEY_COMMIT_MS = 600  # arrow presses this close together are one move (one undo step)
 MODE_OPTION = "output.<name>.mode"
 
 
@@ -59,27 +62,99 @@ def _scale(value, live: float) -> float:
 
 
 class Arrangement(Gtk.DrawingArea):
-    """Outputs drawn as rectangles in logical coordinates; drag to move."""
+    """Outputs drawn as rectangles in logical coordinates; drag to move.
+
+    With the keyboard: Tab and Shift+Tab select the outputs one after the other
+    (and then leave), the arrow keys move the selected one (with Shift further)."""
 
     def __init__(self, on_moved):
-        super().__init__(content_height=240, hexpand=True)
+        super().__init__(content_height=240, hexpand=True, focusable=True, css_classes=["arrangement"])
         self.on_moved = on_moved
         self.rects: dict[str, list[float]] = {}  # name -> [x, y, w, h]
         self.labels: dict[str, str] = {}
+        self.selected: str | None = None
         self._drag: str | None = None
         self._origin = (0.0, 0.0)
         self._view = (1.0, 0.0, 0.0)
+        self._key_commit = 0
         self.set_draw_func(self._draw)
         drag = Gtk.GestureDrag()
         drag.connect("drag-begin", self._begin)
         drag.connect("drag-update", self._update)
         drag.connect("drag-end", self._end)
         self.add_controller(drag)
+        key = Gtk.EventControllerKey()
+        key.connect("key-pressed", self._key)
+        self.add_controller(key)
+        focus = Gtk.EventControllerFocus()
+        focus.connect("enter", lambda *_a: self.queue_draw())
+        focus.connect("leave", lambda *_a: (self._commit_keys(), self.queue_draw()))
+        self.add_controller(focus)
+        a11y.label(self, _("Arrangement of the outputs"))
+
+    # ----------------------------------------------------------------- keyboard
+
+    def do_focus(self, direction: Gtk.DirectionType) -> bool:
+        """Tab walks through the outputs before it leaves the arrangement."""
+        if direction not in (Gtk.DirectionType.TAB_FORWARD, Gtk.DirectionType.TAB_BACKWARD) or not self.rects:
+            return Gtk.DrawingArea.do_focus(self, direction)
+        forward = direction == Gtk.DirectionType.TAB_FORWARD
+        nxt = keys.step_selection(list(self.rects), self.selected if self.has_focus() else None, forward)
+        if nxt is None:
+            return False
+        self.select(nxt)
+        if not self.has_focus():
+            self.grab_focus()
+        return True
+
+    def select(self, name: str | None, *, announce: bool = True) -> None:
+        self.selected = name if name in self.rects else None
+        self._describe(announce)
+        self.queue_draw()
+
+    def _describe(self, announce: bool) -> None:
+        """What a screen reader says about the arrangement: the selected output, where it is, the keys."""
+        if self.selected is None:
+            text = _("No output selected. Tab selects an output, the arrow keys move it.")
+        else:
+            x, y = self.rects[self.selected][:2]
+            text = _("{output} selected, at {x}, {y}. The arrow keys move it by {step} pixels, with Shift by {big}; "
+                     "Tab selects the next output.").format(output=self.selected, x=round(x), y=round(y),
+                                                            step=keys.STEP, big=keys.BIG_STEP)
+        self.update_property([Gtk.AccessibleProperty.DESCRIPTION], [text])
+        if announce and self.selected is not None and self.has_focus():
+            x, y = self.rects[self.selected][:2]
+            a11y.announce(self, _("{output} at {x}, {y}").format(output=self.selected, x=round(x), y=round(y)))
+
+    def _key(self, _ctl, keyval: int, _code: int, state: Gdk.ModifierType) -> bool:
+        if self.selected is None or self._drag is not None:
+            return False
+        delta = keys.arrow_delta(Gdk.keyval_name(keyval) or "", bool(state & Gdk.ModifierType.SHIFT_MASK))
+        if delta is None:
+            return False
+        keys.nudge(self.rects, self.selected, *delta)
+        self._describe(True)
+        self.queue_draw()
+        # a series of presses becomes one change: written (and the page rebuilt) once they pause
+        if self._key_commit:
+            GLib.source_remove(self._key_commit)
+        self._key_commit = GLib.timeout_add(KEY_COMMIT_MS, lambda: self._commit_keys(from_timer=True))
+        return True
+
+    def _commit_keys(self, *, from_timer: bool = False) -> bool:
+        """Write the keyboard moves now (also when the focus leaves); returns False for GLib."""
+        if not self._key_commit:
+            return False
+        if not from_timer:
+            GLib.source_remove(self._key_commit)
+        self._key_commit = 0
+        self.on_moved(keys.normalize(self.rects))
+        return False
 
     def set_outputs(self, rects: dict, labels: dict):
         self.rects = {k: list(v) for k, v in rects.items()}
         self.labels = labels
-        self.queue_draw()
+        self.select(self.selected, announce=False)
 
     def _bounds(self):
         xs = [r[0] for r in self.rects.values()] + [r[0] + r[2] for r in self.rects.values()]
@@ -102,15 +177,23 @@ class Arrangement(Gtk.DrawingArea):
             self._view = self._compute_view(w, h)
         scale, ox, oy = self._view
         fg = self.get_color()
+        focused = self.has_focus()
         for name, (x, y, rw, rh) in self.rects.items():
             sx, sy, sw, sh = ox + x * scale, oy + y * scale, rw * scale, rh * scale
-            active = name == self._drag
+            active = name == self._drag or name == self.selected
             cr.set_source_rgba(0.21, 0.52, 0.89, 0.55 if active else 0.35)
             cr.rectangle(sx, sy, sw, sh)
             cr.fill_preserve()
             cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.8)
-            cr.set_line_width(2)
+            cr.set_line_width(3 if name == self.selected else 2)
             cr.stroke()
+            if focused and name == self.selected:  # the focus ring: where the arrow keys act
+                cr.set_source_rgba(0.21, 0.52, 0.89, 1.0)
+                cr.set_line_width(2)
+                cr.set_dash([4.0, 3.0])
+                cr.rectangle(sx - 4, sy - 4, sw + 8, sh + 8)
+                cr.stroke()
+                cr.set_dash([])
             cr.select_font_face("Sans")
             cr.set_font_size(13)
             text = self.labels.get(name, name)
@@ -130,8 +213,11 @@ class Arrangement(Gtk.DrawingArea):
         return None
 
     def _begin(self, _g, x, y):
+        self._commit_keys()
         self._drag = self._hit(x, y)
+        self.grab_focus()
         if self._drag:
+            self.select(self._drag, announce=False)
             r = self.rects[self._drag]
             self._origin = (r[0], r[1])
 
@@ -167,12 +253,9 @@ class Arrangement(Gtk.DrawingArea):
         self._drag = None
         if not name:
             return
-        # normalise so the top-left output sits at 0,0
-        x0, y0, *_rest = self._bounds()
-        for r in self.rects.values():
-            r[0], r[1] = r[0] - x0, r[1] - y0
+        positions = keys.normalize(self.rects)  # the top-left output sits at 0,0
         self.queue_draw()
-        self.on_moved({k: (round(v[0]), round(v[1])) for k, v in self.rects.items()})
+        self.on_moved(positions)
 
 
 class OutputsPage(Adw.PreferencesPage):
@@ -207,6 +290,12 @@ class OutputsPage(Adw.PreferencesPage):
         return out.name
 
     def refresh(self):
+        old = getattr(self, "arrangement", None)
+        selected = old.selected if old is not None else None
+        had_focus = old is not None and old.has_focus()
+        if old is not None:
+            old._commit_keys()  # a keyboard move still waiting is written first
+            old.on_moved = lambda _positions: None  # the old one is gone: its focus leaving writes nothing
         for g in self._groups:
             self.remove(g)
         self._groups.clear()
@@ -216,9 +305,12 @@ class OutputsPage(Adw.PreferencesPage):
 
         arr_group = Adw.PreferencesGroup(
             title=_("Arrangement"),
-            description=_("Drag to move; edges snap together. Positions are logical pixels (after scaling)."),
+            description=_("Drag to move; edges snap together. Positions are logical pixels (after scaling)."
+                          ) + " " + _("With the keyboard: Tab selects an output, the arrow keys move it by {step} "
+                                      "pixels (with Shift by {big}).").format(step=keys.STEP, big=keys.BIG_STEP),
         )
         self.arrangement = Arrangement(self._moved)
+        self.arrangement.selected = selected
         frame = Gtk.Frame(child=self.arrangement)
         arr_group.add(frame)
         self._push(arr_group)
@@ -237,6 +329,8 @@ class OutputsPage(Adw.PreferencesPage):
             rects[out.name] = (pos[0], pos[1], mw / scale, mh / scale)
             labels[out.name] = f"{math.floor(mw / scale)}×{math.floor(mh / scale)} @ {scale:g}"
         self.arrangement.set_outputs(rects, labels)
+        if had_focus:  # the rebuilt arrangement takes over where the keys were
+            GLib.idle_add(lambda: self.arrangement.grab_focus() and False)
         if len(live) < 2:
             arr_group.set_description(arr_group.get_description() + " " + _("Only one monitor connected."))
 
@@ -275,7 +369,7 @@ class OutputsPage(Adw.PreferencesPage):
         if current and current not in values:
             values.append(current)
             labels.append(_("{mode} (from config)").format(mode=current))
-        row = Adw.ComboRow(title=_("Mode"), model=Gtk.StringList.new(labels), use_markup=True)
+        row = full_labels(Adw.ComboRow(title=_("Mode"), model=Gtk.StringList.new(labels), use_markup=True))
         row.set_subtitle(esc(self.ctx.docs.describe("output.<name>.mode") or _("Resolution and refresh rate")))
         row.add_suffix(doc_button(self.ctx, self.ctx.docs.url("output.<name>.mode"), "mode"))
         row.set_subtitle_lines(2)

@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gtk
 
-from .. import umbriel
+from .. import a11y, umbriel
 from ..context import AppContext
 from ..i18n import _
 from ..rule_match import (
@@ -19,7 +19,7 @@ from ..rule_match import (
     window_match_choices,
     window_toast,
 )
-from ..widgets import ProblemsGroup, SuggestButton, TargetGroup, esc, update_diagnostics
+from ..widgets import ProblemsGroup, SuggestButton, TargetGroup, esc, present_wide, update_diagnostics
 from .schema_page import AoTGroup
 
 
@@ -35,12 +35,13 @@ def _picker(button: SuggestButton, label: str, tooltip: str) -> SuggestButton:
     button.set_icon_name("")
     button.set_child(Adw.ButtonContent(icon_name="find-location-symbolic", label=label))
     button.set_tooltip_text(tooltip)
+    a11y.label(button, label)
     return button
 
 
 def match_dialog(win: dict, on_choice: Callable[[str], None]) -> Adw.AlertDialog:
     """Ask whether a rule for ``win`` matches its app ID, its title or both, showing each regex."""
-    dlg = Adw.AlertDialog(heading=_("New window rule"), prefer_wide_layout=True,
+    dlg = Adw.AlertDialog(heading=_("New window rule"),
                           body=_("Which property of the window should the rule match? "
                                  "The title of many apps changes with the open document."))
     group = Adw.PreferencesGroup()
@@ -114,7 +115,7 @@ class WindowRulesPage(Adw.PreferencesPage):
         if len(choices) == 1:
             create(choices[0])
         else:
-            match_dialog(win, create).present(self.get_root())
+            present_wide(match_dialog(win, create), self.get_root())
 
     def refresh(self):
         self.target.update()

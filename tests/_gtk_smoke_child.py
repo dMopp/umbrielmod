@@ -7,6 +7,7 @@ display, 77 skipped (a needed tool is missing).
 
 from __future__ import annotations
 
+import faulthandler
 import os
 import re
 import shutil
@@ -2896,12 +2897,433 @@ def check_profiles(work: Path) -> None:
         ro.chmod(0o755)
 
 
+A11Y_SCHEMA = {"options": RESTART_SCHEMA["options"] + [
+    {"path": "environment", "type": "table"},
+    {"path": "environment.<name>", "type": "string"},
+    {"path": "colors", "type": "table"},
+    {"path": "colors.background", "type": "color"},
+    {"path": "animation", "type": "table"},
+    {"path": "animation.beziers", "type": "map"},
+    {"path": "animation.beziers.<name>", "type": "float_array", "format": "bezier"},
+    {"path": "keybinds", "type": "map"},
+    {"path": "keybinds.<name>", "type": "string_or_table", "format": "action"},
+    {"path": "window_rule[].match.app_id", "type": "string_or_string_array", "format": "regex"},
+    {"path": "window_rule[].opacity", "type": "float", "min": 0.0, "max": 1.0},
+    {"path": "layer_rule", "type": "array_of_tables"},
+    {"path": "layer_rule[].match.namespace", "type": "string_or_string_array", "format": "regex"},
+    {"path": "output", "type": "map"},
+    {"path": "output.<name>", "type": "table"},
+    {"path": "output.<name>.mode", "type": "string", "format": "output_mode"},
+    {"path": "output.<name>.position", "type": "int_array", "min": -100000, "max": 100000},
+    {"path": "output.<name>.scale", "type": "float", "min": 0.25, "max": 4.0},
+]}
+
+A11Y_CONFIG = """\
+[general]
+autostart = ["kitty"]
+
+[environment]
+QT_QPA_PLATFORM = "wayland"
+
+[animation.beziers]
+smooth = [0.25, 0.1, 0.25, 1.0]
+
+[keybinds]
+"Mod+Return" = "spawn foot"
+
+[[window_rule]]
+match.app_id = '^org\\.gnome\\.Nautilus$'
+opacity = 0.9
+
+[[window_rule]]
+match.app_id = "firefox"
+
+[[layer_rule]]
+match.namespace = "waybar"
+"""
+
+
+def _visible_text(widget: Gtk.Widget) -> str:
+    """Text a widget shows (its own label or a label inside it, as in Adw.ButtonContent)."""
+    own = widget.get_label() if hasattr(widget, "get_label") else None
+    if own:
+        return own
+    return "".join(w.get_label() for w in descendants(widget) if isinstance(w, Gtk.Label) and w.get_visible())
+
+
+def a11y_problems(root: Gtk.Widget) -> tuple[list[str], int, int]:
+    """Icon-only buttons without a name and unnamed icons a screen reader would read as "image".
+
+    Returns the problems, how many icon buttons and how many icons were looked at."""
+    label, hidden = Gtk.AccessibleProperty.LABEL, Gtk.AccessibleRole.PRESENTATION
+    problems, buttons, icons = [], 0, 0
+    for w in descendants(root):
+        parent = w.get_parent()
+        if isinstance(w, (Gtk.Button, Gtk.MenuButton)):
+            if isinstance(parent, Gtk.MenuButton) or isinstance(parent, Gtk.SpinButton) or not w.get_visible():
+                continue  # the button inside a menu button is named by it; spin buttons name their own
+            if (w.get_icon_name() or "").startswith("adw-"):
+                continue  # libadwaita's own (the apply button of an entry row)
+            text = _visible_text(w).strip()
+            if len(text) > 2:  # a word; "?" or "Aa" is a glyph a screen reader spells out
+                continue
+            buttons += 1
+            if not Gtk.test_accessible_has_property(w, label):
+                icon = next((i.get_icon_name() for i in descendants(w) if isinstance(i, Gtk.Image)), None)
+                problems.append(f"{type(w).__name__} {icon or text!r} ({w.get_tooltip_text()!r}) in "
+                                f"{'/'.join(type(a).__name__ for a in list(_ancestors(w))[:4])} has no accessible label")
+        elif isinstance(w, Gtk.Image) or (isinstance(w, Gtk.Label) and w.has_css_class("tabler")):
+            if any(isinstance(a, (Gtk.Button, Gtk.MenuButton)) for a in _ancestors(w)):
+                continue  # part of a button: the button is named
+            if isinstance(w, Gtk.Image) and w.get_storage_type() == Gtk.ImageType.EMPTY:
+                continue
+            if any(isinstance(a, Gtk.Switch) for a in _ancestors(w)):
+                continue  # the on/off marks of a switch
+            icons += 1
+            if w.get_accessible_role() != hidden and not Gtk.test_accessible_has_property(w, label):
+                name = w.get_icon_name() if isinstance(w, Gtk.Image) else "tabler glyph"
+                problems.append(f"icon {name} ({w.get_tooltip_text()!r}) is neither named nor hidden")
+    return problems, buttons, icons
+
+
+def _ancestors(widget: Gtk.Widget):
+    w = widget.get_parent()
+    while w is not None:
+        yield w
+        w = w.get_parent()
+
+
+def schema_window(work: Path, outputs: list | None = None, *, catch_toasts: bool = True):
+    """The main window on A11Y_CONFIG with A11Y_SCHEMA, no umbriel binary; ``outputs`` stand in
+    for the connected ones (never the session's). Returns the window, its context and the toasts
+    (with ``catch_toasts`` the texts, instead of the window showing them)."""
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    umbriel.outputs = lambda: list(outputs or [])
+    umbriel._mode_keywords = umbriel.MODE_KEYWORDS
+    umbriel.check = lambda path: umbriel.Validation([], "")  # no umbriel binary needed to validate and save
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(A11Y_CONFIG)
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    ctx = AppContext(Config(cfg_path), Schema(A11Y_SCHEMA), Docs.load())
+    toasts: list[str] = []
+    win = MainWindow(app, ctx)
+    if catch_toasts:
+        win.toast = toasts.append
+        ctx.toast = toasts.append
+    win.present()
+    spin(300)
+    return win, ctx, toasts
+
+
+def fixture_outputs() -> list:
+    from umbrielmod import umbriel
+
+    return umbriel.parse_outputs_json((Path(__file__).resolve().parent / "fixtures" / "umbriel-outputs.json").read_text())
+
+
+def check_regex_field(work: Path) -> None:
+    """(f) a rule's regex shows as typed (no quotes, single backslashes) and is saved escaped."""
+    win, ctx, _toasts = schema_window(work)
+    win.sidebar.select_row(win._row_of("window_rule"))
+    spin()
+    page = win._pages["window_rule"]
+    for w in descendants(page):
+        if isinstance(w, Adw.ExpanderRow):
+            w.set_expanded(True)
+    spin()
+    row = next(w for w in descendants(page) if getattr(w, "option_path", None) == ("window_rule", 0, "match", "app_id"))
+    entry = next(w for w in descendants(row) if isinstance(w, Gtk.Entry))
+    assert entry.get_text() == r"^org\.gnome\.Nautilus$", entry.get_text()
+    entry.set_text(r"^org\.gnome\.(Nautilus|Files)$")
+    assert not entry.has_css_class("error")
+    assert ctx.cfg.main.get(("window_rule", 0, "match", "app_id")) == r"^org\.gnome\.(Nautilus|Files)$"
+    entry.set_text("[Ff]irefox")  # a bracket at the start is still a regex
+    assert ctx.cfg.main.get(("window_rule", 0, "match", "app_id")) == "[Ff]irefox"
+    entry.set_text('["firefox", "chromium"]')
+    assert ctx.cfg.main.get(("window_rule", 0, "match", "app_id")) == ["firefox", "chromium"]
+    entry.set_text(r"\d+ - Mozilla Firefox")
+    assert win.save()
+    saved = tomllib.loads((work / "cfg" / "config.toml").read_text())
+    assert saved["window_rule"][0]["match"]["app_id"] == r"\d+ - Mozilla Firefox"
+    second = next(w for w in descendants(page) if getattr(w, "option_path", None) == ("window_rule", 1, "match", "app_id"))
+    assert next(w for w in descendants(second) if isinstance(w, Gtk.Entry)).get_text() == "firefox"
+
+
+def check_accessibility(work: Path) -> None:
+    """5l: every icon-only button has a name for screen readers, every icon is named or hidden, on every page."""
+    assert os.environ.get("GTK_A11Y") == "test", "needs GTK's test accessibility backend"
+    win, ctx, _toasts = schema_window(work, fixture_outputs())
+    problems, buttons, icons = [], 0, 0
+    i = 0
+    while (row := win.sidebar.get_row_at_index(i)) is not None:
+        i += 1
+        if not row.get_visible():
+            continue
+        win.sidebar.select_row(row)
+        spin(200)
+        page = win._pages.get(row.page_id)
+        if page is None:
+            continue
+        for w in descendants(page):  # open every entry: their rows count too
+            if isinstance(w, Adw.ExpanderRow):
+                w.set_expanded(True)
+        spin(100)
+        found, b, n = a11y_problems(page)
+        problems += [f"{row.page_id}: {p}" for p in found]
+        buttons, icons = buttons + b, icons + n
+    found, b, n = a11y_problems(win)  # header bars, sidebar, search bar
+    problems += [f"window: {p}" for p in found]
+    # dialogs: the first field has the focus, not "Cancel"; their buttons are named as well
+    from umbrielmod.pages.keybinds import KeybindDialog
+    from umbrielmod.profiles_dialog import ProfilesDialog
+
+    def focused(dlg) -> Gtk.Widget | None:
+        return dlg.get_focus()
+
+    dlg = KeybindDialog(ctx, None, lambda: None)
+    dlg.present(win)
+    spin(300)
+    assert focused(dlg) is dlg.combo or dlg.combo in _ancestors(focused(dlg)), focused(dlg)
+    problems += [f"keybind dialog: {p}" for p in a11y_problems(dlg)[0]]
+    dlg.force_close()
+    spin()
+    profiles = ProfilesDialog(win)
+    profiles.present(win)
+    spin(300)
+    problems += [f"profiles dialog: {p}" for p in a11y_problems(profiles)[0]]
+    ask = profiles._ask_name("Name", "mine", lambda _n: None)
+    spin(300)
+    assert focused(ask) is ask.entry or ask.entry in _ancestors(focused(ask)), focused(ask)
+    ask.force_close()
+    profiles.force_close()
+    spin()
+    assert not problems, "\n".join(dict.fromkeys(problems))
+    assert buttons > 40 and icons > 100, (buttons, icons)  # the walk really saw the pages
+    # (c) entries order their suffixes alike: findings, then actions, then delete
+    from umbrielmod.pages.schema_page import AoTGroup, MapGroup
+
+    entry_buttons = {"Move up (later entries override earlier ones)", "Move down", "Duplicate", "Delete"}
+
+    def suffixes(row) -> list[str]:
+        return ["findings" if w is row.diag_marker else w.get_tooltip_text() for w in descendants(row)
+                if w is row.diag_marker or isinstance(w, Gtk.Button) and w.get_tooltip_text() in entry_buttons]
+
+    rule = next(w for w in descendants(win._pages["layer_rule"]) if isinstance(w, AoTGroup))
+    entry = next(w for w in descendants(rule) if isinstance(w, Adw.ExpanderRow))
+    assert suffixes(entry) == ["findings", "Move up (later entries override earlier ones)", "Move down", "Duplicate",
+                               "Delete"], suffixes(entry)
+    beziers = next(w for w in descendants(win._pages["animation"]) if isinstance(w, MapGroup))
+    smooth = next(w for w in descendants(beziers) if getattr(w, "option_path", None) == ("animation", "beziers", "smooth"))
+    tips = [w.get_tooltip_text() for w in descendants(smooth) if isinstance(w, Gtk.Button) and w.get_visible()]
+    assert tips[-2:] == ["Delete entry", tips[-1]] and tips[-1].startswith("Open the Umbriel documentation"), tips
+    # a list row is an expander row too: reset, then documentation, as on a plain row
+    autostart = next(w for w in descendants(win._pages["general"])
+                     if getattr(w, "option_path", None) == ("general", "autostart"))
+    assert isinstance(autostart, Adw.ExpanderRow)
+    tips = [w.get_tooltip_text() for w in descendants(autostart) if isinstance(w, Gtk.Button)
+            and w.get_tooltip_text() and w.get_ancestor(Adw.EntryRow) is None]
+    assert tips[0] == "Reset to default (removes the key)" and tips[1].startswith("Open the Umbriel documentation"), tips
+
+
+def check_outputs_keyboard(work: Path) -> None:
+    """5l: outputs are selected with Tab and moved with the arrow keys; focus and selection stay after the move."""
+    import dataclasses
+
+    from umbrielmod.pages import outputs
+
+    first = fixture_outputs()[0]
+    second = dataclasses.replace(first, name="DP-9", config_name="", description="Second (DP-9)",
+                                 position=(first.logical_size()[0], 0))
+    outputs.KEY_COMMIT_MS = 200
+    win, ctx, _toasts = schema_window(work, [first, second], catch_toasts=False)
+    win.sidebar.select_row(win._row_of("outputs"))
+    spin()
+    page = win._pages["outputs"]
+    arr = page.arrangement
+    assert arr.get_focusable() and arr.selected is None
+    # Tab into the arrangement selects the first output, the next Tab the second, the one after leaves
+    assert arr.child_focus(Gtk.DirectionType.TAB_FORWARD) and arr.has_focus() and arr.selected == first.name
+    assert arr.child_focus(Gtk.DirectionType.TAB_FORWARD) and arr.selected == "DP-9"
+    assert not arr.child_focus(Gtk.DirectionType.TAB_FORWARD)
+    assert arr.child_focus(Gtk.DirectionType.TAB_BACKWARD) and arr.selected == first.name
+    start = list(arr.rects["DP-9"][:2])
+    arr.child_focus(Gtk.DirectionType.TAB_FORWARD)
+    assert arr._key(None, Gdk.KEY_Down, 0, Gdk.ModifierType(0))
+    assert arr._key(None, Gdk.KEY_Right, 0, Gdk.ModifierType.SHIFT_MASK)
+    assert not arr._key(None, Gdk.KEY_a, 0, Gdk.ModifierType(0))  # other keys are left alone
+    assert arr.rects["DP-9"][:2] == [start[0] + 100, start[1] + 10]
+    assert ctx.cfg.main.get(("output", "DP-9", "position")) is None  # written once the presses pause
+    spin(500)
+    assert ctx.cfg.main.get(("output", "DP-9", "position")) == [round(start[0]) + 100, 10]
+    assert ctx.cfg.main.get(("output", first.name, "position")) == [0, 0]
+    new = page.arrangement
+    assert new is not arr, "the page is rebuilt after the move"
+    assert new.selected == "DP-9" and new.has_focus(), (new.selected, new.has_focus())
+    # (d) a second move does not queue a second "Positions updated" toast behind the first
+    assert new._key(None, Gdk.KEY_Up, 0, Gdk.ModifierType(0))
+    spin(500)
+    titles = [t.get_title() for t in win._toast_queue.alive]
+    assert titles.count("Positions updated – not saved yet") == 1, titles
+    assert ctx.cfg.main.get(("output", "DP-9", "position")) == [round(start[0]) + 100, 0]
+    # one move = one undo step
+    win.lookup_action("undo").activate(None)
+    spin()
+    assert ctx.cfg.main.get(("output", "DP-9", "position")) == [round(start[0]) + 100, 10]
+
+
+def check_environment(work: Path) -> None:
+    """(b) [environment] on the Configuration page: add, change and delete variables, values as strings."""
+    from umbrielmod.pages.schema_page import MapGroup
+
+    win, ctx, toasts = schema_window(work)
+    win.sidebar.select_row(win._row_of("general"))
+    spin()
+    page = win._pages["general"]
+    group = next(w for w in descendants(page) if isinstance(w, MapGroup) and w.path == ("environment",))
+    assert "restarting Umbriel" in group.get_description(), group.get_description()
+
+    def rows() -> dict:
+        return {r.get_title(): r for r in descendants(group) if isinstance(r, Adw.ActionRow)
+                and getattr(r, "option_path", None) is not None}
+
+    row = rows()["QT_QPA_PLATFORM"]
+    assert "Takes effect after restarting Umbriel" in row.get_subtitle(), row.get_subtitle()
+    entry = next(w for w in descendants(row) if isinstance(w, Gtk.Entry))
+    assert entry.get_text() == "wayland"
+    entry.set_text("xcb")
+    assert ctx.cfg.main.get(("environment", "QT_QPA_PLATFORM")) == "xcb"
+    entry.set_text("")  # an empty value is a value, not a reset
+    assert ctx.cfg.main.get(("environment", "QT_QPA_PLATFORM")) == ""
+    # not "Reset to default" (a variable has none) but "Delete"
+    names = {b.get_tooltip_text() for b in descendants(row) if isinstance(b, Gtk.Button) and b.get_visible()}
+    assert "Delete entry" in names and "Reset to default (removes the key)" not in names, names
+    # adding: a bad name is refused, a good one gets a row with an empty string
+    assert not group._create("1-BAD") and toasts[-1] == "1-BAD is not a valid variable name"
+    assert group._create("GDK_SCALE")
+    spin()
+    assert ctx.cfg.main.get(("environment", "GDK_SCALE")) == ""
+    new = rows()["GDK_SCALE"]
+    next(w for w in descendants(new) if isinstance(w, Gtk.Entry)).set_text("2")
+    assert ctx.cfg.main.get(("environment", "GDK_SCALE")) == "2"  # a string, also when it looks like a number
+    delete = next(b for b in descendants(rows()["QT_QPA_PLATFORM"]) if isinstance(b, Gtk.Button)
+                  and b.get_tooltip_text() == "Delete entry")
+    delete.emit("clicked")
+    spin()
+    assert "QT_QPA_PLATFORM" not in rows() and ctx.cfg.main.get(("environment", "QT_QPA_PLATFORM")) is None
+    assert ctx.cfg.main.get(("environment",)) == {"GDK_SCALE": "2"}
+    # the add popover keeps a bad name for fixing instead of closing
+    add = next(w for w in descendants(group) if isinstance(w, Gtk.MenuButton))
+    add.popup()
+    spin()
+    name = next(w for w in descendants(add.get_popover()) if isinstance(w, Gtk.Entry))
+    name.set_text("NO SPACES")
+    name.emit("activate")
+    spin()
+    assert name.has_css_class("error") and add.get_active(), "the popover stays open"
+    name.set_text("OK_NAME")
+    assert not name.has_css_class("error")
+    name.emit("activate")
+    spin()
+    assert ctx.cfg.main.get(("environment", "OK_NAME")) == ""
+
+
+def check_mode_labels(work: Path) -> None:
+    """(e) the mode menu of an output shows its labels in full, in a narrow window too."""
+    from umbrielmod import i18n, umbriel
+
+    i18n.load("de")  # the German tags ("aktuell, bevorzugt") are the ones that were cut off
+    connected = fixture_outputs()
+    win, _ctx, _toasts = schema_window(work, connected)
+    win.sidebar.select_row(win._row_of("outputs"))
+    spin()
+    page = win._pages["outputs"]
+    row = next(w for w in descendants(page) if isinstance(w, Adw.ComboRow) and w.get_title() == i18n._("Mode"))
+    current = next(i for i, m in enumerate(connected[0].modes) if m.current)
+    full = connected[0].modes[current].label()  # after "Automatic" and the keywords
+    assert "(aktuell)" in full, full  # in German, as reported
+
+    def inside_a_word(label: Gtk.Label) -> bool:
+        """Whether a line of ``label`` starts in the middle of a word ("Aut-om-atis-ch")."""
+        layout = label.get_layout()
+        text = layout.get_text().encode()
+        return any(text[layout.get_line_readonly(i).start_index - 1:][:1] != b" "
+                   for i in range(1, layout.get_line_count()))
+
+    automatic = i18n._("Automatic (preferred mode)")
+    for selected, label in ((current + 1 + len(umbriel.MODE_KEYWORDS), full), (0, automatic)):
+        row.set_selected(selected)
+        for width in (1200, 1024, 900):
+            win.set_default_size(width, 800)
+            spin(300)
+            shown = [w for w in descendants(row)
+                     if isinstance(w, Gtk.Label) and w.get_label() == label and w.get_mapped()]
+            assert shown, f"{label!r} not shown at {width} px"
+            cut = [w.get_label() for w in shown if w.get_layout().is_ellipsized()]
+            assert not cut, f"cut off at {width} px: {cut}"
+            broken = [w.get_label() for w in shown if inside_a_word(w)]
+            assert not broken, f"broken inside a word at {width} px: {broken}"
+
+
+def check_dialog_width(work: Path) -> None:
+    """(g) questions with details are wide enough to read them, but never wider than the window."""
+    win, _ctx, _toasts = schema_window(work)
+
+    def shown_width(dlg) -> int:
+        """The width of the dialog's sheet once its opening animation is over."""
+        widths = []
+        for _i in range(40):
+            spin(100)
+            widths.append(max((w.get_width() for w in descendants(dlg) if w.get_css_name() == "sheet"), default=0))
+            if len(widths) > 3 and widths[-1] == widths[-2] == widths[-3] > 0:
+                break
+        return widths[-1]
+
+    def sheet_width(ask) -> int:
+        ask()
+        dlg = win.get_visible_dialog()
+        assert isinstance(dlg, Adw.AlertDialog), dlg
+        width = shown_width(dlg)
+        dlg.force_close()
+        spin(600)
+        return width
+
+    details = "\n".join(f"window_rule[{i}].match.app_id: unknown key in {work}/cfg/config.toml" for i in range(8))
+
+    def with_details():
+        win._ask("Umbriel reports warnings", "Save anyway?", [("cancel", "Cancel"), ("save", "Save anyway")],
+                 lambda _r: None, details=details)
+
+    def short():
+        win._ask("Discard?", "Really?", [("cancel", "Cancel"), ("ok", "OK")], lambda _r: None)
+
+    win.set_default_size(1200, 800)
+    spin(400)
+    wide, narrow_question = sheet_width(with_details), sheet_width(short)
+    assert wide == 560, wide  # was 344 with prefer_wide_layout alone
+    assert narrow_question < 400, narrow_question  # a short question stays a small dialog
+    win.set_default_size(440, 700)
+    spin(400)
+    small = sheet_width(with_details)
+    assert 344 < small <= win.get_width() - 48 + 1, (small, win.get_width())  # fits the window, still wider
+    win.error_dialog("Configuration not saved", details)
+    assert shown_width(win.get_visible_dialog()) <= win.get_width() - 48 + 1
+
+
 def review_body(dlg) -> str:
     labels = [w.get_label() for w in descendants(dlg) if isinstance(w, Gtk.Label)]
     return "\n".join(labels)
 
 
 def main() -> None:
+    faulthandler.enable()  # a crash in GTK prints the Python stack of the check that caused it
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():
         sys.exit(3)

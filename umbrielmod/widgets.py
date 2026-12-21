@@ -18,8 +18,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
-from . import migrate, restart, runtime_overrides, search, shaders  # noqa: E402
-from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
+from . import a11y, migrate, restart, runtime_overrides, search, shaders  # noqa: E402
+from .config import TomlFile, parse_literal, text_or_list_shown, text_or_list_value, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .diagnostics import Located, RowKey, count_label, render_path, short_location, split_by_row  # noqa: E402
 from .i18n import _  # noqa: E402
@@ -59,6 +59,8 @@ def precise_digits(row: Adw.SpinRow, min_digits: int) -> None:
 def doc_button(ctx: AppContext, url: str | None, what: str = "") -> Gtk.Button:
     """The round (?) button that opens the Umbriel documentation."""
     btn = Gtk.Button(label="?", valign=Gtk.Align.CENTER, css_classes=["doc-link"])
+    # the "?" is a glyph: a screen reader would say "question mark"
+    a11y.label(btn, _("Open the Umbriel documentation") + (f" – {what}" if what else ""))
     if url:
         btn.set_tooltip_text(_("Open the Umbriel documentation") + (f" – {what}" if what else "") + f"\n{url}")
         btn.connect("clicked", lambda *_: ctx.open_uri(url))
@@ -72,12 +74,69 @@ def option_doc_url(ctx: AppContext, opt: Option) -> str:
     return ctx.docs.url(opt.path) or ctx.docs.page_url(opt.path)
 
 
-def icon_button(icon: str, tooltip: str, callback: Callable, *, flat: bool = True) -> Gtk.Button:
+def icon_button(icon: str, tooltip: str, callback: Callable, *, flat: bool = True, label: str | None = None) -> Gtk.Button:
+    """A button showing only ``icon``; ``label`` (by default the tooltip) is what a screen reader says."""
     btn = Gtk.Button(icon_name=icon, tooltip_text=tooltip, valign=Gtk.Align.CENTER)
+    a11y.label(btn, label or tooltip)
     if flat:
         btn.add_css_class("flat")
     btn.connect("clicked", lambda *_: callback())
     return btn
+
+
+def append_suffix(row: Adw.ActionRow | Adw.ExpanderRow, widget: Gtk.Widget) -> None:
+    """Add ``widget`` after the row's other suffixes.
+
+    ``Adw.ExpanderRow.add_suffix`` puts each new suffix in front of the earlier
+    ones, ``Adw.ActionRow.add_suffix`` after them; with this both rows show
+    their suffixes in the order they were added."""
+    row.add_suffix(widget)
+    box = widget.get_parent()
+    if isinstance(row, Adw.ExpanderRow) and isinstance(box, Gtk.Box) and box.get_last_child() is not widget:
+        box.reorder_child_after(widget, box.get_last_child())
+
+
+WIDE_DIALOG = 560  # px: lists, details and findings stay readable
+DIALOG_MARGIN = 48  # px left free around a dialog in a narrow window
+
+
+def wide_dialog_width(window_width: int, width: int = WIDE_DIALOG) -> int | None:
+    """The width to ask for a dialog with lists or details in a window ``window_width`` wide;
+    None when the window is too narrow for more than the dialog's own width."""
+    fits = min(width, window_width - DIALOG_MARGIN) if window_width > 0 else width
+    return fits if fits > 344 else None
+
+
+def present_wide(dlg: Adw.AlertDialog, parent: Gtk.Widget, width: int = WIDE_DIALOG) -> None:
+    """Present ``dlg`` wide enough for its details. ``prefer_wide_layout`` alone keeps an
+    Adw.AlertDialog at 344 px (and it ignores ``content_width``); only a size request makes it
+    wider, never wider than the window leaves room for."""
+    dlg.set_prefer_wide_layout(True)
+    root = parent.get_root() if parent is not None else None
+    w = wide_dialog_width(root.get_width() if root is not None else 0, width)
+    if w is not None:
+        dlg.set_size_request(w, -1)
+    dlg.present(parent)
+
+
+def full_labels(row: Adw.ComboRow) -> Adw.ComboRow:
+    """Show the entries of ``row`` in full: its default factory cuts long ones off
+    ("2560×1440 @ 143.973 Hz (aktuell, bev…"); these wrap instead when space is short,
+    between words only (never "Autom-atisch": the longest word sets the narrowest width).
+
+    The factory is used for the chosen entry in the row as well as for the list."""
+    factory = Gtk.SignalListItemFactory()
+
+    def setup(_f, item):
+        item.set_child(Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD))
+
+    def bind(_f, item):
+        item.get_child().set_label(item.get_item().get_string())
+
+    factory.connect("setup", setup)
+    factory.connect("bind", bind)
+    row.set_factory(factory)
+    return row
 
 
 class SuggestButton(Gtk.MenuButton):
@@ -85,6 +144,7 @@ class SuggestButton(Gtk.MenuButton):
 
     def __init__(self, items: Callable[[], list[tuple[str, str]]], on_pick: Callable[[str], None]):
         super().__init__(icon_name="pan-down-symbolic", valign=Gtk.Align.CENTER, tooltip_text=_("Suggestions"))
+        a11y.label(self, _("Suggestions"))
         self.add_css_class("flat")
         self._items = items
         self._on_pick = on_pick
@@ -499,7 +559,7 @@ def _add_hint_icons(row: Adw.ActionRow | Adw.ExpanderRow, hints: list[RowHint]) 
     """The hint icons (and buttons), in a box of their own so they can be replaced later."""
     box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
     _set_hint_icons(box, hints)
-    row.add_suffix(box)
+    append_suffix(row, box)
     return box
 
 
@@ -590,11 +650,15 @@ def update_diagnostics(ctx: AppContext, root: Gtk.Widget) -> None:
 
 
 def mark_entry(ctx: AppContext, row: Adw.ExpanderRow | Adw.ActionRow, prefix: tuple, tf: TomlFile) -> None:
-    """A collapsed entry (a window rule, a map entry) shows when keys inside it have findings."""
+    """A collapsed entry (a window rule, a map entry) shows when keys inside it have findings.
+
+    Call it before adding the row's buttons. Every row orders its suffixes the same
+    way: what it reports (hints, findings) first, then what it does (edit, move,
+    duplicate), then delete, then where it leads (documentation, the arrow)."""
     row.diag_prefix = tuple(prefix)
     row.diag_file = str(tf.real_path)
     row.diag_marker = Gtk.Box(valign=Gtk.Align.CENTER, visible=False)
-    row.add_suffix(row.diag_marker)  # here, so it keeps its place among the suffixes
+    append_suffix(row, row.diag_marker)  # an empty box now, so it keeps its place among the suffixes
     _update_marker(ctx, row)
 
 
@@ -868,8 +932,13 @@ def lock_row(row: Gtk.Widget, keep: list[Gtk.Widget]) -> None:
     row.locked = True
 
 
-def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refresh: Callable[[], None]):
-    """Add reset + docs buttons and common texts to a row."""
+def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refresh: Callable[[], None],
+              delete: Callable[[], None] | None = None, title: str = ""):
+    """Add reset + docs buttons and common texts to a row.
+
+    With ``delete`` (an entry of a map, which has no default to go back to) the
+    row gets a delete button instead of the reset button; the reset button is
+    still returned, but never shown."""
     row.set_tooltip_markup(_tooltip(ctx, b))
     on_override = (lambda: (override_in_main(ctx, b), refresh())) if b.foreign is not None else None
     hints = row_hints(ctx, b, on_override)
@@ -881,7 +950,8 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
             row.set_use_markup(True)
 
     show_subtitle(hints)
-    reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()))
+    reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()),
+                        label=_("Reset to default"))
     reset.set_visible(b.is_set)
     docs = doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key)
     if isinstance(row, (Adw.ActionRow, Adw.ExpanderRow)):
@@ -894,8 +964,12 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
 
         _bind_row(row, b, update)
         b.on_change = lambda: GLib.idle_add(lambda: update() or False)  # after the edit settles
-        row.add_suffix(reset)
-        row.add_suffix(docs)
+        if delete is None:
+            append_suffix(row, reset)
+        elif b.foreign is None:
+            append_suffix(row, icon_button("user-trash-symbolic", _("Delete entry"), delete,
+                                           label=_("Delete {name}").format(name=title)))
+        append_suffix(row, docs)
         if b.foreign is not None:  # every control is in place by now
             lock_row(row, [icons, docs])
     elif b.foreign is not None:
@@ -905,21 +979,24 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
 
 
 def option_row(ctx: AppContext, opt: Option, path: tuple, tf: TomlFile | None = None,
-               title: str | None = None) -> Gtk.Widget:
-    """Build an editable row for ``opt`` stored at ``path``."""
-    return _Rebuildable(ctx, opt, path, tf, title).row
+               title: str | None = None, delete: Callable[[], None] | None = None) -> Gtk.Widget:
+    """Build an editable row for ``opt`` stored at ``path``.
+
+    ``delete``: the row is an entry of a map (an environment variable, say); it
+    gets a delete button, and an emptied text is kept as an empty string."""
+    return _Rebuildable(ctx, opt, path, tf, title, delete).row
 
 
 class _Rebuildable:
     """Builds a row and swaps it for a fresh one after a reset."""
 
-    def __init__(self, ctx, opt, path, tf, title):
-        self.ctx, self.opt, self.path, self.tf, self.title = ctx, opt, path, tf, title
+    def __init__(self, ctx, opt, path, tf, title, delete=None):
+        self.ctx, self.opt, self.path, self.tf, self.title, self.delete = ctx, opt, path, tf, title, delete
         self.row = self._build()
 
     def _build(self):
         b = OptionBinding(self.ctx, self.opt, self.path, self.tf)
-        return _make_row(self.ctx, b, self.title or humanize(self.opt.key), self.rebuild)
+        return _make_row(self.ctx, b, self.title or humanize(self.opt.key), self.rebuild, self.delete)
 
     def rebuild(self):
         parent = self.row.get_parent()
@@ -932,7 +1009,8 @@ class _Rebuildable:
         self.row = new
 
 
-def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[], None]) -> Adw.PreferencesRow:
+def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[], None],
+              delete: Callable[[], None] | None = None) -> Adw.PreferencesRow:
     opt = b.opt
     t = opt.type
 
@@ -942,7 +1020,7 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
     if t == "bool":
         row = Adw.SwitchRow(title=esc(title))
         row.set_active(bool(b.value()))
-        reset = _decorate(ctx, row, b, refresh)
+        reset = _decorate(ctx, row, b, refresh, delete, title)
 
         def on_bool(*_):
             b.set(row.get_active())
@@ -968,7 +1046,7 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
             precise_digits(row, digits)
         val = b.value()
         row.set_value(float(val) if isinstance(val, (int, float)) else max(lo, min(hi, 0)))
-        reset = _decorate(ctx, row, b, refresh)
+        reset = _decorate(ctx, row, b, refresh, delete, title)
 
         def on_num(*_):
             v = row.get_value()
@@ -982,10 +1060,10 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
         default = opt.default if opt.has_default else None
         first = _("Default ({value})").format(value=default) if default is not None else _("Not set")
         items = [first, *opt.values]
-        row = Adw.ComboRow(title=esc(title), model=Gtk.StringList.new(items), use_markup=True)
+        row = full_labels(Adw.ComboRow(title=esc(title), model=Gtk.StringList.new(items), use_markup=True))
         cur = b.tf.get(b.path) if b.is_set else (b.value() if b.foreign else None)
         row.set_selected(items.index(cur) if cur in items[1:] else 0)
-        reset = _decorate(ctx, row, b, refresh)
+        reset = _decorate(ctx, row, b, refresh, delete, title)
         reset.set_visible(False)  # the "Default" entry replaces the reset button
 
         def on_enum(*_):
@@ -1002,12 +1080,14 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
     if t == "color":
         row = Adw.ActionRow(title=esc(title))
         btn = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(with_alpha=True), valign=Gtk.Align.CENTER)
+        if isinstance(inner := btn.get_first_child(), Gtk.Button):  # the part that takes the focus; it shows only a swatch
+            a11y.label(inner, _("Choose colour for {option}").format(option=title))
         val = b.value()
         btn.set_rgba(rgba_from_string(val if isinstance(val, str) else "#00000000"))
         hexlbl = Gtk.Label(label=val or "—", css_classes=["dim-label", "monospace"])
         row.add_suffix(hexlbl)
         row.add_suffix(btn)
-        reset = _decorate(ctx, row, b, refresh)
+        reset = _decorate(ctx, row, b, refresh, delete, title)
 
         def on_color(*_):
             s = rgba_to_string(btn.get_rgba())
@@ -1021,18 +1101,28 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
     if t == "string_array":
         return _string_list_row(ctx, b, title, refresh)
 
-    # strings and everything else go through an entry
-    literal = t != "string"
+    # strings and everything else go through an entry; a regex (string or list of
+    # strings) is shown and typed as it is, not as a TOML string with doubled backslashes
+    text_or_list = t == "string_or_string_array"
+    literal = t != "string" and not text_or_list
     row = Adw.ActionRow(title=esc(title))
     entry = Gtk.Entry(valign=Gtk.Align.CENTER, hexpand=True, width_chars=18)
     val = b.value()
+
+    def shown(value) -> str:
+        return text_or_list_shown(value) if text_or_list else toml_literal(value) if literal else _fmt(value)
+
     if b.is_set or b.foreign is not None:
-        entry.set_text(_fmt(val) if not literal else toml_literal(val))
+        entry.set_text(shown(val))
     elif opt.has_default and opt.default not in ("", None):
-        entry.set_placeholder_text(_fmt(opt.default) if not literal else toml_literal(opt.default))
+        entry.set_placeholder_text(shown(opt.default))
     if literal:
         entry.add_css_class("monospace")
         entry.set_tooltip_text(_("TOML value, e.g. \"text\", 1.5, [1, 2] or { a = 1 }"))
+    elif text_or_list:
+        entry.add_css_class("monospace")
+        entry.set_tooltip_text(_("A regular expression as it is, without quotes, e.g. ^org\\.gnome\\.Nautilus$; "
+                                 "several as a TOML list, e.g. [\"firefox\", \"chromium\"]"))
     row.add_suffix(entry)
     sugg = suggestions(ctx, opt)
     if sugg is not None:
@@ -1045,11 +1135,11 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
             entry.set_position(-1)
 
         row.add_suffix(SuggestButton(lambda: suggestions(ctx, opt) or [], pick))
-    reset = _decorate(ctx, row, b, refresh)
+    reset = _decorate(ctx, row, b, refresh, delete, title)
 
     def on_text(*_):
         text = entry.get_text()
-        if text == "":
+        if text == "" and not (delete is not None and not literal):  # a map entry keeps an empty string
             if b.is_set:
                 b.reset()
                 reset.set_visible(False)
@@ -1061,6 +1151,8 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
             except ValueError:
                 entry.add_css_class("error")
                 return
+        elif text_or_list:
+            value = text_or_list_value(text)
         else:
             value = text
         entry.remove_css_class("error")
@@ -1085,7 +1177,8 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
 
     subtitle(first_line[0])
     row.set_tooltip_markup(_tooltip(ctx, b))
-    reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()))
+    reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()),
+                        label=_("Reset to default"))
     reset.set_visible(b.is_set)
     icons = _add_hint_icons(row, hints)
 
@@ -1095,9 +1188,9 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
         _set_hint_icons(icons, hints)
 
     _bind_row(row, b, update)
-    row.add_suffix(reset)
+    append_suffix(row, reset)
     docs = doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key)
-    row.add_suffix(docs)
+    append_suffix(row, docs)
     add_try_menu(ctx, row, b)
     sugg = suggestions(ctx, b.opt)
 
@@ -1121,14 +1214,15 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
             commit()
             refresh()
 
-        er.add_suffix(icon_button("list-remove-symbolic", _("Remove"), remove))
+        er.add_suffix(icon_button("list-remove-symbolic", _("Remove"), remove,
+                                  label=_("Remove entry {n}").format(n=i + 1)))
         row.add_row(er)
 
     for i in range(len(values)):
         add_item_row(i)
 
     add = Adw.ActionRow(title=_("Add entry"), activatable=True)
-    add.add_prefix(Gtk.Image(icon_name="list-add-symbolic"))
+    add.add_prefix(a11y.icon("list-add-symbolic"))
 
     def add_item(value: str = ""):
         values.append(value)
@@ -1180,6 +1274,7 @@ def add_option_button(ctx: AppContext, options: list[Option], on_pick: Callable[
     btn = SuggestButton(items, pick)
     btn.set_icon_name("")
     btn.set_child(Adw.ButtonContent(icon_name="list-add-symbolic", label=label or _("Add option")))
+    a11y.label(btn, _("Add option"))  # not "Suggestions", which it says as a SuggestButton
     return btn
 
 

@@ -7,6 +7,10 @@ import pytest
 from umbrielmod import config, docs, paths, preview, shaders, umbriel, updater
 from umbrielmod.config import Config
 
+# the real ones, for the tests that need them past the stand-ins of ``isolated``
+REAL_CHECK = umbriel.check
+REAL_WHICH = config.shutil.which
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
@@ -216,7 +220,10 @@ def test_unexpected_outputs_text(monkeypatch):
 
 
 def test_missing_binary_is_reported(monkeypatch):
-    monkeypatch.undo()
+    # the real validation and lookup, not monkeypatch.undo(): that would also drop conftest's
+    # own home and XDG directories and the pkexec/sudo stand-ins on PATH
+    monkeypatch.setattr(umbriel, "check", REAL_CHECK)
+    monkeypatch.setattr(config.shutil, "which", REAL_WHICH)
     monkeypatch.setattr(umbriel, "BINARY", "/nonexistent/umbriel")
     assert umbriel.validate("x")[0] is False
     assert umbriel.msg("x")[0] is False

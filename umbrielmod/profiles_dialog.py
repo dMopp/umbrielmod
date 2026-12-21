@@ -13,7 +13,7 @@ from .diff_dialog import DiffDialog
 from .diffview import Changes, diff_file
 from .i18n import _
 from .profiles import Profile, ProfileError, ProfileExists
-from .widgets import esc
+from .widgets import esc, present_wide
 
 
 def changes_of(plan: profiles.Plan) -> Changes:
@@ -113,10 +113,12 @@ class ProfilesDialog(Adw.Dialog):
                 dlg.set_response_appearance(rid, Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_close_response(responses[0][0])
         dlg.set_default_response(suggested or responses[0][0])
+        dlg.connect("response", lambda _d, rid: on_response(rid))
         if details:
             dlg.set_extra_child(Gtk.Label(label=details, xalign=0, wrap=True, selectable=True))
-        dlg.connect("response", lambda _d, rid: on_response(rid))
-        dlg.present(self)
+            present_wide(dlg, self)
+        else:
+            dlg.present(self)
         return dlg
 
     def _ask_name(self, heading: str, name: str, on_name: Callable[[str], None]) -> Adw.AlertDialog:
@@ -137,6 +139,7 @@ class ProfilesDialog(Adw.Dialog):
         changed()
         dlg.connect("response", lambda _d, rid: rid == "ok" and on_name(entry.get_text()))
         dlg.present(self)
+        dlg.set_focus(entry)  # type the name right away (Enter answers OK)
         return dlg
 
     def _error(self, heading: str, message: str) -> None:

@@ -11,6 +11,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from . import (
     __version__,
+    a11y,
     diff_dialog,
     diffview,
     i18n,
@@ -22,6 +23,7 @@ from . import (
     settings,
     testdrive,
     theme,
+    toasts,
     umbriel,
     updater,
 )
@@ -56,6 +58,7 @@ from .widgets import (
     find_option_row,
     find_shown_row,
     is_shown,
+    present_wide,
     reveal_row,
     update_diagnostics,
 )
@@ -197,6 +200,8 @@ class MainWindow(Adw.ApplicationWindow):
                     PAGES[i] = (page[0], page[1], page[2], list(page[3]) + missing, page[4])
 
         self.toasts = Adw.ToastOverlay()
+        # toasts go through show_toast, so the same notice is not queued again and again (toasts.py)
+        self._toast_queue = toasts.Toasts(lambda t: self.toasts.add_toast(t))
         split = Adw.NavigationSplitView(min_sidebar_width=210, max_sidebar_width=260)
         split.set_sidebar(self._sidebar())
         split.set_content(self._content())
@@ -281,7 +286,7 @@ class MainWindow(Adw.ApplicationWindow):
             upd.append(_("Check for updates automatically"), "win.auto-update")
             menu.append_section(None, upd)
         menu.append(_("About UmbrielMod"), "win.about")
-        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))
+        header.pack_end(a11y.icon_button(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu), _("Menu")))
         tv.add_top_bar(header)
         tv.add_top_bar(self._search_bar())
         self.side_stack = Gtk.Stack()
@@ -326,6 +331,7 @@ class MainWindow(Adw.ApplicationWindow):
                                            valign=Gtk.Align.CENTER,
                                            tooltip_text=_("Changed only: show the options that differ from the "
                                                           "default (set in a file, unsaved or temporary)"))
+        a11y.label(self.filter_btn, _("Changed only"))
         bar = Gtk.Box(spacing=6, margin_start=8, margin_end=8, margin_top=6, margin_bottom=2)
         bar.append(self.search_entry)
         bar.append(self.filter_btn)
@@ -492,8 +498,10 @@ class MainWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         self.title = Adw.WindowTitle(title="", subtitle=str(self.ctx.cfg.main.path))
         header.set_title_widget(self.title)
-        self.undo_btn = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text=_("Undo (Ctrl+Z)"), action_name="win.undo")
-        self.redo_btn = Gtk.Button(icon_name="edit-redo-symbolic", tooltip_text=_("Redo (Ctrl+Shift+Z)"), action_name="win.redo")
+        self.undo_btn = a11y.icon_button(Gtk.Button(icon_name="edit-undo-symbolic", action_name="win.undo"),
+                                         _("Undo"), _("Undo (Ctrl+Z)"))
+        self.redo_btn = a11y.icon_button(Gtk.Button(icon_name="edit-redo-symbolic", action_name="win.redo"),
+                                         _("Redo"), _("Redo (Ctrl+Shift+Z)"))
         header.pack_start(self.undo_btn)
         header.pack_start(self.redo_btn)
         self.save_btn = Gtk.Button(label=_("Save"), css_classes=["suggested-action"], action_name="win.save",
@@ -778,7 +786,7 @@ class MainWindow(Adw.ApplicationWindow):
                     _("Restart Umbriel to apply"),
                     _("Umbriel reads these options only when it starts. Log out and back in to apply them."),
                     [("close", _("Close"))], lambda _r: None, details="\n".join(needs_restart)))
-                self.toasts.add_toast(toast)
+                self.show_toast(toast)
             else:
                 self.toast(_("Saved – Umbriel applies the changes automatically"))
             self._watch_files()
@@ -895,10 +903,8 @@ class MainWindow(Adw.ApplicationWindow):
         dlg.set_close_response(responses[0][0])
         dlg.set_default_response(suggested or responses[0][0])
         if diagnostics:
-            dlg.set_prefer_wide_layout(True)
             dlg.set_extra_child(self._diagnostics_list(dlg, diagnostics))
         elif details:
-            dlg.set_prefer_wide_layout(True)
             dlg.set_extra_child(_details(details))
         answered: list[str] = []
 
@@ -908,7 +914,10 @@ class MainWindow(Adw.ApplicationWindow):
                 on_response(rid)
 
         dlg.connect("response", response)
-        dlg.present(self)
+        if diagnostics or details:
+            present_wide(dlg, self)
+        else:
+            dlg.present(self)
 
     def reload(self, force: bool):
         if self._dirty() and not force:
@@ -1060,18 +1069,18 @@ class MainWindow(Adw.ApplicationWindow):
                                                    wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, hexpand=True,
                                                    margin_start=12, margin_top=8, margin_bottom=8,
                                                    css_classes=["monospace"]))
-        copy = Gtk.Button(icon_name="edit-copy-symbolic", tooltip_text=_("Copy"), valign=Gtk.Align.CENTER,
-                          margin_end=6, css_classes=["flat"])
+        copy = a11y.icon_button(Gtk.Button(icon_name="edit-copy-symbolic", valign=Gtk.Align.CENTER,
+                                           margin_end=6, css_classes=["flat"]), _("Copy"))
 
         def copied(btn):
             # said on the button: a toast would appear behind the dialog
             self.get_clipboard().set(command)
             btn.set_icon_name("object-select-symbolic")
-            btn.set_tooltip_text(_("Copied"))
+            a11y.icon_button(btn, _("Copied"))
 
             def back():
                 btn.set_icon_name("edit-copy-symbolic")
-                btn.set_tooltip_text(_("Copy"))
+                a11y.icon_button(btn, _("Copy"))
                 return False
 
             GLib.timeout_add_seconds(2, back)
@@ -1302,7 +1311,11 @@ class MainWindow(Adw.ApplicationWindow):
     # ----------------------------------------------------------------- feedback
 
     def toast(self, message: str):
-        self.toasts.add_toast(Adw.Toast(title=esc(message), timeout=4))
+        self.show_toast(Adw.Toast(title=esc(message), timeout=4))
+
+    def show_toast(self, toast: Adw.Toast) -> Adw.Toast:
+        """Show ``toast`` without letting toasts pile up; returns the one shown (an equal earlier one, maybe)."""
+        return self._toast_queue.add(toast)
 
     def open_uri(self, uri: str):
         Gtk.UriLauncher(uri=uri).launch(self, None, None, None)
@@ -1319,10 +1332,10 @@ class MainWindow(Adw.ApplicationWindow):
                   [("ok", "OK")], lambda _r: None, details=str(tf.error))
 
     def error_dialog(self, heading: str, message: str, *, diagnostics: list[Located] | None = None):
-        dlg = Adw.AlertDialog(heading=heading, prefer_wide_layout=True)
+        dlg = Adw.AlertDialog(heading=heading)
         dlg.set_extra_child(self._diagnostics_list(dlg, diagnostics) if diagnostics else _details(message))
         dlg.add_response("ok", "OK")
-        dlg.present(self)
+        present_wide(dlg, self)
 
     # ----------------------------------------------------------------- diagnostics
 

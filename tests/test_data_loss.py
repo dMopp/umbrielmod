@@ -114,6 +114,7 @@ def fake_main_window(pages: dict, current: str, cfg=None) -> SimpleNamespace:
     w._live = SimpleNamespace(apply=lambda validation: [d.message for d in validation.diagnostics])
     w.listed = []  # findings listed in each question or error (5a)
     w.toast = w.toasts.append
+    w.show_toast = w.toasts.add_toast
     w._save = lambda done, **kw: MainWindow._save(w, done, **kw)
     w._warn_overrides = lambda edited: MainWindow._warn_overrides(w, edited)
     w.banner = SimpleNamespace(set_revealed=lambda revealed: None)
@@ -218,7 +219,7 @@ def test_failed_raw_apply_leaves_undo_and_redo_alone(cfg):
     undo, redo, text = list(cfg.undo_stack), list(cfg.redo_stack), cfg.main.as_string()
     labels, gotos = [], []
     page = SimpleNamespace(ctx=ctx, _current=lambda: cfg.main, _text=lambda: "[general\n",
-                           status=SimpleNamespace(set_label=labels.append), goto=lambda *a: gotos.append(a))
+                           _set_status=lambda text, spoken=None: labels.append(text), goto=lambda *a: gotos.append(a))
     ok, message = RawPage.apply(page)
     assert not ok and "TOML error" in message and labels == [message]
     assert gotos == [(None, 1, 8)]  # 5a: the cursor goes to the parse error

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from gi.repository import Adw, GLib, Gtk
 
-from .. import search
+from .. import a11y, environment, search
 from ..config import TomlFile
 from ..context import AppContext
 from ..i18n import N_, _
@@ -15,6 +15,7 @@ from ..widgets import (
     ProblemsGroup,
     TargetGroup,
     add_option_button,
+    append_suffix,
     descendants,
     doc_button,
     esc,
@@ -114,7 +115,8 @@ def leaf_groups(ctx: AppContext, schema_prefix: str, config_prefix: tuple, *,
 def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path: tuple) -> Adw.ActionRow:
     """A read-only entry from an included file, with "Edit" (its line in the raw editor)."""
     row = Adw.ActionRow(title=title, subtitle=esc(subtitle), css_classes=["locked-row"])
-    row.add_prefix(Gtk.Image(icon_name=LOCKED_ICON, css_classes=["dim-label"], tooltip_text=_("Read-only")))
+    row.add_prefix(a11y.icon(LOCKED_ICON, _("Read-only"), css_classes=["dim-label"]))
+    mark_entry(ctx, row, path, tf)  # findings of keys inside the entry: first, as on every row
     btn = Gtk.Button(child=Adw.ButtonContent(icon_name=EDIT_ICON, label=_("Edit")), valign=Gtk.Align.CENTER,
                      css_classes=["flat"], tooltip_text=_("Edit {file} in the raw editor").format(file=tf.path))
     btn.connect("clicked", lambda *_a: ctx.show_location(str(tf.real_path), path))
@@ -122,7 +124,6 @@ def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path
     if (unlock := unlock_button(ctx, tf)) is not None:
         row.add_suffix(unlock)
     row.option_path, row.option_file = tuple(path), str(tf.real_path)
-    mark_entry(ctx, row, path, tf)  # findings of keys inside the entry
     return row
 
 
@@ -138,6 +139,10 @@ class MapGroup(Adw.PreferencesGroup):
         self.value_opt = ctx.schema.options.get(f"{schema_path}.<name>")
         self.fields = ctx.schema.leaves(f"{schema_path}.<name>", stop_at_collections=False)
         desc = ctx.docs.describe(schema_path) or ctx.docs.describe(f"{schema_path}.<name>")
+        if environment.is_environment(path):
+            desc = " ".join(filter(None, [desc or _("Variables Umbriel sets for itself and every program it starts. "
+                                                    "Values are text."),
+                                           _("Changes take effect only after restarting Umbriel.")]))
         if desc:
             self.set_description(esc(desc))
         box = Gtk.Box(spacing=6)
@@ -161,18 +166,31 @@ class MapGroup(Adw.PreferencesGroup):
             name = entry.get_text().strip()
             if not name:
                 return
+            if environment.is_environment(self.path) and not environment.valid_name(name):
+                entry.add_css_class("error")  # the popover stays open to fix it
+                entry.set_tooltip_text(_("Letters, digits and _ only, not starting with a digit"))
+                return
             pop.popdown()
             entry.set_text("")
             self._create(name)
 
+        def typed(*_):
+            entry.remove_css_class("error")
+            entry.set_tooltip_text(None)
+
         ok.connect("clicked", create)
         entry.connect("activate", create)
+        entry.connect("changed", typed)
+        a11y.label(entry, _("Name of the new entry"))
         btn = Gtk.MenuButton(popover=pop, valign=Gtk.Align.CENTER, css_classes=["flat"])
         btn.set_child(Adw.ButtonContent(icon_name="list-add-symbolic", label=_("Add")))
         return btn
 
     def _create(self, name: str) -> bool:
         """Add an entry; an existing name is refused instead of being replaced."""
+        if environment.is_environment(self.path) and not environment.valid_name(name):
+            self.ctx.toast(_("{name} is not a valid variable name").format(name=name))
+            return False
         path = self.path + (name,)
         owner = self.ctx.cfg.winner(path)
         if owner is not None:  # another file would merge into it key by key; edit it where it is
@@ -222,8 +240,13 @@ class MapGroup(Adw.PreferencesGroup):
 
     def _entry_row(self, name: str, tf: TomlFile) -> Gtk.Widget:
         path = self.path + (name,)
+
+        def delete():
+            self.ctx.delete(tf, path, prune=False)
+            self.refresh()
+
         if self.value_opt is not None and not self.value_opt.is_container and self.value_opt.type != "string_or_table":
-            return option_row(self.ctx, self.value_opt, path, title=name)
+            return option_row(self.ctx, self.value_opt, path, title=name, delete=delete)
         exp = Adw.ExpanderRow(title=esc(name))
         val = self.ctx.cfg.effective(path)
         if isinstance(val, dict):
@@ -232,12 +255,9 @@ class MapGroup(Adw.PreferencesGroup):
                 subtitle = f"{tf.path.name} · {subtitle}"
             exp.set_subtitle(esc(subtitle))
 
-        def delete():
-            self.ctx.delete(tf, path, prune=False)
-            self.refresh()
-
-        exp.add_suffix(icon_button("user-trash-symbolic", _("Delete entry"), delete))
         mark_entry(self.ctx, exp, path, tf)
+        append_suffix(exp, icon_button("user-trash-symbolic", _("Delete entry"), delete,
+                                   label=_("Delete {name}").format(name=name)))
         for f in self.fields:
             rel = f.path.split("<name>.", 1)[1].split(".")
             exp.add_row(option_row(self.ctx, f, path + tuple(rel)))
@@ -375,14 +395,17 @@ class AoTGroup(Adw.PreferencesGroup):
         def duplicate():
             self.add_entry(dict(entry), tf)
 
-        up = icon_button("go-up-symbolic", _("Move up (later entries override earlier ones)"), lambda: move(-1))
-        up.set_sensitive(i > 0)
-        down = icon_button("go-down-symbolic", _("Move down"), lambda: move(1))
-        down.set_sensitive(i < count - 1)
-        for w in (up, down, icon_button("edit-copy-symbolic", _("Duplicate"), duplicate),
-                  icon_button("user-trash-symbolic", _("Delete"), delete)):
-            exp.add_suffix(w)
         mark_entry(self.ctx, exp, self.path + (i,), tf)
+        n = i + 1
+        up = icon_button("go-up-symbolic", _("Move up (later entries override earlier ones)"), lambda: move(-1),
+                         label=_("Move entry {n} up").format(n=n))
+        up.set_sensitive(i > 0)
+        down = icon_button("go-down-symbolic", _("Move down"), lambda: move(1), label=_("Move entry {n} down").format(n=n))
+        down.set_sensitive(i < count - 1)
+        for w in (up, down,
+                  icon_button("edit-copy-symbolic", _("Duplicate"), duplicate, label=_("Duplicate entry {n}").format(n=n)),
+                  icon_button("user-trash-symbolic", _("Delete"), delete, label=_("Delete entry {n}").format(n=n))):
+            append_suffix(exp, w)
 
         set_fields, unset = [], []
         for f in self.fields:

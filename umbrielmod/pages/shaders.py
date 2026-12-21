@@ -11,7 +11,7 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk, Pango
 
-from .. import shaders
+from .. import a11y, shaders
 from ..config import TomlFile, toml_literal
 from ..context import AppContext
 from ..docs import DOCS_SITE, section_url
@@ -27,6 +27,7 @@ from ..widgets import (
     option_doc_url,
     option_row,
     precise_digits,
+    present_wide,
     rgba_from_string,
     rgba_to_string,
     update_diagnostics,
@@ -284,7 +285,8 @@ class CatalogView(Gtk.Box):
         self.search.connect("search-changed", lambda *_: self.flow.invalidate_filter())
         self.kind = Gtk.DropDown(model=Gtk.StringList.new([_("All")] + [kind_label(k) for k in shaders.KINDS]))
         self.kind.connect("notify::selected", lambda *_: self.flow.invalidate_filter())
-        self.sync_btn = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=_("Update the catalogue from GitHub"))
+        self.sync_btn = a11y.icon_button(Gtk.Button(icon_name="view-refresh-symbolic"), _("Update the catalogue"),
+                                         _("Update the catalogue from GitHub"))
         self.sync_btn.connect("clicked", lambda *_: self.sync())
         self.status = Gtk.Label(css_classes=["dim-label", "caption"])
         for w in (self.search, self.kind, self.status, self.sync_btn,
@@ -338,7 +340,7 @@ class CatalogView(Gtk.Box):
         title = Gtk.Label(label=eff.title, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, css_classes=["heading"])
         top.append(title)
         if shaders.is_installed(eff):
-            top.append(Gtk.Image(icon_name="emblem-ok-symbolic", tooltip_text=_("Installed")))
+            top.append(a11y.icon("emblem-ok-symbolic", _("Installed")))
         box.append(top)
         badge = Gtk.Label(label=kind_label(eff.kind), xalign=0, halign=Gtk.Align.START,
                           css_classes=["kind-badge"])
@@ -480,7 +482,7 @@ class DetailPage(Adw.NavigationPage):
             warn = Adw.ActionRow(title=_("Needs the cursor history API"),
                                  subtitle=_("Uses umbriel_pointer_path/umbriel_pointer_count – only works with "
                                             "newer Umbriel builds."))
-            warn.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic"))
+            warn.add_prefix(a11y.icon("dialog-warning-symbolic", _("Warning")))
             info.add(warn)
         changes = shaders.activation_changes(eff)
         if changes:
@@ -488,7 +490,7 @@ class DetailPage(Adw.NavigationPage):
         if installed:
             for name in eff.presets:
                 cfg_row = Adw.ActionRow(title=esc(_("Configure preset “{name}”").format(name=name)), activatable=True)
-                cfg_row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+                cfg_row.add_suffix(a11y.icon("go-next-symbolic"))
                 inst_eff = shaders.load_effect(shaders.install_root(), shaders.installed_dir(eff))
                 tf = ctx.cfg.file_for(inst_eff.effect_toml)
                 if tf is None:
@@ -524,7 +526,7 @@ class DetailPage(Adw.NavigationPage):
         dlg.add_response("ok", _("Apply"))
         dlg.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
         dlg.connect("response", lambda _d, r: r in ("ok", "only") and self.page.install(self.effect, activate=r == "ok"))
-        dlg.present(self.page.window)
+        present_wide(dlg, self.page.window)  # a list of settings
 
     def _push(self, g):
         self.body.add(g)
@@ -573,7 +575,7 @@ class InstalledView(Adw.PreferencesPage):
             for tf, name, p in other:
                 r = Adw.ActionRow(title=esc(name), subtitle=esc(f"{kind_label(p.get('kind', ''))} · {tf.path.name}"),
                                   activatable=True)
-                r.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+                r.add_suffix(a11y.icon("go-next-symbolic"))
                 r.connect("activated", lambda *_, t=tf, n=name: self.page.show_config(t, n, None))
                 g.add(r)
             self._push(g)
@@ -599,9 +601,9 @@ class InstalledView(Adw.PreferencesPage):
             sub += " · " + _("active: {where}").format(where=", ".join(active))
         row = Adw.ActionRow(title=esc(title), subtitle=esc(sub), activatable=tf is not None)
         if active:
-            row.add_prefix(Gtk.Image(icon_name="media-playback-start-symbolic", tooltip_text=_("Active")))
+            row.add_prefix(a11y.icon("media-playback-start-symbolic", _("Active")))
         row.add_suffix(icon_button("media-playback-start-symbolic", _("Live preview"),
-                                   lambda: self.page.preview(eff)))
+                                   lambda: self.page.preview(eff), label=_("Live preview of {name}").format(name=title)))
         if tf is None:
             inc = Gtk.Button(label=_("Include"), valign=Gtk.Align.CENTER)
 
@@ -612,11 +614,14 @@ class InstalledView(Adw.PreferencesPage):
             inc.connect("clicked", lambda *_: include())
             row.add_suffix(inc)
         else:
-            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             row.connect("activated", lambda *_: self.page.show_config(tf, eff.name, eff))
         if cat is not None:
-            row.add_suffix(icon_button("help-about-symbolic", _("Details"), lambda: self.page.show_detail(cat)))
-        row.add_suffix(icon_button("user-trash-symbolic", _("Uninstall"), lambda: self.page.uninstall(eff)))
+            row.add_suffix(icon_button("help-about-symbolic", _("Details"), lambda: self.page.show_detail(cat),
+                                       label=_("Details of {name}").format(name=title)))
+        row.add_suffix(icon_button("user-trash-symbolic", _("Uninstall"), lambda: self.page.uninstall(eff),
+                                   label=_("Uninstall {name}").format(name=title)))
+        if tf is not None:  # last, as on every row that leads somewhere
+            row.add_suffix(a11y.icon("go-next-symbolic"))
         return row
 
     def _push(self, g):
