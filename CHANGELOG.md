@@ -36,6 +36,16 @@ that section into the next version.
 - The GTK smoke tests gave their child processes no `XDG_DATA_HOME` of their
   own.
 
+## [0.9.2] - 2026-12-21
+
+### Fixed
+
+- **`makepkg` in `packaging/aur` failed** with "Repository
+  'https://dmopp.github.io/umbrielmod/.git/' not found": since 0.9.0 the
+  PKGBUILD's `url` is the website, and its `source` was built from `url`. The
+  source is now the GitHub repository again; a test expands the PKGBUILD's
+  `source` with bash as makepkg does (`.SRCINFO` was right all along).
+
 ## [0.9.1] - 2026-12-21
 
 ### Added
@@ -733,7 +743,8 @@ that section into the next version.
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/dMopp/umbrielmod/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/dMopp/umbrielmod/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/dMopp/umbrielmod/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/dMopp/umbrielmod/compare/v0.8.0...v0.8.1
