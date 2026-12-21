@@ -9,12 +9,12 @@ from pathlib import Path
 import tomlkit
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
+from .. import a11y, diff_dialog, diffview, sourceview
 from .. import config as cfgmod
-from .. import diff_dialog, diffview, sourceview
 from ..context import AppContext
 from ..diagnostics import Located, short_location
 from ..i18n import _
-from ..widgets import DIAGNOSTIC_ICONS, esc
+from ..widgets import DIAGNOSTIC_ICONS, descendants, esc
 
 
 class RawPage(Gtk.Box):
@@ -101,10 +101,12 @@ class RawPage(Gtk.Box):
         keys.connect("key-pressed", self._search_key)
         self.search.add_controller(keys)
         self.case = Gtk.ToggleButton(label="Aa", tooltip_text=_("Match case"))
+        a11y.label(self.case, _("Match case"))  # not "A a"
         self.case.connect("toggled", lambda *_: self._find())
-        prev = Gtk.Button(icon_name="go-up-symbolic", tooltip_text=_("Previous match (Shift+Enter)"))
+        prev = a11y.icon_button(Gtk.Button(icon_name="go-up-symbolic"), _("Previous match"),
+                                _("Previous match (Shift+Enter)"))
         prev.connect("clicked", lambda *_: self._step(-1))
-        nxt = Gtk.Button(icon_name="go-down-symbolic", tooltip_text=_("Next match (Enter)"))
+        nxt = a11y.icon_button(Gtk.Button(icon_name="go-down-symbolic"), _("Next match"), _("Next match (Enter)"))
         nxt.connect("clicked", lambda *_: self._step(1))
         self.match_label = Gtk.Label(width_chars=8, xalign=1)
         self.match_label.add_css_class("dim-label")
@@ -117,6 +119,9 @@ class RawPage(Gtk.Box):
         clamp = Adw.Clamp(maximum_size=640, child=box)
         self.search_bar = Gtk.SearchBar(child=clamp, show_close_button=True)
         self.search_bar.connect_entry(self.search)
+        for w in descendants(self.search_bar):  # GTK's own close button has an icon but no name
+            if isinstance(w, Gtk.Button) and w.get_icon_name() == "window-close-symbolic":
+                a11y.icon_button(w, _("Close search"))
         self.search_bar.connect("notify::search-mode-enabled", self._search_mode)
         return self.search_bar
 
@@ -254,7 +259,7 @@ class RawPage(Gtk.Box):
         self._loading = False
         self._edited = False
         self._shown = tf
-        self.status.set_label(str(tf.path))
+        self._set_status(str(tf.path))
         self._find(keep=0)
         self.update_diagnostics()
         if was_edited:
@@ -323,7 +328,7 @@ class RawPage(Gtk.Box):
         if not self._loading:
             was_edited = self._edited
             self._edited = True
-            self.status.set_label(_("Edited – “Apply” loads the text into the editor"))
+            self._set_status(_("Edited – “Apply” loads the text into the editor"))
             if self.search_bar.get_search_mode():
                 GLib.idle_add(self._refind)
             if not was_edited:
@@ -338,18 +343,29 @@ class RawPage(Gtk.Box):
         start, end = self.buffer.get_bounds()
         return self.buffer.get_text(start, end, True)
 
+    def _set_status(self, text: str, spoken: str | None = None) -> None:
+        """The line under the editor; ``spoken`` is what a screen reader says instead of ``text``."""
+        self.status.set_label(text)
+        if spoken is None:
+            self.status.reset_property(a11y.LABEL)
+        else:
+            a11y.label(self.status, spoken)
+
     def check(self):
         tf = self._current()
         text = self._text()
         try:
             tomlkit.parse(text)
         except Exception as exc:
-            self.status.set_label(_("TOML error: {error}").format(error=exc))
+            self._set_status(_("TOML error: {error}").format(error=exc))
             return
         overrides = {f.real_path: f.as_string() for f in self.ctx.cfg.dirty_files()}
         overrides[tf.real_path] = text
         ok, msg = self.ctx.cfg.validate(overrides)
-        self.status.set_label(("✓ " if ok else "✗ ") + msg.splitlines()[-1] if msg else "")
+        line = msg.splitlines()[-1] if msg else ""
+        # the mark is a glyph; a screen reader says the word instead
+        self._set_status((("✓ " if ok else "✗ ") + line) if line else "",
+                         f"{_('Valid') if ok else _('Error')}: {line}" if line else None)
         if not ok:
             self.ctx.toast(msg.splitlines()[0] if msg else _("Invalid"))
 
@@ -362,7 +378,7 @@ class RawPage(Gtk.Box):
             tomlkit.parse(text)
         except Exception as exc:
             message = _("TOML error: {error}").format(error=exc)
-            self.status.set_label(message)
+            self._set_status(message)
             line, col = getattr(exc, "line", None), getattr(exc, "col", None)
             if isinstance(line, int) and line > 0:
                 self.goto(None, line, col if isinstance(col, int) else None)

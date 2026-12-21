@@ -6,6 +6,7 @@ from collections import defaultdict
 
 from gi.repository import Adw, Gdk, GLib, Gtk
 
+from .. import a11y
 from ..context import AppContext
 from ..docs import DOCS_SITE, action_url, section_url
 from ..i18n import N_, _
@@ -153,7 +154,8 @@ class KeybindsPage(Gtk.Box):
         self.search = Gtk.SearchEntry(placeholder_text=_("Search keys or actions…"), hexpand=True)
         self.search.connect("search-changed", lambda *_: self.refresh())
         bar.append(self.search)
-        self.conflicts_only = Gtk.ToggleButton(icon_name="dialog-warning-symbolic", tooltip_text=_("Show conflicts only"))
+        self.conflicts_only = a11y.icon_button(Gtk.ToggleButton(icon_name="dialog-warning-symbolic"),
+                                               _("Show conflicts only"))
         self.conflicts_only.connect("toggled", lambda *_: self.refresh())
         bar.append(self.conflicts_only)
         add = Gtk.Button(css_classes=["suggested-action"])
@@ -205,7 +207,7 @@ class KeybindsPage(Gtk.Box):
             row = Adw.ActionRow(title=esc(_("{n} key combinations conflict").format(n=n)),
                                 subtitle=esc(_("Same key with the same modifiers (order and spelling do not matter), "
                                                "also across included files.")))
-            row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warning"]))
+            row.add_prefix(a11y.icon("dialog-warning-symbolic", _("Warning"), css_classes=["warning"]))
             warn.add(row)
             self._push(warn)
 
@@ -239,7 +241,7 @@ class KeybindsPage(Gtk.Box):
                 elif conflict:  # as subtitle: a read-only row shows no tooltips
                     r.set_subtitle(esc(_("Conflicts with: {keys}").format(
                         keys=", ".join(describe_ref(o, label) for o in conflict))))
-                    r.add_suffix(Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["error"]))
+                    r.add_suffix(a11y.icon("dialog-warning-symbolic", _("Conflict"), css_classes=["error"]))
                 r.set_sensitive(False)
                 rows.append(r)
             if rows:
@@ -298,12 +300,11 @@ class KeybindsPage(Gtk.Box):
         caps.set_size_request(190, -1)
         row.add_prefix(caps)
         if conflict:
-            icon = Gtk.Image(icon_name="dialog-warning-symbolic",
-                             tooltip_text=_("Conflicts with: {keys}").format(keys=", ".join(conflict)))
+            icon = a11y.icon("dialog-warning-symbolic", _("Conflicts with: {keys}").format(keys=", ".join(conflict)))
             icon.add_css_class("error")
             row.add_suffix(icon)
         mark_entry(self.ctx, row, ("keybinds", key), tf)  # Umbriel's findings for this bind
-        row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        row.add_suffix(a11y.icon("go-next-symbolic"))
         row.connect("activated", lambda *_: KeybindDialog(self.ctx, key, self.refresh, tf).present(self))
         return row
 
@@ -318,8 +319,8 @@ class KeyRecorder:
         self.title = entry.get_title()
         self.capturing = False
         self._lone_mod: str | None = None
-        self.button = Gtk.ToggleButton(icon_name="media-record-symbolic", valign=Gtk.Align.CENTER,
-                                       tooltip_text=_("Record the next key combination"))
+        self.button = a11y.icon_button(Gtk.ToggleButton(icon_name="media-record-symbolic", valign=Gtk.Align.CENTER),
+                                       _("Record the next key combination"))
         self.button.add_css_class("flat")
         self.button.connect("toggled", self._toggle)
         entry.add_suffix(self.button)
@@ -480,6 +481,10 @@ class KeybindDialog(Adw.Dialog):
 
         self._sync_arg()
         self._check_conflict()
+        # the key first (not "Cancel", the first button), Enter in it applies
+        self.set_default_widget(save)
+        self.combo.set_activates_default(True)
+        self.set_focus(self.combo)
 
     # ----------------------------------------------------------------- logic
 

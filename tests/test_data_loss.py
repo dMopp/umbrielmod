@@ -218,7 +218,7 @@ def test_failed_raw_apply_leaves_undo_and_redo_alone(cfg):
     undo, redo, text = list(cfg.undo_stack), list(cfg.redo_stack), cfg.main.as_string()
     labels, gotos = [], []
     page = SimpleNamespace(ctx=ctx, _current=lambda: cfg.main, _text=lambda: "[general\n",
-                           status=SimpleNamespace(set_label=labels.append), goto=lambda *a: gotos.append(a))
+                           _set_status=lambda text, spoken=None: labels.append(text), goto=lambda *a: gotos.append(a))
     ok, message = RawPage.apply(page)
     assert not ok and "TOML error" in message and labels == [message]
     assert gotos == [(None, 1, 8)]  # 5a: the cursor goes to the parse error

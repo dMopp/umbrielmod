@@ -137,6 +137,7 @@ class ProfilesDialog(Adw.Dialog):
         changed()
         dlg.connect("response", lambda _d, rid: rid == "ok" and on_name(entry.get_text()))
         dlg.present(self)
+        dlg.set_focus(entry)  # type the name right away (Enter answers OK)
         return dlg
 
     def _error(self, heading: str, message: str) -> None:

@@ -18,7 +18,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
-from . import migrate, restart, runtime_overrides, search, shaders  # noqa: E402
+from . import a11y, migrate, restart, runtime_overrides, search, shaders  # noqa: E402
 from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .diagnostics import Located, RowKey, count_label, render_path, short_location, split_by_row  # noqa: E402
@@ -59,6 +59,8 @@ def precise_digits(row: Adw.SpinRow, min_digits: int) -> None:
 def doc_button(ctx: AppContext, url: str | None, what: str = "") -> Gtk.Button:
     """The round (?) button that opens the Umbriel documentation."""
     btn = Gtk.Button(label="?", valign=Gtk.Align.CENTER, css_classes=["doc-link"])
+    # the "?" is a glyph: a screen reader would say "question mark"
+    a11y.label(btn, _("Open the Umbriel documentation") + (f" – {what}" if what else ""))
     if url:
         btn.set_tooltip_text(_("Open the Umbriel documentation") + (f" – {what}" if what else "") + f"\n{url}")
         btn.connect("clicked", lambda *_: ctx.open_uri(url))
@@ -72,8 +74,10 @@ def option_doc_url(ctx: AppContext, opt: Option) -> str:
     return ctx.docs.url(opt.path) or ctx.docs.page_url(opt.path)
 
 
-def icon_button(icon: str, tooltip: str, callback: Callable, *, flat: bool = True) -> Gtk.Button:
+def icon_button(icon: str, tooltip: str, callback: Callable, *, flat: bool = True, label: str | None = None) -> Gtk.Button:
+    """A button showing only ``icon``; ``label`` (by default the tooltip) is what a screen reader says."""
     btn = Gtk.Button(icon_name=icon, tooltip_text=tooltip, valign=Gtk.Align.CENTER)
+    a11y.label(btn, label or tooltip)
     if flat:
         btn.add_css_class("flat")
     btn.connect("clicked", lambda *_: callback())
@@ -85,6 +89,7 @@ class SuggestButton(Gtk.MenuButton):
 
     def __init__(self, items: Callable[[], list[tuple[str, str]]], on_pick: Callable[[str], None]):
         super().__init__(icon_name="pan-down-symbolic", valign=Gtk.Align.CENTER, tooltip_text=_("Suggestions"))
+        a11y.label(self, _("Suggestions"))
         self.add_css_class("flat")
         self._items = items
         self._on_pick = on_pick
@@ -881,7 +886,8 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
             row.set_use_markup(True)
 
     show_subtitle(hints)
-    reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()))
+    reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()),
+                        label=_("Reset to default"))
     reset.set_visible(b.is_set)
     docs = doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key)
     if isinstance(row, (Adw.ActionRow, Adw.ExpanderRow)):
@@ -1002,6 +1008,8 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
     if t == "color":
         row = Adw.ActionRow(title=esc(title))
         btn = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(with_alpha=True), valign=Gtk.Align.CENTER)
+        if isinstance(inner := btn.get_first_child(), Gtk.Button):  # the part that takes the focus; it shows only a swatch
+            a11y.label(inner, _("Choose colour for {option}").format(option=title))
         val = b.value()
         btn.set_rgba(rgba_from_string(val if isinstance(val, str) else "#00000000"))
         hexlbl = Gtk.Label(label=val or "—", css_classes=["dim-label", "monospace"])
@@ -1085,7 +1093,8 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
 
     subtitle(first_line[0])
     row.set_tooltip_markup(_tooltip(ctx, b))
-    reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()))
+    reset = icon_button("edit-undo-symbolic", _("Reset to default (removes the key)"), lambda: (b.reset(), refresh()),
+                        label=_("Reset to default"))
     reset.set_visible(b.is_set)
     icons = _add_hint_icons(row, hints)
 
@@ -1121,14 +1130,15 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
             commit()
             refresh()
 
-        er.add_suffix(icon_button("list-remove-symbolic", _("Remove"), remove))
+        er.add_suffix(icon_button("list-remove-symbolic", _("Remove"), remove,
+                                  label=_("Remove entry {n}").format(n=i + 1)))
         row.add_row(er)
 
     for i in range(len(values)):
         add_item_row(i)
 
     add = Adw.ActionRow(title=_("Add entry"), activatable=True)
-    add.add_prefix(Gtk.Image(icon_name="list-add-symbolic"))
+    add.add_prefix(a11y.icon("list-add-symbolic"))
 
     def add_item(value: str = ""):
         values.append(value)
@@ -1180,6 +1190,7 @@ def add_option_button(ctx: AppContext, options: list[Option], on_pick: Callable[
     btn = SuggestButton(items, pick)
     btn.set_icon_name("")
     btn.set_child(Adw.ButtonContent(icon_name="list-add-symbolic", label=label or _("Add option")))
+    a11y.label(btn, _("Add option"))  # not "Suggestions", which it says as a SuggestButton
     return btn
 
 

@@ -2896,6 +2896,230 @@ def check_profiles(work: Path) -> None:
         ro.chmod(0o755)
 
 
+A11Y_SCHEMA = {"options": RESTART_SCHEMA["options"] + [
+    {"path": "environment", "type": "table"},
+    {"path": "environment.<name>", "type": "string"},
+    {"path": "colors", "type": "table"},
+    {"path": "colors.background", "type": "color"},
+    {"path": "animation", "type": "table"},
+    {"path": "animation.beziers", "type": "map"},
+    {"path": "animation.beziers.<name>", "type": "float_array", "format": "bezier"},
+    {"path": "keybinds", "type": "map"},
+    {"path": "keybinds.<name>", "type": "string_or_table", "format": "action"},
+    {"path": "window_rule[].match.app_id", "type": "string_or_string_array", "format": "regex"},
+    {"path": "window_rule[].opacity", "type": "float", "min": 0.0, "max": 1.0},
+    {"path": "layer_rule", "type": "array_of_tables"},
+    {"path": "layer_rule[].match.namespace", "type": "string_or_string_array", "format": "regex"},
+    {"path": "output", "type": "map"},
+    {"path": "output.<name>", "type": "table"},
+    {"path": "output.<name>.mode", "type": "string", "format": "output_mode"},
+    {"path": "output.<name>.position", "type": "int_array", "min": -100000, "max": 100000},
+    {"path": "output.<name>.scale", "type": "float", "min": 0.25, "max": 4.0},
+]}
+
+A11Y_CONFIG = """\
+[general]
+autostart = ["kitty"]
+
+[environment]
+QT_QPA_PLATFORM = "wayland"
+
+[animation.beziers]
+smooth = [0.25, 0.1, 0.25, 1.0]
+
+[keybinds]
+"Mod+Return" = "spawn foot"
+
+[[window_rule]]
+match.app_id = '^org\\.gnome\\.Nautilus$'
+opacity = 0.9
+
+[[window_rule]]
+match.app_id = "firefox"
+
+[[layer_rule]]
+match.namespace = "waybar"
+"""
+
+
+def _visible_text(widget: Gtk.Widget) -> str:
+    """Text a widget shows (its own label or a label inside it, as in Adw.ButtonContent)."""
+    own = widget.get_label() if hasattr(widget, "get_label") else None
+    if own:
+        return own
+    return "".join(w.get_label() for w in descendants(widget) if isinstance(w, Gtk.Label) and w.get_visible())
+
+
+def a11y_problems(root: Gtk.Widget) -> tuple[list[str], int, int]:
+    """Icon-only buttons without a name and unnamed icons a screen reader would read as "image".
+
+    Returns the problems, how many icon buttons and how many icons were looked at."""
+    label, hidden = Gtk.AccessibleProperty.LABEL, Gtk.AccessibleRole.PRESENTATION
+    problems, buttons, icons = [], 0, 0
+    for w in descendants(root):
+        parent = w.get_parent()
+        if isinstance(w, (Gtk.Button, Gtk.MenuButton)):
+            if isinstance(parent, Gtk.MenuButton) or isinstance(parent, Gtk.SpinButton) or not w.get_visible():
+                continue  # the button inside a menu button is named by it; spin buttons name their own
+            if (w.get_icon_name() or "").startswith("adw-"):
+                continue  # libadwaita's own (the apply button of an entry row)
+            text = _visible_text(w).strip()
+            if len(text) > 2:  # a word; "?" or "Aa" is a glyph a screen reader spells out
+                continue
+            buttons += 1
+            if not Gtk.test_accessible_has_property(w, label):
+                icon = next((i.get_icon_name() for i in descendants(w) if isinstance(i, Gtk.Image)), None)
+                problems.append(f"{type(w).__name__} {icon or text!r} ({w.get_tooltip_text()!r}) in "
+                                f"{'/'.join(type(a).__name__ for a in list(_ancestors(w))[:4])} has no accessible label")
+        elif isinstance(w, Gtk.Image) or (isinstance(w, Gtk.Label) and w.has_css_class("tabler")):
+            if any(isinstance(a, (Gtk.Button, Gtk.MenuButton)) for a in _ancestors(w)):
+                continue  # part of a button: the button is named
+            if isinstance(w, Gtk.Image) and w.get_storage_type() == Gtk.ImageType.EMPTY:
+                continue
+            if any(isinstance(a, Gtk.Switch) for a in _ancestors(w)):
+                continue  # the on/off marks of a switch
+            icons += 1
+            if w.get_accessible_role() != hidden and not Gtk.test_accessible_has_property(w, label):
+                name = w.get_icon_name() if isinstance(w, Gtk.Image) else "tabler glyph"
+                problems.append(f"icon {name} ({w.get_tooltip_text()!r}) is neither named nor hidden")
+    return problems, buttons, icons
+
+
+def _ancestors(widget: Gtk.Widget):
+    w = widget.get_parent()
+    while w is not None:
+        yield w
+        w = w.get_parent()
+
+
+def check_accessibility(work: Path) -> None:
+    """5l: every icon-only button has a name for screen readers, every icon is named or hidden, on every page."""
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    assert os.environ.get("GTK_A11Y") == "test", "needs GTK's test accessibility backend"
+    fixture = Path(__file__).resolve().parent / "fixtures" / "umbriel-outputs.json"
+    connected = umbriel.parse_outputs_json(fixture.read_text())
+    umbriel.outputs = lambda: connected  # never the session's outputs
+    umbriel._mode_keywords = umbriel.MODE_KEYWORDS
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(A11Y_CONFIG)
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    ctx = AppContext(Config(cfg_path), Schema(A11Y_SCHEMA), Docs.load())
+    win = MainWindow(app, ctx)
+    win.present()
+    spin(300)
+    problems, buttons, icons = [], 0, 0
+    i = 0
+    while (row := win.sidebar.get_row_at_index(i)) is not None:
+        i += 1
+        if not row.get_visible():
+            continue
+        win.sidebar.select_row(row)
+        spin(200)
+        page = win._pages.get(row.page_id)
+        if page is None:
+            continue
+        for w in descendants(page):  # open every entry: their rows count too
+            if isinstance(w, Adw.ExpanderRow):
+                w.set_expanded(True)
+        spin(100)
+        found, b, n = a11y_problems(page)
+        problems += [f"{row.page_id}: {p}" for p in found]
+        buttons, icons = buttons + b, icons + n
+    found, b, n = a11y_problems(win)  # header bars, sidebar, search bar
+    problems += [f"window: {p}" for p in found]
+    # dialogs: the first field has the focus, not "Cancel"; their buttons are named as well
+    from umbrielmod.pages.keybinds import KeybindDialog
+    from umbrielmod.profiles_dialog import ProfilesDialog
+
+    def focused(dlg) -> Gtk.Widget | None:
+        return dlg.get_focus()
+
+    dlg = KeybindDialog(ctx, None, lambda: None)
+    dlg.present(win)
+    spin(300)
+    assert focused(dlg) is dlg.combo or dlg.combo in _ancestors(focused(dlg)), focused(dlg)
+    problems += [f"keybind dialog: {p}" for p in a11y_problems(dlg)[0]]
+    dlg.force_close()
+    spin()
+    profiles = ProfilesDialog(win)
+    profiles.present(win)
+    spin(300)
+    problems += [f"profiles dialog: {p}" for p in a11y_problems(profiles)[0]]
+    ask = profiles._ask_name("Name", "mine", lambda _n: None)
+    spin(300)
+    assert focused(ask) is ask.entry or ask.entry in _ancestors(focused(ask)), focused(ask)
+    ask.force_close()
+    profiles.force_close()
+    spin()
+    assert not problems, "\n".join(dict.fromkeys(problems))
+    assert buttons > 40 and icons > 100, (buttons, icons)  # the walk really saw the pages
+
+
+def check_outputs_keyboard(work: Path) -> None:
+    """5l: outputs are selected with Tab and moved with the arrow keys; focus and selection stay after the move."""
+    import dataclasses
+
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.pages import outputs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    fixture = Path(__file__).resolve().parent / "fixtures" / "umbriel-outputs.json"
+    first = umbriel.parse_outputs_json(fixture.read_text())[0]
+    second = dataclasses.replace(first, name="DP-9", config_name="", description="Second (DP-9)",
+                                 position=(first.logical_size()[0], 0))
+    umbriel.outputs = lambda: [first, second]  # never the session's outputs
+    umbriel._mode_keywords = umbriel.MODE_KEYWORDS
+    outputs.KEY_COMMIT_MS = 200
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(A11Y_CONFIG)
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    ctx = AppContext(Config(cfg_path), Schema(A11Y_SCHEMA), Docs.load())
+    win = MainWindow(app, ctx)
+    win.present()
+    spin(300)
+    win.sidebar.select_row(win._row_of("outputs"))
+    spin()
+    page = win._pages["outputs"]
+    arr = page.arrangement
+    assert arr.get_focusable() and arr.selected is None
+    # Tab into the arrangement selects the first output, the next Tab the second, the one after leaves
+    assert arr.child_focus(Gtk.DirectionType.TAB_FORWARD) and arr.has_focus() and arr.selected == first.name
+    assert arr.child_focus(Gtk.DirectionType.TAB_FORWARD) and arr.selected == "DP-9"
+    assert not arr.child_focus(Gtk.DirectionType.TAB_FORWARD)
+    assert arr.child_focus(Gtk.DirectionType.TAB_BACKWARD) and arr.selected == first.name
+    start = list(arr.rects["DP-9"][:2])
+    arr.child_focus(Gtk.DirectionType.TAB_FORWARD)
+    assert arr._key(None, Gdk.KEY_Down, 0, Gdk.ModifierType(0))
+    assert arr._key(None, Gdk.KEY_Right, 0, Gdk.ModifierType.SHIFT_MASK)
+    assert not arr._key(None, Gdk.KEY_a, 0, Gdk.ModifierType(0))  # other keys are left alone
+    assert arr.rects["DP-9"][:2] == [start[0] + 100, start[1] + 10]
+    assert ctx.cfg.main.get(("output", "DP-9", "position")) is None  # written once the presses pause
+    spin(500)
+    assert ctx.cfg.main.get(("output", "DP-9", "position")) == [round(start[0]) + 100, 10]
+    assert ctx.cfg.main.get(("output", first.name, "position")) == [0, 0]
+    new = page.arrangement
+    assert new is not arr, "the page is rebuilt after the move"
+    assert new.selected == "DP-9" and new.has_focus(), (new.selected, new.has_focus())
+    # one move = one undo step
+    win.lookup_action("undo").activate(None)
+    spin()
+    assert ctx.cfg.main.get(("output", "DP-9", "position")) is None
+
+
 def review_body(dlg) -> str:
     labels = [w.get_label() for w in descendants(dlg) if isinstance(w, Gtk.Label)]
     return "\n".join(labels)

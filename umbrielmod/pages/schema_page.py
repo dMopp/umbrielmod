@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from gi.repository import Adw, GLib, Gtk
 
-from .. import search
+from .. import a11y, search
 from ..config import TomlFile
 from ..context import AppContext
 from ..i18n import N_, _
@@ -114,7 +114,7 @@ def leaf_groups(ctx: AppContext, schema_prefix: str, config_prefix: tuple, *,
 def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path: tuple) -> Adw.ActionRow:
     """A read-only entry from an included file, with "Edit" (its line in the raw editor)."""
     row = Adw.ActionRow(title=title, subtitle=esc(subtitle), css_classes=["locked-row"])
-    row.add_prefix(Gtk.Image(icon_name=LOCKED_ICON, css_classes=["dim-label"], tooltip_text=_("Read-only")))
+    row.add_prefix(a11y.icon(LOCKED_ICON, _("Read-only"), css_classes=["dim-label"]))
     btn = Gtk.Button(child=Adw.ButtonContent(icon_name=EDIT_ICON, label=_("Edit")), valign=Gtk.Align.CENTER,
                      css_classes=["flat"], tooltip_text=_("Edit {file} in the raw editor").format(file=tf.path))
     btn.connect("clicked", lambda *_a: ctx.show_location(str(tf.real_path), path))
@@ -236,7 +236,8 @@ class MapGroup(Adw.PreferencesGroup):
             self.ctx.delete(tf, path, prune=False)
             self.refresh()
 
-        exp.add_suffix(icon_button("user-trash-symbolic", _("Delete entry"), delete))
+        exp.add_suffix(icon_button("user-trash-symbolic", _("Delete entry"), delete,
+                                   label=_("Delete {name}").format(name=name)))
         mark_entry(self.ctx, exp, path, tf)
         for f in self.fields:
             rel = f.path.split("<name>.", 1)[1].split(".")
@@ -375,12 +376,15 @@ class AoTGroup(Adw.PreferencesGroup):
         def duplicate():
             self.add_entry(dict(entry), tf)
 
-        up = icon_button("go-up-symbolic", _("Move up (later entries override earlier ones)"), lambda: move(-1))
+        n = i + 1
+        up = icon_button("go-up-symbolic", _("Move up (later entries override earlier ones)"), lambda: move(-1),
+                         label=_("Move entry {n} up").format(n=n))
         up.set_sensitive(i > 0)
-        down = icon_button("go-down-symbolic", _("Move down"), lambda: move(1))
+        down = icon_button("go-down-symbolic", _("Move down"), lambda: move(1), label=_("Move entry {n} down").format(n=n))
         down.set_sensitive(i < count - 1)
-        for w in (up, down, icon_button("edit-copy-symbolic", _("Duplicate"), duplicate),
-                  icon_button("user-trash-symbolic", _("Delete"), delete)):
+        for w in (up, down,
+                  icon_button("edit-copy-symbolic", _("Duplicate"), duplicate, label=_("Duplicate entry {n}").format(n=n)),
+                  icon_button("user-trash-symbolic", _("Delete"), delete, label=_("Delete entry {n}").format(n=n))):
             exp.add_suffix(w)
         mark_entry(self.ctx, exp, self.path + (i,), tf)
 

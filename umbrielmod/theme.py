@@ -266,9 +266,12 @@ def load_tabler_font() -> bool:
 
 
 def icon(name: str, *, small: bool = False) -> Gtk.Widget:
-    """A Tabler glyph when Noctalia's icon font is available, else a symbolic icon."""
+    """A Tabler glyph when Noctalia's icon font is available, else a symbolic icon.
+
+    Either is decoration next to a text, so screen readers leave it out (the glyph
+    is a private-use character they would spell out)."""
+    hidden = Gtk.AccessibleRole.PRESENTATION
     glyph = _TABLER.get(name)
     if glyph:
-        lbl = Gtk.Label(label=glyph, css_classes=["tabler"] + (["small"] if small else []))
-        return lbl
-    return Gtk.Image(icon_name=FALLBACK_ICONS.get(name, "image-missing-symbolic"))
+        return Gtk.Label(label=glyph, css_classes=["tabler"] + (["small"] if small else []), accessible_role=hidden)
+    return Gtk.Image(icon_name=FALLBACK_ICONS.get(name, "image-missing-symbolic"), accessible_role=hidden)

@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gtk
 
-from .. import shortcuts
+from .. import a11y, shortcuts
 from ..context import AppContext
 from ..docs import section_url
 from ..i18n import _
@@ -56,7 +56,7 @@ class PermissionsPage(Gtk.Box):
         else:
             text = _("Umbriel did not answer: {error}").format(error=answer.error)
         row = Adw.ActionRow(title=esc(text), title_lines=3)
-        row.add_prefix(Gtk.Image(icon_name="dialog-information-symbolic", valign=Gtk.Align.CENTER))
+        row.add_prefix(a11y.icon("dialog-information-symbolic", valign=Gtk.Align.CENTER))
         group.add(row)
 
     @staticmethod

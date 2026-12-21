@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, Gtk
 
-from .. import umbriel
+from .. import a11y, umbriel
 from ..context import AppContext
 from ..i18n import _
 from ..rule_match import (
@@ -35,6 +35,7 @@ def _picker(button: SuggestButton, label: str, tooltip: str) -> SuggestButton:
     button.set_icon_name("")
     button.set_child(Adw.ButtonContent(icon_name="find-location-symbolic", label=label))
     button.set_tooltip_text(tooltip)
+    a11y.label(button, label)
     return button
 
 
