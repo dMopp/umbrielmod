@@ -112,6 +112,20 @@ def test_gtksourceview_is_an_optional_dependency_everywhere():
     assert "gir1.2-gtksource-5" in (ROOT / ".github" / "workflows" / "ci.yml").read_text()
 
 
+def test_install_command_needs_no_version_and_no_shell_variable():
+    """fish does not set ``v=…``; an empty ``$v`` made bash run GitHub's 404 page. The
+    one-liner loads the newest release's asset instead, and ``curl -f`` stops on errors."""
+    command = "curl -fsSL https://github.com/dMopp/umbrielmod/releases/latest/download/install.sh | bash"
+    readme = (ROOT / "README.md").read_text()
+    site = (ROOT / "website" / "content" / "install.md").read_text()
+    assert command in readme and command in site
+    assert f"`set v {__version__}`" in readme and "`set v {{< version >}}`" in site
+    assert "curl -sSL" not in readme + site and "$v/install.sh" not in readme + site
+    workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+    assert 'git show "$1:install.sh"' in workflow  # the asset comes from the signed tag
+    assert workflow.index('verify "$tag"') < workflow.index('attach "$tag"')
+
+
 # ------------------------------------------------------------------ install.sh
 
 
@@ -178,6 +192,11 @@ def test_release_adds_the_metainfo_release_and_the_package_version(checkout):
     assert "umbrielmod::git+https://github.com/dMopp/umbrielmod.git#tag=v9.8.7" in srcinfo_values(srcinfo, "source")
     assert f"v{__version__}" not in srcinfo
     assert '__version__ = "9.8.7"' in (checkout / "umbrielmod" / "__init__.py").read_text()
+
+    readme = (checkout / "README.md").read_text()
+    assert "`set v 9.8.7`" in readme
+    assert "v=9.8.7   # the newest release" in readme
+    assert __version__ not in readme.split("## Installation")[1].split("Compare the fingerprint")[0]
 
 
 def test_release_refuses_a_version_the_metainfo_already_lists(checkout):

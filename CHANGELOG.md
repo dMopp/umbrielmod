@@ -18,6 +18,17 @@ that section into the next version.
   its build in the cache; `main` (and its weekly `flake.lock` updates) is for
   testing. The README's NixOS example uses it.
 
+### Fixed
+
+- **Install command in fish:** the one-line installer kept the version in a
+  shell variable (`v=…`), which fish does not set, so the URL lost its version
+  and `bash` ran GitHub's "404: Not Found" page. The command is now
+  `curl -fsSL https://github.com/dMopp/umbrielmod/releases/latest/download/install.sh | bash`:
+  no version, any shell, and `curl -f` stops on HTTP errors. The release
+  workflow attaches `install.sh` from the signed tag to every release (the
+  newest existing release gets it once). The signature check notes the fish
+  spelling (`set v …`).
+
 ## [0.9.0] - 2026-12-16
 
 ### Added

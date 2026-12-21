@@ -217,9 +217,13 @@ Tabler icon font. Without Noctalia the regular libadwaita look is used.
 ### Installer
 
 ```bash
-v=0.9.0   # the newest release: https://github.com/dMopp/umbrielmod/releases/latest
-curl -sSL "https://raw.githubusercontent.com/dMopp/umbrielmod/v$v/install.sh" | bash
+curl -fsSL https://github.com/dMopp/umbrielmod/releases/latest/download/install.sh | bash
 ```
+
+The command works in any shell, fish included, and always fetches the newest
+release: its installer is attached to every
+[release](https://github.com/dMopp/umbrielmod/releases/latest) from the signed
+tag. A specific version: `… | bash -s -- --version X.Y.Z`.
 
 The installer is loaded from a release tag, not from the development branch.
 It checks for Python, PyGObject, pycairo, GTK 4, libadwaita and git, offers to
@@ -251,6 +255,9 @@ git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag "v$v"
 # → Good "git" signature for … with ED25519 key SHA256:UR317cJ2GpLZ+Bdd0ELiwbIkhUAIyZDPWTKYazMc0MY
 bash install.sh --version "$v"
 ```
+
+These lines are for bash and zsh; in fish, write `set v 0.9.0` instead of
+the first one.
 
 Compare the fingerprint in the output with the one above – `data/allowed_signers`
 comes from the tag itself, so only the fingerprint tells you who signed it.
