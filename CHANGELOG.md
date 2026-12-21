@@ -98,8 +98,10 @@ that section into the next version.
 - Tests ran with the real `HOME`: every test, and the GTK smoke tests' child
   processes, now get a home directory of their own below the test's
   temporary directory.
-- A Test Drive test undid that isolation half-way through and cached a schema
-  in the real `~/.cache/umbrielmod` on every run.
+- Three tests undid that isolation with `monkeypatch.undo()`: a Test Drive
+  test cached a schema in the real `~/.cache/umbrielmod` on every run, and two
+  validation tests ran without their own home directory and without the
+  stand-ins for `pkexec` and `sudo`. They now put back only what they need.
 
 ## [0.9.2] - 2026-12-21
 
