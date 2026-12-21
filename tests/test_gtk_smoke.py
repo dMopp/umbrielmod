@@ -74,10 +74,11 @@ def broadway(tmp_path_factory):
                                    "restart_hint", "outputs_confirm", "rules_from_open", "update_hint",
                                    "diagnostics", "rowless_diagnostics", "raw_sourceview", "raw_fallback",
                                    "runtime_overrides", "diff_dialog", "global_search", "test_drive", "test_drive_source",
-                                   "test_session", "umbriel_1_0", "include_editing"])
+                                   "test_session", "umbriel_1_0", "include_editing", "profiles"])
 def test_gtk(broadway, tmp_path, check):
     env = dict(broadway)
-    for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x")):
+    for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x"),
+                      ("XDG_DATA_HOME", "d")):
         env[var] = str(tmp_path / name)
     work = tmp_path / "work"
     work.mkdir()

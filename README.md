@@ -107,6 +107,9 @@ page opens the matching section of the
 - **Try before you save** – an option changed but not saved yet has *Try*,
   which applies the value to the running Umbriel without writing it. Values
   set at runtime (`umbriel config set`) show at their option with *Unset*.
+- **Profiles** – save the configuration as a named profile, switch between
+  profiles (diff first, validated, backed up, the state before kept as a
+  profile), and export or import them as `.tar.gz`.
 - **Raw editor** for every loaded file with search, undo/redo and a backup
   browser; with GtkSourceView 5 installed it highlights TOML and shows line
   numbers.

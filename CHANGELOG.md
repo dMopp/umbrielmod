@@ -10,6 +10,29 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **Profiles:** *Menu → Profiles…* keeps named states of the configuration –
+  the main file and the included files you edit in UmbrielMod, as saved – to
+  switch between. Loading a profile always shows the diff first (also with the
+  review before saving turned off), asks about unsaved changes (save, discard
+  or cancel), validates with `umbriel config validate` like saving, backs up
+  every file it writes and writes atomically. The state before is kept as an
+  automatic profile (the last 5), the way back. Files the profile does not
+  know are left alone. A read-only link (Home Manager, the Nix store) can be
+  replaced by an own copy first, as when saving.
+- **Profile import and export** as `.umbrielmod-profile.tar.gz` or a folder
+  with `profile.toml`. Imports are checked before anything is stored: only
+  regular TOML files below `files/`, no links, no absolute or `..` paths, at
+  most 64 files and 8 MiB, matching SHA-256 checksums; a profile only ever
+  writes into the configuration directory. Imported profiles are marked, and
+  loading one says that a configuration can start programs.
+
+### Fixed
+
+- The GTK smoke tests gave their child processes no `XDG_DATA_HOME` of their
+  own.
+
 ## [0.9.1] - 2026-12-21
 
 ### Added

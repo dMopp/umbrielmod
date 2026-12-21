@@ -114,14 +114,15 @@ def diff_view(changes: Changes) -> Gtk.TextView:
 
 class DiffDialog(Adw.Dialog):
     """Shows ``changes``. ``mode``: "save" (Cancel/Save and "Don't show again"),
-    "restore" (Cancel/Restore), "migrate" (Cancel/Switch), "split" (Cancel/Split) or "view" (Close). ``on_response`` gets True
-    for Save/Restore and False otherwise, exactly once (Escape and the close
+    "restore" (Cancel/Restore), "migrate" (Cancel/Switch), "split" (Cancel/Split),
+    "profile" (Cancel/Load) or "view" (Close). ``on_response`` gets True for the
+    accepting button and False otherwise, exactly once (Escape and the close
     button count as Cancel)."""
 
     def __init__(self, changes: Changes, mode: str, on_response: Callable[[bool], None] | None = None, *,
                  heading: str = "", body: str = ""):
         titles = {"save": _("Review changes"), "restore": _("Restore backup?"), "migrate": _("Switch to the new names?"),
-                  "split": _("Split into files?"), "view": _("Unsaved changes")}
+                  "split": _("Split into files?"), "profile": _("Load profile?"), "view": _("Unsaved changes")}
         # the diff scrolls; this only asks for a height that fits short diffs without empty space
         lines = sum(len(d.lines) for d in changes.files)
         height = 200 + 40 * len(changes.files) + 24 * len(changes.broken) + 18 * lines + (40 if body else 0)
@@ -158,6 +159,7 @@ class DiffDialog(Adw.Dialog):
                    "restore": [("cancel", _("_Cancel")), ("accept", _("_Restore"))],
                    "migrate": [("cancel", _("_Cancel")), ("accept", _("S_witch"))],
                    "split": [("cancel", _("_Cancel")), ("accept", _("S_plit"))],
+                   "profile": [("cancel", _("_Cancel")), ("accept", _("_Load"))],
                    "view": [("cancel", _("_Close"))]}[mode]
         self.buttons: dict[str, Gtk.Button] = {}
         for rid, label in buttons:

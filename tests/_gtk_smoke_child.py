@@ -2718,6 +2718,142 @@ def check_include_editing(work: Path) -> None:
     spin()
 
 
+def check_profiles(work: Path) -> None:
+    """5j: save the configuration as a profile, load it (changes always shown first, unsaved edits asked
+    about), export and import it, and no loading where the configuration cannot be written."""
+    from umbrielmod import profiles, umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.diff_dialog import DiffDialog
+    from umbrielmod.docs import Docs
+    from umbrielmod.profiles_dialog import ProfilesDialog
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    umbriel.check = lambda path: umbriel.Validation([], "")
+    cfg_dir = work / "cfg"
+    cfg_dir.mkdir()
+    main = cfg_dir / "config.toml"
+    main.write_text('[include]\nfiles = ["extra.toml"]\n\n[layout]\ngap = 4\n')
+    extra = cfg_dir / "extra.toml"
+    extra.write_text('[general]\nmod_key = "Super"\n')
+    cfg = Config(main)
+    ctx = AppContext(cfg, Schema(RESTART_SCHEMA), Docs.load())
+    cfg.set_unlocked(cfg.files[1], True)
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    toasts: list[str] = []
+    win.toast = toasts.append
+    ctx.toast = toasts.append
+    win.present()
+    spin(300)
+
+    def shown() -> Adw.Dialog | None:
+        spin()
+        return win.get_visible_dialog()
+
+    def answer(rid: str, heading: str | None = None) -> Adw.AlertDialog:
+        dlg = shown()
+        assert isinstance(dlg, Adw.AlertDialog), dlg
+        assert heading is None or dlg.get_heading() == heading, dlg.get_heading()
+        dlg.emit("response", rid)
+        dlg.force_close()
+        spin()
+        return dlg
+
+    win.lookup_action("profiles").activate(None)
+    dialog = shown()
+    assert isinstance(dialog, ProfilesDialog) and dialog.profiles == [], dialog
+
+    # "Save current configuration as profile…": a name, then it is listed
+    dialog.save_row.emit("activated")
+    name = shown()
+    assert isinstance(name, Adw.AlertDialog) and not name.get_response_enabled("ok")
+    name.entry.set_text("Base")
+    answer("ok", "Save as profile")
+    assert [p.name for p in dialog.profiles] == ["Base"], dialog.profiles
+    assert {f.path for f in dialog.profiles[0].files} == {"config.toml", "extra.toml"}
+
+    # with unsaved edits: asked whether to save them first
+    ctx.set(cfg.main, ("layout", "gap"), 9)
+    dialog.save_row.emit("activated")
+    answer("save", "Unsaved changes")
+    assert "gap = 9" in main.read_text() and not cfg.dirty
+    answer("cancel", "Save as profile")
+
+    # loading: the changes are shown although the review before saving is off
+    ctx.set(cfg.main, ("layout", "gap"), 12)
+    dialog.load(dialog.profiles[0])
+    answer("discard", "Unsaved changes")
+    review = shown()
+    assert isinstance(review, DiffDialog) and review.mode == "profile", review
+    assert [d.label for d in review.changes.files] == ["config.toml"], review.changes.files
+    review.buttons["accept"].emit("clicked")
+    spin(300)
+    assert "gap = 4" in main.read_text() and cfg.main.get(("layout", "gap")) == 4 and not cfg.dirty
+    assert toasts[-1] == "Profile “Base” loaded", toasts
+    autos = [p for p in dialog.profiles if p.automatic]
+    assert len(autos) == 1 and "gap = 9" in autos[0].main.text, dialog.profiles
+    dialog.load(next(p for p in dialog.profiles if p.name == "Base"))
+    assert toasts[-1] == "The profile matches the configuration" and shown() is dialog
+
+    # export and import: a name in use is asked about, an imported profile says it may start programs
+    base = next(p for p in dialog.profiles if p.name == "Base")
+    archive = work / "base.umbrielmod-profile.tar.gz"
+    dialog.export(base, archive)
+    assert archive.is_file() and toasts[-1].startswith("Profile exported")
+    dialog.import_from(archive)
+    answer("rename", "Replace profile?")
+    name = shown()
+    name.entry.set_text("Shared")
+    answer("ok", "Import as")
+    shared = next(p for p in dialog.profiles if p.name == "Shared")
+    assert shared.imported and "imported" in toasts[-1]
+    extra.write_text('[general]\nmod_key = "Alt"\n')
+    cfg.reload()
+    review = dialog.review(shared)
+    assert "was imported" in review_body(review), review_body(review)
+    review.buttons["cancel"].emit("clicked")
+    spin()
+    assert 'mod_key = "Alt"' in extra.read_text()  # cancelled: nothing written
+
+    # deleting asks first
+    dialog.delete(shared)
+    answer("delete", "Delete profile?")
+    assert all(p.name != "Shared" for p in dialog.profiles)
+    dialog.force_close()
+    win.close()
+    spin()
+
+    # a configuration that cannot be written: loading is turned off and says why
+    ro = work / "ro"
+    ro.mkdir()
+    (ro / "config.toml").write_text("[layout]\ngap = 2\n")
+    ro.chmod(0o555)
+    try:
+        ctx2 = AppContext(Config(ro / "config.toml"), Schema(RESTART_SCHEMA), Docs.load())
+        win2 = MainWindow(app, ctx2)
+        win2.toast = toasts.append
+        win2.present()
+        spin(300)
+        dlg2 = win2.show_profiles()
+        spin()
+        assert dlg2.blocker and all(not b.get_sensitive() for b in dlg2.load_buttons.values()), dlg2.blocker
+        assert dlg2.load_buttons  # the profiles of before are listed (saving and export still work)
+        assert profiles.blocker(ctx2.cfg) == dlg2.blocker
+        dlg2.force_close()
+        win2.close()
+        spin()
+    finally:
+        ro.chmod(0o755)
+
+
+def review_body(dlg) -> str:
+    labels = [w.get_label() for w in descendants(dlg) if isinstance(w, Gtk.Label)]
+    return "\n".join(labels)
+
+
 def main() -> None:
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():
