@@ -1,5 +1,5 @@
 ---
-title: Umbriel Test Drive
+title: Test Drive (Danger Zone)
 description: >-
   Build an unreleased Umbriel – a pull request, branch or commit – with Nix or
   from source and try it on a copy of your configuration.
@@ -7,14 +7,24 @@ weight: 20
 ---
 
 Umbriel Test Drive tries an unreleased Umbriel next to your installed one. The
-page is hidden until you turn it on with *Menu → Show Umbriel Test Drive*. It
+page is hidden until you turn it on with *Menu → Show Test Drive (Danger Zone)*. It
 builds with Nix (with flakes) where Nix is installed, and from source on Arch
-Linux, Fedora and openSUSE Tumbleweed/Slowroll; where both work, you choose.
+Linux, Fedora, openSUSE Tumbleweed/Slowroll, Debian 13 (Trixie) or newer and
+Ubuntu 26.04 or newer; where both work, you choose.
 
 {{< note >}}
 Building and starting a test build runs that author's code with your user
 rights. UmbrielMod never starts a build by itself.
 {{< /note >}}
+
+## Danger zone
+
+The page says so in red at the top: it builds code from pull requests,
+branches and commits that nobody has checked for you and runs it as your
+user, with access to your files. Builds, configuration copies and sessions are
+kept apart as well as possible, but that cannot rule out damage. The first
+build of each pull request, branch or commit needs the tick *I understand the
+risk* (remembered per source); until then *Build…* stays locked.
 
 ## Pinned and built
 
@@ -29,10 +39,24 @@ UmbrielMod fetches exactly that commit (one shared clone without file
 contents, `git archive` per build), reads the build dependencies and their
 versions from its `meson.build` and checks them with `pkg-config` before
 anything is compiled. What is missing is listed with the command for pacman,
-dnf or zypper; *Install and build* installs it with pkexec, only when you
+dnf, zypper or apt; *Install and build* installs it with pkexec, only when you
 choose it. Meson then builds and installs Umbriel into the build's own prefix
 in your home directory (about 10 MB); the object directory is removed
 afterwards, the log is kept.
+
+### Debian and Ubuntu
+
+Debian testing/unstable and Ubuntu 26.10 have every build dependency in their
+own repositories. Debian 13 and Ubuntu 26.04 lack wlroots 0.20 (Debian 13 also
+newer libinput, libdrm and more): there the packages come from the NickH APT
+repository that
+[Umbriel's installation guide](https://docs.noctalia.dev/umbriel/installation/)
+sets up, and UmbrielMod installs from its backports suite, for example
+`apt-get install -t trixie-backports …`.
+
+UmbrielMod never adds a repository itself. Before installing, it asks apt
+which versions it would get; if one is too old for the commit, it installs
+nothing and points to that guide.
 
 ## Kept up to date
 
@@ -55,12 +79,20 @@ settings?* are off meanwhile, because they act on the running Umbriel.
 
 ## Starting a build
 
-Each build has a start script. From a free text console (for example
-{{< kbd "Ctrl+Alt+F3" >}}) run the short path the page shows, such as:
+Each build has a start script. After a successful build UmbrielMod links it
+into your home directory, so from a free text console (for example
+{{< kbd "Ctrl+Alt+F3" >}}) there is little to type:
 
 ```bash
-~/.local/share/umbrielmod/builds/pr-947-8288835/start
+~/umbriel-pr-947.sh
 ```
+
+Branches get `~/umbriel-<branch>.sh` (only letters, digits, `.`, `_` and `-`),
+commits `~/umbriel-<sha7>.sh`. The link goes when the build is removed; a newer
+build of the same pull request takes it over, and links whose build was
+deleted by hand are cleaned up when UmbrielMod starts. A file of that name
+that UmbrielMod did not make is never replaced: the page then shows the full
+path, such as `~/.local/share/umbrielmod/builds/pr-947-8288835/start`.
 
 It starts the build's `umbriel` on the copy with its own state, log and D-Bus
 session. `start-umbriel` is not used: on systemd it starts the installed

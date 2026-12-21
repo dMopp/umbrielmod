@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from umbrielmod import config, schema, testdrive, umbriel
+from umbrielmod import config, schema, settings, testdrive, umbriel
 from umbrielmod.testdrive import Build, Meta, Ref, TestDriveError
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -776,7 +776,7 @@ def test_start_script_refuses_when_its_umbrielmod_is_gone(monkeypatch, tmp_path)
     proc = subprocess.run([str(build.start_script)], capture_output=True, text=True, timeout=30)
     assert proc.returncode == 1 and not started_marker.exists()
     assert proc.stderr.splitlines() == [f"The UmbrielMod that wrote this script is gone: {exe}",
-                                        "Open Umbriel Test Drive in the UmbrielMod to use; it writes this script again."]
+                                        "Open Test Drive (Danger Zone) in the UmbrielMod to use; it writes this script again."]
     # the shim too
     _program(exe)
     build.shim.unlink()
@@ -1086,3 +1086,155 @@ def test_check_sees_edits_of_a_file_included_from_outside(tmp_path, monkeypatch)
     assert seen["gap"] == 7, seen
     assert not str(seen["files"]["b.toml"]).startswith(str(other)), seen
     assert "gap = 1" in (other / "b.toml").read_text()
+
+
+# --------------------------------------------------------------------------- danger zone: the risk per source
+
+
+def test_risk_is_accepted_per_source():
+    pr, branch, commit = Ref("pr", "753"), Ref("branch", "main"), Ref("commit", SHA)
+    assert not any(testdrive.risk_accepted(r) for r in (pr, branch, commit))
+    testdrive.accept_risk(pr)
+    testdrive.accept_risk(pr)  # once is enough
+    assert testdrive.risk_accepted(pr) and not testdrive.risk_accepted(Ref("pr", "754"))
+    assert not testdrive.risk_accepted(branch) and not testdrive.risk_accepted(Ref("branch", "753"))
+    assert settings.get(testdrive.RISK_SETTING) == ["pr:753"]
+    testdrive.accept_risk(commit)
+    assert settings.get(testdrive.RISK_SETTING) == ["pr:753", f"commit:{SHA}"]
+    # a source with a build (made before this question existed) was confirmed then
+    b = Build(id=testdrive.build_id(branch, SHA2), kind="branch", ref="main", sha=SHA2)
+    b.path.mkdir(parents=True)
+    b.save()
+    assert testdrive.risk_accepted(branch)
+    # a broken setting counts as nothing accepted and is repaired on the next tick
+    settings.set(testdrive.RISK_SETTING, "pr:753")
+    assert not testdrive.risk_accepted(pr)
+    testdrive.accept_risk(pr)
+    assert settings.get(testdrive.RISK_SETTING) == ["pr:753"]
+
+
+# --------------------------------------------------------------------------- start-script links in the home directory
+
+
+def ok_build(kind, ref, sha=SHA) -> Build:
+    b = Build(id=testdrive.build_id(Ref(kind, ref), sha), kind=kind, ref=ref, sha=sha, status="ok")
+    b.path.mkdir(parents=True)
+    b.save()
+    b.start_script.write_text("#!/bin/sh\n")
+    return b
+
+
+@pytest.mark.parametrize("kind, ref, name", [
+    ("pr", "1234", "umbriel-pr-1234.sh"), ("branch", "main", "umbriel-main.sh"),
+    ("branch", "feat/blur v2", "umbriel-feat-blur-v2.sh"), ("branch", "../../x", "umbriel-x.sh"),
+    ("branch", "release-1.2_rc", "umbriel-release-1.2_rc.sh"), ("branch", "ä/ö", "umbriel-branch.sh"),
+    ("commit", SHA, f"umbriel-{SHA[:7]}.sh")])
+def test_home_link_name(kind, ref, name):
+    b = Build(id="x", kind=kind, ref=ref, sha=SHA)
+    assert testdrive.home_link_name(b) == name and "/" not in name
+    assert b.home_link == Path.home() / name
+
+
+def test_home_link_made_shown_and_removed_with_the_build():
+    b = ok_build("pr", "1234")
+    assert b.tty_path() == b.start_path()  # no link yet: the long path
+    assert testdrive.link_home(b) == Path.home() / "umbriel-pr-1234.sh"
+    link = b.home_link
+    assert link.is_symlink() and os.readlink(link) == str(b.start_script)
+    assert b.tty_path() == "~/umbriel-pr-1234.sh" and not b.home_link_blocked()
+    assert testdrive.link_home(b) == link  # again: nothing changes
+    testdrive.prune_home_links()
+    assert link.is_symlink()  # its build is there: kept
+    testdrive.remove_build(b)
+    assert not os.path.lexists(link) and not b.path.exists()
+
+
+def test_home_link_made_when_the_build_finishes(monkeypatch):
+    b = ok_build("branch", "feat/x")
+    b.status = "building"
+    monkeypatch.setattr(Build, "built", lambda self: True)
+    monkeypatch.setattr(Build, "write_start_script", lambda self: True)
+    b._finish(0)
+    assert b.status == "ok" and os.readlink(b.home_link) == str(b.start_script)
+    failed = ok_build("pr", "9")
+    failed.status = "building"
+    monkeypatch.setattr(Build, "built", lambda self: False)
+    failed._finish(1)
+    assert failed.status == "failed" and not os.path.lexists(failed.home_link)
+
+
+def test_home_link_of_a_newer_build_moves_and_the_older_one_leaves_it():
+    old = ok_build("pr", "753", SHA)
+    new = ok_build("pr", "753", SHA2)
+    testdrive.link_home(old)
+    assert testdrive.link_home(new) == new.home_link == old.home_link
+    assert os.readlink(new.home_link) == str(new.start_script)
+    assert old.tty_path() == old.start_path() and new.tty_path() == "~/umbriel-pr-753.sh"
+    assert not old.home_link_blocked()  # UmbrielMod's own link, of the newer build
+    testdrive.remove_build(old)  # the link is the newer build's: it stays
+    assert os.readlink(new.home_link) == str(new.start_script)
+    assert not any(p.name.endswith(".tmp") for p in Path.home().iterdir())
+
+
+@pytest.mark.parametrize("what", ["file", "dir", "foreign link", "relative link", "dangling foreign link"])
+def test_home_link_never_replaces_what_is_not_its_own(what, tmp_path):
+    b = ok_build("pr", "1234")
+    path = b.home_link
+    elsewhere = tmp_path / "mine.sh"
+    elsewhere.write_text("mine\n")
+    if what == "file":
+        path.write_text("my own script\n")
+    elif what == "dir":
+        path.mkdir()
+    elif what == "foreign link":
+        path.symlink_to(elsewhere)
+    elif what == "relative link":  # even one that looks like a start script, but is not absolute
+        path.symlink_to(os.path.relpath(b.start_script, path.parent))
+    else:
+        path.symlink_to(tmp_path / "gone")
+    before = os.readlink(path) if path.is_symlink() else None
+    assert testdrive.link_home(b) is None
+    assert b.home_link_blocked() and b.tty_path() == b.start_path()
+    testdrive.remove_build(b)  # removing the build leaves it alone
+    testdrive.prune_home_links()  # and so does the clean-up at start
+    assert os.path.lexists(path)
+    if before is not None:
+        assert os.readlink(path) == before
+    elif what == "file":
+        assert path.read_text() == "my own script\n"
+    assert elsewhere.read_text() == "mine\n"
+
+
+def test_home_link_for_builds_made_before_it(monkeypatch):
+    """refresh() links an older build where the name is free, never over an
+    existing link: after the newer build of a pull request is removed, the
+    older one gets the name back."""
+    monkeypatch.setattr(Build, "write_start_script", lambda self: True)
+    old = ok_build("pr", "753", SHA)
+    new = ok_build("pr", "753", SHA2)
+    testdrive.link_home(new)
+    old.refresh()
+    assert os.readlink(old.home_link) == str(new.start_script)  # not taken over
+    testdrive.remove_build(new)
+    old.refresh()
+    assert os.readlink(old.home_link) == str(old.start_script)
+    (Path.home() / "umbriel-main.sh").write_text("mine\n")
+    ok_build("branch", "main").refresh()
+    assert (Path.home() / "umbriel-main.sh").read_text() == "mine\n"
+
+
+def test_prune_home_links_removes_only_links_to_builds_that_are_gone(tmp_path):
+    kept = ok_build("pr", "1")
+    gone = ok_build("branch", "main")
+    testdrive.link_home(kept)
+    testdrive.link_home(gone)
+    shutil.rmtree(gone.path)  # removed by hand
+    other = Path.home() / "umbriel-notes.sh"
+    other.write_text("x\n")
+    foreign = Path.home() / "umbriel-foreign.sh"
+    foreign.symlink_to(tmp_path / "nothing")
+    outside = Path.home() / "umbriel-outside.sh"  # looks like a start script, but not in the builds directory
+    outside.symlink_to(tmp_path / "builds" / "pr-1-0123456" / "start")
+    assert testdrive.prune_home_links() == [gone.home_link]
+    assert not os.path.lexists(gone.home_link) and kept.home_link.is_symlink()
+    assert other.read_text() == "x\n" and foreign.is_symlink() and outside.is_symlink()

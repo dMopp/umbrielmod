@@ -17,7 +17,8 @@ Nor do they write to the home directory: every test gets its own
 ``XDG_CONFIG_HOME``, ``XDG_STATE_HOME``, ``XDG_CACHE_HOME`` and
 ``XDG_DATA_HOME`` below its ``tmp_path``, so a save that makes a backup or a
 changed setting never lands in ``~/.local/state/umbrielmod`` or
-``~/.config/umbrielmod``. In the Nix build the home directory is not even
+``~/.config/umbrielmod``; ``HOME`` itself is a directory below ``tmp_path``
+too (the Test Drive links each build's start script into it). In the Nix build the home directory is not even
 writable (``/homeless-shelter``). Modules that need these directories at a
 known place still set them themselves.
 
@@ -58,9 +59,13 @@ XDG_DIRECTORIES = ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_D
 
 @pytest.fixture(autouse=True)
 def _own_xdg_directories(tmp_path, monkeypatch):
-    """Point the XDG base directories of each test (and its child processes) into ``tmp_path``."""
+    """Point the XDG base directories and the home directory of each test (and
+    its child processes) into ``tmp_path``."""
     for name in XDG_DIRECTORIES:
         monkeypatch.setenv(name, str(tmp_path / "xdg" / name.lower()))
+    home = tmp_path / "home"  # the Test Drive links start scripts into it
+    home.mkdir(exist_ok=True)
+    monkeypatch.setenv("HOME", str(home))
 
 
 PRIVILEGED = ("pkexec", "sudo", "doas", "run0")

@@ -80,6 +80,9 @@ def test_gtk(broadway, tmp_path, check):
     for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x"),
                       ("XDG_DATA_HOME", "d")):
         env[var] = str(tmp_path / name)
+    # the broadway environment is copied once per session, before each test's own HOME:
+    # without this the Test Drive would link start scripts into the real home directory
+    env["HOME"] = os.environ["HOME"]
     work = tmp_path / "work"
     work.mkdir()
     proc = subprocess.run([sys.executable, str(CHILD), check, str(work)], env=env, cwd=ROOT,

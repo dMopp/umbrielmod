@@ -7,6 +7,7 @@ display, 77 skipped (a needed tool is missing).
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import sys
@@ -1950,7 +1951,9 @@ def check_test_drive(work: Path) -> None:
     built = next(r for r in rows if r.get_title().startswith("PR #753"))
     texts = [w.get_label() for w in descendants(built) if isinstance(w, Gtk.Label) and w.get_label()]
     # on a TTY nothing can be pasted: the short path of the build's start script, the command it runs below
-    assert ok.start_script.is_file() and ok.start_path() in texts, texts
+    # the short link in the home directory is what the page shows to type
+    assert ok.start_script.is_file() and ok.tty_path() == "~/umbriel-pr-753.sh" in texts, texts
+    assert os.readlink(Path.home() / "umbriel-pr-753.sh") == str(ok.start_script)
     command = ok.start_command()
     assert f"It runs: {command}" in texts, texts
     assert "dbus-run-session" in command and f"-c {ok.session_config}" in command and " -s " in command
@@ -2010,10 +2013,25 @@ def check_test_drive(work: Path) -> None:
     page.preview.set_visible(False)
 
     # ---- look up, warning, confirmation, build with log, cancel
+    # the danger zone comes first, in red
+    assert page.danger_row.has_css_class("error") and page.danger_row.get_title() == "Danger zone"
+    assert "cannot rule out damage" in page.danger_row.get_subtitle()
+    labels = [w.get_label() for w in descendants(win._row_of("testdrive")) if isinstance(w, Gtk.Label)]
+    assert "Test Drive (Danger Zone)" in labels, labels
     page.entry.set_text("#9")
     page.look_up()
     wait_for(lambda: page.preview.get_visible())
     assert page.p_warning.get_title() == "This runs code from carol with your user rights."
+    # first build of this pull request: locked until "I understand the risk" is ticked
+    assert page.risk_row.get_visible() and not page.risk_check.get_active()
+    assert not page.build_btn.get_sensitive()
+    toasts = []
+    real_toast, page.ctx.toast = page.ctx.toast, toasts.append
+    page.confirm_build()  # any other way in is refused as well
+    assert toasts == ["Tick “I understand the risk” first."] and not page.progress.get_visible()
+    page.ctx.toast = real_toast
+    page.risk_check.set_active(True)
+    assert page.build_btn.get_sensitive()
     assert page.p_commit.get_subtitle() == TD_SHA2 and page.p_state.get_subtitle() == "Draft"
     asked = []
     win._ask = lambda heading, body, responses, on_response, **kw: asked.append((heading, body)) or \
@@ -2034,6 +2052,7 @@ def check_test_drive(work: Path) -> None:
     asked.clear()
     page.build_btn.emit("clicked")
     assert asked and asked[0][0] == "Build Pull request #9?" and "carol" in asked[0][1], asked
+    assert testdrive.risk_accepted(testdrive.Ref("pr", "9")) and not page.risk_row.get_visible()
     # the configuration is copied in a thread: the window stays responsive, Build is locked meanwhile
     assert page.progress.get_visible() and not page.build_btn.get_sensitive()
     assert page.bar.get_text() == "Copying your configuration for Pull request #9"
@@ -2208,6 +2227,7 @@ def check_test_drive_source(work: Path) -> None:
     page.look_up()
     wait_for(lambda: page.preview.get_visible())
     asked.clear()
+    page.risk_check.set_active(True)
     page.build_btn.emit("clicked")
     assert asked[0][0] == "Build Pull request #9?" and "Meson" in asked[0][1], asked
     wait_for(lambda: len(asked) >= 2 and installed)
@@ -2232,11 +2252,38 @@ def check_test_drive_source(work: Path) -> None:
     texts = [w.get_label() for w in descendants(row) if isinstance(w, Gtk.Label) and w.get_label()]
     assert f"It runs: {done.start_command()}" in texts and str(done.prefix / "bin" / "umbriel") in done.start_command()
 
+    # ---- Debian/Ubuntu: what apt has only in too old a version is named, nothing is offered to install
+    trixie = source.Distro("debian", "Debian GNU/Linux 13 (trixie)", "apt", "trixie")
+    wlroots = source.Requirement(("wlroots-0.20",), "module", (">=0.20.1",))
+    libinput = source.Requirement(("libinput",), "module", (">=1.29",))
+    answer_all = win._ask
+    win._ask = lambda heading, body, responses, on_response, **kw: asked.append((heading, body, responses, kw)) or \
+        on_response("cancel")  # only the dialog is looked at here
+    asked.clear()
+    installed.clear()
+    page.missing_dependencies(testdrive.MissingDependencies(
+        [source.Problem(wlroots), source.Problem(libinput, "1.28.1")], trixie,
+        [source.Unavailable("libwlroots-0.20-dev", wlroots), source.Unavailable("libinput-dev", libinput, "1.28.1-1")]),
+        ())
+    heading, body, responses, kw = asked[0]
+    assert heading == "Missing build dependencies" and source.INSTALL_GUIDE in body, body
+    assert kw["details"].splitlines()[-2:] == ["libwlroots-0.20-dev: not available from your package sources",
+                                               "libinput-dev: only 1.28.1-1 available, needs >=1.29"], kw["details"]
+    assert [r for r, _label in responses] == ["cancel"] and installed == []
+    # with the backports suite: the install command names it
+    asked.clear()
+    page.missing_dependencies(testdrive.MissingDependencies(
+        [source.Problem(wlroots)], source.Distro("debian", "Debian", "apt", "trixie", "trixie-backports")), ())
+    assert "sudo apt-get install -t trixie-backports libwlroots-0.20-dev" in asked[0][3]["details"]
+    assert [r for r, _label in asked[0][2]] == ["cancel", "install"] and installed == []
+    win._ask = answer_all
+
     # ---- removing a build removes its login-screen entry; the system's entry stays
     asked.clear()
     page.remove(testdrive.get_build(ok.id))
     assert "login screen entry is removed too" in asked[0][1]
     wait_for(lambda: not ok.path.exists())
+    assert not os.path.lexists(ok.home_link)  # its link in the home directory goes with it
     assert not entry.exists() and sorted(p.name for p in sessions.iterdir()) == ["umbriel.desktop"]
     assert cfg_path.read_text() == real_text and not errors, errors
     win.close()

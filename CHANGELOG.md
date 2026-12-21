@@ -12,6 +12,25 @@ that section into the next version.
 
 ### Added
 
+- **Umbriel Test Drive on Debian and Ubuntu** (phase 3): source builds on
+  Debian 13 (Trixie) or newer and Ubuntu 26.04 or newer, with the same
+  dependency check, private prefix, start script and login-screen entry as on
+  Arch, Fedora and openSUSE. Missing build dependencies are mapped to their
+  Debian packages and installed with `apt-get` through pkexec. Before
+  installing, UmbrielMod asks apt which versions it would get: if one is too
+  old for the commit (Debian 13 and Ubuntu 26.04 without the NickH APT
+  repository from Umbriel's installation guide, which provides wlroots 0.20),
+  nothing is installed and the dialog points to that guide. Where a
+  `<codename>-backports` suite is configured, packages come from it
+  (`apt-get install -t trixie-backports`). `tools/source-build-check.sh`
+  covers Debian forky/sid/trixie and Ubuntu 26.04/26.10.
+- **Short start command:** after a successful build its start script is
+  linked into the home directory as `~/umbriel-pr-1234.sh`,
+  `~/umbriel-<branch>.sh` or `~/umbriel-<sha7>.sh`, and the page shows that
+  path to type on a TTY. The link is removed with the build; links whose
+  build was deleted by hand are cleaned up at start; builds made before get
+  their link where the name is free. A file of that name that UmbrielMod did
+  not make is never replaced (the page shows the full path).
 - **Profiles:** *Menu → Profiles…* keeps named states of the configuration –
   the main file and the included files you edit in UmbrielMod, as saved – to
   switch between. Loading a profile always shows the diff first (also with the
@@ -31,10 +50,23 @@ that section into the next version.
   matching SHA-256 checksums. Imported profiles are marked, and
   loading one says that a configuration can start programs.
 
+### Changed
+
+- **Test Drive (Danger Zone):** the page, its sidebar entry and menu item
+  are now called *Test Drive (Danger Zone)*, and the page opens with a red
+  warning: code from pull requests, branches and commits is built and runs as
+  your user, kept apart only as well as possible. The first build of each
+  pull request, branch or commit needs the tick *I understand the risk*
+  (remembered per source, `test_drive_risk_accepted` in `settings.json`);
+  *Build…* stays locked until then.
+
 ### Fixed
 
 - The GTK smoke tests gave their child processes no `XDG_DATA_HOME` of their
   own.
+- Tests ran with the real `HOME`: every test, and the GTK smoke tests' child
+  processes, now get a home directory of their own below the test's
+  temporary directory.
 
 ## [0.9.2] - 2026-12-21
 

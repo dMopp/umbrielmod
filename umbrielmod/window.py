@@ -81,7 +81,7 @@ PAGES: list[tuple[str, str, str, object, str]] = [
     ("raw", N_("Raw editor"), "code", "raw", "configuration"),
     ("backups", N_("Backups"), "history", "backups", ""),
     # hidden unless turned on in the menu (testdrive.SETTING) or a build is edited for
-    ("testdrive", N_("Umbriel Test Drive"), "flask", "testdrive", ""),
+    ("testdrive", N_("Test Drive (Danger Zone)"), "flask", "testdrive", ""),
 ]
 _GENERAL = next(spec for pid, _t, _i, spec, _d in PAGES if pid == "general")  # before sections are added
 
@@ -268,7 +268,7 @@ class MainWindow(Adw.ApplicationWindow):
         prefs = Gio.Menu()
         prefs.append(_("Changed options only"), "win.changed-only")
         prefs.append(_("Show changes before saving"), "win.review-changes")
-        prefs.append(_("Show Umbriel Test Drive"), "win.show-test-drive")
+        prefs.append(_("Show Test Drive (Danger Zone)"), "win.show-test-drive")
         menu.append_section(None, prefs)
         langs = Gio.Menu()
         langs.append(_("System default"), "win.language('')")
