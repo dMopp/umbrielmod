@@ -4,6 +4,13 @@ name: Nix
 # (no writable home directory, no network). Pushes to main and release tags
 # upload the result to the umbrielmod Cachix cache, so `nix run` and NixOS
 # installations download it instead of building it; pull requests only build.
+#
+# Once a release tag is built and cached, the `cachix` branch is moved to it
+# (the same idea as the `cachix` branches of umbriel and noctalia). A flake
+# input on `github:dMopp/umbrielmod/cachix` therefore only moves on releases
+# and always finds its build in the cache; `main` is for testing. The tag must
+# carry a valid signature by a key in main's data/allowed_signers, and the
+# branch only ever moves forward to the newest release.
 
 on:
   push:
@@ -34,3 +41,33 @@ jobs:
           skipPush: ${{ github.event_name != 'push' }}
       - name: nix build
         run: nix build .#default -L
+
+  cachix-branch:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # move the cachix branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Move the cachix branch to the release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet --force --tags origin main
+          git show origin/main:data/allowed_signers > "$RUNNER_TEMP/allowed_signers"
+          out=$(LC_ALL=C git -c gpg.ssh.allowedSignersFile="$RUNNER_TEMP/allowed_signers" \
+                -c gpg.minTrustLevel=fully verify-tag "refs/tags/$TAG" 2>&1) || { echo "$out"; exit 1; }
+          case "$out" in *'Good "git" signature for '*) ;; *) echo "::error::$TAG is not signed"; exit 1 ;; esac
+          git cat-file tag "refs/tags/$TAG" | sed -n '1,/^$/p' | grep -xF "tag $TAG" >/dev/null
+          latest=$(git tag --list 'v*' | sed 's/^v//' | sort -V | tail -n 1)
+          if [ "$TAG" != "v$latest" ]; then echo "$TAG is not the newest release (v$latest)"; exit 0; fi
+          sha=$(git rev-parse "refs/tags/$TAG^{commit}")
+          if git fetch --quiet origin cachix 2>/dev/null; then
+            git merge-base --is-ancestor FETCH_HEAD "$sha" || { echo "::error::cachix is not an ancestor of $TAG"; exit 1; }
+          fi
+          git push origin "$sha:refs/heads/cachix"
+          echo "cachix -> $TAG ($sha)"
