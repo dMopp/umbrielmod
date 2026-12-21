@@ -873,8 +873,13 @@ def lock_row(row: Gtk.Widget, keep: list[Gtk.Widget]) -> None:
     row.locked = True
 
 
-def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refresh: Callable[[], None]):
-    """Add reset + docs buttons and common texts to a row."""
+def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refresh: Callable[[], None],
+              delete: Callable[[], None] | None = None, title: str = ""):
+    """Add reset + docs buttons and common texts to a row.
+
+    With ``delete`` (an entry of a map, which has no default to go back to) the
+    row gets a delete button instead of the reset button; the reset button is
+    still returned, but never shown."""
     row.set_tooltip_markup(_tooltip(ctx, b))
     on_override = (lambda: (override_in_main(ctx, b), refresh())) if b.foreign is not None else None
     hints = row_hints(ctx, b, on_override)
@@ -900,7 +905,11 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
 
         _bind_row(row, b, update)
         b.on_change = lambda: GLib.idle_add(lambda: update() or False)  # after the edit settles
-        row.add_suffix(reset)
+        if delete is None:
+            row.add_suffix(reset)
+        elif b.foreign is None:
+            row.add_suffix(icon_button("user-trash-symbolic", _("Delete entry"), delete,
+                                       label=_("Delete {name}").format(name=title)))
         row.add_suffix(docs)
         if b.foreign is not None:  # every control is in place by now
             lock_row(row, [icons, docs])
@@ -911,21 +920,24 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
 
 
 def option_row(ctx: AppContext, opt: Option, path: tuple, tf: TomlFile | None = None,
-               title: str | None = None) -> Gtk.Widget:
-    """Build an editable row for ``opt`` stored at ``path``."""
-    return _Rebuildable(ctx, opt, path, tf, title).row
+               title: str | None = None, delete: Callable[[], None] | None = None) -> Gtk.Widget:
+    """Build an editable row for ``opt`` stored at ``path``.
+
+    ``delete``: the row is an entry of a map (an environment variable, say); it
+    gets a delete button, and an emptied text is kept as an empty string."""
+    return _Rebuildable(ctx, opt, path, tf, title, delete).row
 
 
 class _Rebuildable:
     """Builds a row and swaps it for a fresh one after a reset."""
 
-    def __init__(self, ctx, opt, path, tf, title):
-        self.ctx, self.opt, self.path, self.tf, self.title = ctx, opt, path, tf, title
+    def __init__(self, ctx, opt, path, tf, title, delete=None):
+        self.ctx, self.opt, self.path, self.tf, self.title, self.delete = ctx, opt, path, tf, title, delete
         self.row = self._build()
 
     def _build(self):
         b = OptionBinding(self.ctx, self.opt, self.path, self.tf)
-        return _make_row(self.ctx, b, self.title or humanize(self.opt.key), self.rebuild)
+        return _make_row(self.ctx, b, self.title or humanize(self.opt.key), self.rebuild, self.delete)
 
     def rebuild(self):
         parent = self.row.get_parent()
@@ -938,7 +950,8 @@ class _Rebuildable:
         self.row = new
 
 
-def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[], None]) -> Adw.PreferencesRow:
+def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[], None],
+              delete: Callable[[], None] | None = None) -> Adw.PreferencesRow:
     opt = b.opt
     t = opt.type
 
@@ -948,7 +961,7 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
     if t == "bool":
         row = Adw.SwitchRow(title=esc(title))
         row.set_active(bool(b.value()))
-        reset = _decorate(ctx, row, b, refresh)
+        reset = _decorate(ctx, row, b, refresh, delete, title)
 
         def on_bool(*_):
             b.set(row.get_active())
@@ -974,7 +987,7 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
             precise_digits(row, digits)
         val = b.value()
         row.set_value(float(val) if isinstance(val, (int, float)) else max(lo, min(hi, 0)))
-        reset = _decorate(ctx, row, b, refresh)
+        reset = _decorate(ctx, row, b, refresh, delete, title)
 
         def on_num(*_):
             v = row.get_value()
@@ -991,7 +1004,7 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
         row = Adw.ComboRow(title=esc(title), model=Gtk.StringList.new(items), use_markup=True)
         cur = b.tf.get(b.path) if b.is_set else (b.value() if b.foreign else None)
         row.set_selected(items.index(cur) if cur in items[1:] else 0)
-        reset = _decorate(ctx, row, b, refresh)
+        reset = _decorate(ctx, row, b, refresh, delete, title)
         reset.set_visible(False)  # the "Default" entry replaces the reset button
 
         def on_enum(*_):
@@ -1015,7 +1028,7 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
         hexlbl = Gtk.Label(label=val or "—", css_classes=["dim-label", "monospace"])
         row.add_suffix(hexlbl)
         row.add_suffix(btn)
-        reset = _decorate(ctx, row, b, refresh)
+        reset = _decorate(ctx, row, b, refresh, delete, title)
 
         def on_color(*_):
             s = rgba_to_string(btn.get_rgba())
@@ -1053,11 +1066,11 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
             entry.set_position(-1)
 
         row.add_suffix(SuggestButton(lambda: suggestions(ctx, opt) or [], pick))
-    reset = _decorate(ctx, row, b, refresh)
+    reset = _decorate(ctx, row, b, refresh, delete, title)
 
     def on_text(*_):
         text = entry.get_text()
-        if text == "":
+        if text == "" and not (delete is not None and not literal):  # a map entry keeps an empty string
             if b.is_set:
                 b.reset()
                 reset.set_visible(False)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from gi.repository import Adw, GLib, Gtk
 
-from .. import a11y, search
+from .. import a11y, environment, search
 from ..config import TomlFile
 from ..context import AppContext
 from ..i18n import N_, _
@@ -138,6 +138,10 @@ class MapGroup(Adw.PreferencesGroup):
         self.value_opt = ctx.schema.options.get(f"{schema_path}.<name>")
         self.fields = ctx.schema.leaves(f"{schema_path}.<name>", stop_at_collections=False)
         desc = ctx.docs.describe(schema_path) or ctx.docs.describe(f"{schema_path}.<name>")
+        if environment.is_environment(path):
+            desc = " ".join(filter(None, [desc or _("Variables Umbriel sets for itself and every program it starts. "
+                                                    "Values are text."),
+                                           _("Changes take effect only after restarting Umbriel.")]))
         if desc:
             self.set_description(esc(desc))
         box = Gtk.Box(spacing=6)
@@ -161,18 +165,31 @@ class MapGroup(Adw.PreferencesGroup):
             name = entry.get_text().strip()
             if not name:
                 return
+            if environment.is_environment(self.path) and not environment.valid_name(name):
+                entry.add_css_class("error")  # the popover stays open to fix it
+                entry.set_tooltip_text(_("Letters, digits and _ only, not starting with a digit"))
+                return
             pop.popdown()
             entry.set_text("")
             self._create(name)
 
+        def typed(*_):
+            entry.remove_css_class("error")
+            entry.set_tooltip_text(None)
+
         ok.connect("clicked", create)
         entry.connect("activate", create)
+        entry.connect("changed", typed)
+        a11y.label(entry, _("Name of the new entry"))
         btn = Gtk.MenuButton(popover=pop, valign=Gtk.Align.CENTER, css_classes=["flat"])
         btn.set_child(Adw.ButtonContent(icon_name="list-add-symbolic", label=_("Add")))
         return btn
 
     def _create(self, name: str) -> bool:
         """Add an entry; an existing name is refused instead of being replaced."""
+        if environment.is_environment(self.path) and not environment.valid_name(name):
+            self.ctx.toast(_("{name} is not a valid variable name").format(name=name))
+            return False
         path = self.path + (name,)
         owner = self.ctx.cfg.winner(path)
         if owner is not None:  # another file would merge into it key by key; edit it where it is
@@ -222,8 +239,13 @@ class MapGroup(Adw.PreferencesGroup):
 
     def _entry_row(self, name: str, tf: TomlFile) -> Gtk.Widget:
         path = self.path + (name,)
+
+        def delete():
+            self.ctx.delete(tf, path, prune=False)
+            self.refresh()
+
         if self.value_opt is not None and not self.value_opt.is_container and self.value_opt.type != "string_or_table":
-            return option_row(self.ctx, self.value_opt, path, title=name)
+            return option_row(self.ctx, self.value_opt, path, title=name, delete=delete)
         exp = Adw.ExpanderRow(title=esc(name))
         val = self.ctx.cfg.effective(path)
         if isinstance(val, dict):
@@ -231,10 +253,6 @@ class MapGroup(Adw.PreferencesGroup):
             if tf is not self.ctx.cfg.main:
                 subtitle = f"{tf.path.name} · {subtitle}"
             exp.set_subtitle(esc(subtitle))
-
-        def delete():
-            self.ctx.delete(tf, path, prune=False)
-            self.refresh()
 
         exp.add_suffix(icon_button("user-trash-symbolic", _("Delete entry"), delete,
                                    label=_("Delete {name}").format(name=name)))

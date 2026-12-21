@@ -3126,6 +3126,78 @@ def check_outputs_keyboard(work: Path) -> None:
     assert ctx.cfg.main.get(("output", "DP-9", "position")) == [round(start[0]) + 100, 10]
 
 
+def check_environment(work: Path) -> None:
+    """(b) [environment] on the Configuration page: add, change and delete variables, values as strings."""
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.pages.schema_page import MapGroup
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(A11Y_CONFIG)
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    ctx = AppContext(Config(cfg_path), Schema(A11Y_SCHEMA), Docs.load())
+    toasts: list[str] = []
+    win = MainWindow(app, ctx)
+    win.toast = toasts.append
+    ctx.toast = toasts.append
+    win.present()
+    spin(300)
+    win.sidebar.select_row(win._row_of("general"))
+    spin()
+    page = win._pages["general"]
+    group = next(w for w in descendants(page) if isinstance(w, MapGroup) and w.path == ("environment",))
+    assert "restarting Umbriel" in group.get_description(), group.get_description()
+
+    def rows() -> dict:
+        return {r.get_title(): r for r in descendants(group) if isinstance(r, Adw.ActionRow)
+                and getattr(r, "option_path", None) is not None}
+
+    row = rows()["QT_QPA_PLATFORM"]
+    assert "Takes effect after restarting Umbriel" in row.get_subtitle(), row.get_subtitle()
+    entry = next(w for w in descendants(row) if isinstance(w, Gtk.Entry))
+    assert entry.get_text() == "wayland"
+    entry.set_text("xcb")
+    assert ctx.cfg.main.get(("environment", "QT_QPA_PLATFORM")) == "xcb"
+    entry.set_text("")  # an empty value is a value, not a reset
+    assert ctx.cfg.main.get(("environment", "QT_QPA_PLATFORM")) == ""
+    # not "Reset to default" (a variable has none) but "Delete"
+    names = {b.get_tooltip_text() for b in descendants(row) if isinstance(b, Gtk.Button) and b.get_visible()}
+    assert "Delete entry" in names and "Reset to default (removes the key)" not in names, names
+    # adding: a bad name is refused, a good one gets a row with an empty string
+    assert not group._create("1-BAD") and toasts[-1] == "1-BAD is not a valid variable name"
+    assert group._create("GDK_SCALE")
+    spin()
+    assert ctx.cfg.main.get(("environment", "GDK_SCALE")) == ""
+    new = rows()["GDK_SCALE"]
+    next(w for w in descendants(new) if isinstance(w, Gtk.Entry)).set_text("2")
+    assert ctx.cfg.main.get(("environment", "GDK_SCALE")) == "2"  # a string, also when it looks like a number
+    delete = next(b for b in descendants(rows()["QT_QPA_PLATFORM"]) if isinstance(b, Gtk.Button)
+                  and b.get_tooltip_text() == "Delete entry")
+    delete.emit("clicked")
+    spin()
+    assert "QT_QPA_PLATFORM" not in rows() and ctx.cfg.main.get(("environment", "QT_QPA_PLATFORM")) is None
+    assert ctx.cfg.main.get(("environment",)) == {"GDK_SCALE": "2"}
+    # the add popover keeps a bad name for fixing instead of closing
+    add = next(w for w in descendants(group) if isinstance(w, Gtk.MenuButton))
+    add.popup()
+    spin()
+    name = next(w for w in descendants(add.get_popover()) if isinstance(w, Gtk.Entry))
+    name.set_text("NO SPACES")
+    name.emit("activate")
+    spin()
+    assert name.has_css_class("error") and add.get_active(), "the popover stays open"
+    name.set_text("OK_NAME")
+    assert not name.has_css_class("error")
+    name.emit("activate")
+    spin()
+    assert ctx.cfg.main.get(("environment", "OK_NAME")) == ""
+
+
 def review_body(dlg) -> str:
     labels = [w.get_label() for w in descendants(dlg) if isinstance(w, Gtk.Label)]
     return "\n".join(labels)
