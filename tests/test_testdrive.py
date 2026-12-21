@@ -462,6 +462,7 @@ def test_binary_switch_and_back(tmp_path, monkeypatch):
     assert len(caches) == 2 and all(c.startswith("schema-umbriel_0.1.0-") for c in caches)
     # validation uses the build, the running compositor still the system Umbriel
     calls = []
+    real_run = umbriel.subprocess.run
     monkeypatch.setattr(umbriel.subprocess, "run", lambda argv, **kw: calls.append(argv[0]) or
                         type("P", (), {"returncode": 0, "stdout": "", "stderr": ""})())
     umbriel.msg("reload")
@@ -470,8 +471,9 @@ def test_binary_switch_and_back(tmp_path, monkeypatch):
     umbriel.layers()
     umbriel.version()
     assert calls == [str(system)] * 5 + [str(build)], calls  # outputs asks twice (json, then text)
-    monkeypatch.undo()
-    monkeypatch.setattr(umbriel, "BINARY", str(system))
+    # not monkeypatch.undo(): that would also undo conftest's own XDG directories and HOME,
+    # and the schema below would be cached in the real home directory
+    monkeypatch.setattr(umbriel.subprocess, "run", real_run)
     umbriel.use_binary(None)
     assert umbriel.binary() == str(system) and "layout.gap" in schema.Schema.load().options
 

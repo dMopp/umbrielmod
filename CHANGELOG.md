@@ -96,6 +96,8 @@ that section into the next version.
 - Tests ran with the real `HOME`: every test, and the GTK smoke tests' child
   processes, now get a home directory of their own below the test's
   temporary directory.
+- A Test Drive test undid that isolation half-way through and cached a schema
+  in the real `~/.cache/umbrielmod` on every run.
 
 ## [0.9.2] - 2026-12-21
 
