@@ -85,8 +85,10 @@ def test_gtk(broadway, tmp_path, check):
     # the broadway environment is copied once per session, before each test's own HOME:
     # without this the Test Drive would link start scripts into the real home directory
     env["HOME"] = os.environ["HOME"]
-    if check == "accessibility":
-        env["GTK_A11Y"] = "test"  # GTK's in-process accessibility backend: lets the check read names and roles
+    if check in ("accessibility", "outputs_keyboard"):
+        # GTK's in-process accessibility backend: lets the check read names and roles; it is also what
+        # GTK falls back to without an accessibility bus, where an announcement crashed GTK 4.24
+        env["GTK_A11Y"] = "test"
     work = tmp_path / "work"
     work.mkdir()
     proc = subprocess.run([sys.executable, str(CHILD), check, str(work)], env=env, cwd=ROOT,

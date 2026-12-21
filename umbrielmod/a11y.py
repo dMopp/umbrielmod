@@ -37,3 +37,19 @@ def icon_button(button: Gtk.Widget, text: str, tooltip: str | None = None) -> Gt
     """Name an icon-only button (or toggle or menu button) and give it a tooltip."""
     button.set_tooltip_text(tooltip or text)
     return label(button, text)
+
+
+def announce(widget: Gtk.Widget, text: str,
+             priority: Gtk.AccessibleAnnouncementPriority = Gtk.AccessibleAnnouncementPriority.MEDIUM) -> bool:
+    """Have a screen reader say ``text`` now; returns whether it was passed on.
+
+    GTK's test backend has no announcements, and GTK 4.24 calls it regardless and
+    crashes once ``widget`` has the focus. GTK also falls back to that backend when
+    no accessibility bus is running, so without this check a desktop without
+    AT-SPI would crash here. There is no screen reader to tell in that case anyway.
+    """
+    context = widget.get_at_context()
+    if context is None or context.__gtype__.name == "GtkTestATContext":
+        return False
+    widget.announce(text, priority)
+    return True

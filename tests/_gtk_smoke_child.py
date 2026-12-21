@@ -7,6 +7,7 @@ display, 77 skipped (a needed tool is missing).
 
 from __future__ import annotations
 
+import faulthandler
 import os
 import re
 import shutil
@@ -3005,6 +3006,7 @@ def schema_window(work: Path, outputs: list | None = None, *, catch_toasts: bool
 
     umbriel.outputs = lambda: list(outputs or [])
     umbriel._mode_keywords = umbriel.MODE_KEYWORDS
+    umbriel.check = lambda path: umbriel.Validation([], "")  # no umbriel binary needed to validate and save
     cfg_path = work / "cfg" / "config.toml"
     cfg_path.parent.mkdir()
     cfg_path.write_text(A11Y_CONFIG)
@@ -3309,6 +3311,7 @@ def review_body(dlg) -> str:
 
 
 def main() -> None:
+    faulthandler.enable()  # a crash in GTK prints the Python stack of the check that caused it
     check, work = sys.argv[1], Path(sys.argv[2])
     if not Gtk.init_check():
         sys.exit(3)

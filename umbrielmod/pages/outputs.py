@@ -124,8 +124,7 @@ class Arrangement(Gtk.DrawingArea):
         self.update_property([Gtk.AccessibleProperty.DESCRIPTION], [text])
         if announce and self.selected is not None and self.has_focus():
             x, y = self.rects[self.selected][:2]
-            self.announce(_("{output} at {x}, {y}").format(output=self.selected, x=round(x), y=round(y)),
-                          Gtk.AccessibleAnnouncementPriority.MEDIUM)
+            a11y.announce(self, _("{output} at {x}, {y}").format(output=self.selected, x=round(x), y=round(y)))
 
     def _key(self, _ctl, keyval: int, _code: int, state: Gdk.ModifierType) -> bool:
         if self.selected is None or self._drag is not None:
