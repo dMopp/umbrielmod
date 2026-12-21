@@ -122,8 +122,11 @@ def test_install_command_needs_no_version_and_no_shell_variable():
     assert f"`set v {__version__}`" in readme and "`set v {{< version >}}`" in site
     assert "curl -sSL" not in readme + site and "$v/install.sh" not in readme + site
     workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
-    assert 'git show "$1:install.sh"' in workflow  # the asset comes from the signed tag
-    assert workflow.index('verify "$tag"') < workflow.index('attach "$tag"')
+    assert 'git show "$tag:install.sh" > "$RUNNER_TEMP/$tag/install.sh"' in workflow  # from the signed tag
+    assert workflow.index('verify "$tag"') < workflow.index('git show "$tag:install.sh"')
+    # releases are immutable: the asset must be part of the create call, never uploaded later
+    assert '"$RUNNER_TEMP/$tag/install.sh"' in workflow.split("gh release create \"$tag\"", 1)[1].split("published", 1)[0]
+    assert "gh release upload" not in workflow
 
 
 # ------------------------------------------------------------------ install.sh
