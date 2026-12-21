@@ -44,6 +44,7 @@ from .pages import rules as _rules  # noqa: F401
 from .pages import shaders as _shaders_page  # noqa: F401
 from .pages import testdrive as _testdrive_page  # noqa: F401
 from .pages.schema_page import SchemaPage, entry_summary, group_title
+from .profiles_dialog import ProfilesDialog
 from .schema import Schema, humanize
 from .umbriel import split_action
 from .widgets import (
@@ -261,6 +262,7 @@ class MainWindow(Adw.ApplicationWindow):
         menu.append(_("Reload"), "win.reload")
         menu.append(_("Show changes"), "win.show-changes")
         menu.append(_("Configuration files…"), "win.config-files")
+        menu.append(_("Profiles…"), "win.profiles")
         menu.append(_("Refresh temporary changes"), "win.refresh-overrides")
         menu.append(_("Update schema and descriptions"), "win.refresh-docs")
         prefs = Gio.Menu()
@@ -648,6 +650,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.act_show_changes = add("show-changes", self.show_changes, ["<Control><Shift>d"])
         add("search", self.focus_search, ["<Control>f"])
         add("config-files", self.show_config_files)
+        add("profiles", self.show_profiles)
         changed_only = Gio.SimpleAction.new_stateful("changed-only", None, GLib.Variant("b", self.ctx.changed_only))
         changed_only.connect("activate", self._toggle_changed_only)
         self.add_action(changed_only)
@@ -689,6 +692,12 @@ class MainWindow(Adw.ApplicationWindow):
         pages = [(pid, tuple(spec) if isinstance(spec, list) else FACTORY_SECTIONS.get(spec, ()))
                  for pid, _title, _icon, spec, _doc in PAGES]
         dlg = FilesDialog(self.ctx, pages)
+        dlg.present(self)
+        return dlg
+
+    def show_profiles(self) -> ProfilesDialog:
+        """Menu "Profiles": save, load, import and export named states of the configuration."""
+        dlg = ProfilesDialog(self)
         dlg.present(self)
         return dlg
 

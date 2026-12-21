@@ -31,6 +31,24 @@ that section into the next version.
   build was deleted by hand are cleaned up at start; builds made before get
   their link where the name is free. A file of that name that UmbrielMod did
   not make is never replaced (the page shows the full path).
+- **Profiles:** *Menu → Profiles…* keeps named states of the configuration –
+  the main file and the included files you edit in UmbrielMod, as saved – to
+  switch between. Loading a profile always shows the diff first (also with the
+  review before saving turned off), asks about unsaved changes (save, discard
+  or cancel), validates with `umbriel config validate` like saving, backs up
+  every file it writes and writes atomically. The state before is kept as an
+  automatic profile (the last 5), the way back. A profile only writes the
+  main file and included files you edit in UmbrielMod, or creates new files in
+  the configuration directory (which are then unlocked); locked files such as
+  `noctalia.toml` and files the profile does not know are left alone. A
+  read-only link (Home Manager, the Nix store) can be replaced by an own copy
+  first, as when saving.
+- **Profile import and export** as `.umbrielmod-profile.tar.gz` or a folder
+  with `profile.toml`. Imports are checked before anything is stored: only
+  regular TOML files below `files/`, no links, no absolute or `..` paths, at
+  most 64 files and 8 MiB unpacked (counted while reading, headers included),
+  matching SHA-256 checksums. Imported profiles are marked, and
+  loading one says that a configuration can start programs.
 
 ### Changed
 
@@ -41,6 +59,14 @@ that section into the next version.
   pull request, branch or commit needs the tick *I understand the risk*
   (remembered per source, `test_drive_risk_accepted` in `settings.json`);
   *Build…* stays locked until then.
+
+### Fixed
+
+- The GTK smoke tests gave their child processes no `XDG_DATA_HOME` of their
+  own.
+- Tests ran with the real `HOME`: every test, and the GTK smoke tests' child
+  processes, now get a home directory of their own below the test's
+  temporary directory.
 
 ## [0.9.2] - 2026-12-21
 

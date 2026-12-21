@@ -2,7 +2,7 @@
 title: Using UmbrielMod
 description: >-
   Pages, search, Umbriel's findings, trying values, saving with a diff,
-  backups, included files and the raw editor.
+  backups, profiles, included files and the raw editor.
 weight: 10
 ---
 
@@ -127,6 +127,35 @@ Before every save a copy of each file it writes is stored in
 lists them with *Restore*. Restoring first shows what it changes in the editor,
 with *Restore* and *Cancel*; the backup is loaded as an undoable change, and
 nothing is written until you save.
+
+## Profiles
+
+*Menu → Profiles…* keeps named states of the configuration to switch between –
+one for work and one for gaming, say. A profile holds the main file and the
+included files you edit in UmbrielMod (see [Editing included
+files](#editing-included-files)) as they are saved; files of other programs,
+such as `noctalia.toml`, files in the Nix store and included files outside the
+configuration directory are not part of it. *Save current configuration as
+profile…* asks for a name; with unsaved changes it offers to save them first.
+Profiles are stored in `~/.local/share/umbrielmod/profiles/`.
+
+*Load* shows the diff of every file it writes first, also when the review
+before saving is turned off. Unsaved changes are saved or discarded first, as
+you choose. The profile is then validated like a save, every file it writes is
+backed up, and the state before is kept as an automatic profile (the last
+five), so loading that one takes you back. A profile writes only the main
+file and the included files you edit in UmbrielMod, and creates files it has
+that do not exist yet (they are unlocked); locked files such as
+`noctalia.toml` and files the profile does not know stay as they are. If `config.toml` is a read-only link (Home Manager, hjem),
+UmbrielMod offers to replace it with a copy of its own first; where nothing can
+be written, *Load* is turned off and says why.
+
+*Export* writes a profile as a `.umbrielmod-profile.tar.gz`; *Import file…* and
+*Import folder…* read such an archive or a profile folder. Imports are checked
+before they are stored: only TOML files, no links, no paths leading outside,
+at most 64 files and 8 MiB, matching checksums. A configuration can start
+programs (autostart, key bindings), so imported profiles are marked and their
+diff is worth a careful look before loading.
 
 ## Included files
 
