@@ -24,19 +24,23 @@ that section into the next version.
   `<codename>-backports` suite is configured, packages come from it
   (`apt-get install -t trixie-backports`). `tools/source-build-check.sh`
   covers Debian forky/sid/trixie and Ubuntu 26.04/26.10.
-- **Test Drive (Danger Zone):** the page and its sidebar entry are now called
-  *Test Drive (Danger Zone)* and open with a red warning: code from pull
-  requests, branches and commits is built and runs as your user, kept apart
-  only as well as possible. The first build of each pull request, branch or
-  commit needs the tick *I understand the risk* (remembered per source,
-  `test_drive_risk_accepted` in `settings.json`); *Build…* stays locked until
-  then.
 - **Short start command:** after a successful build its start script is
   linked into the home directory as `~/umbriel-pr-1234.sh`,
   `~/umbriel-<branch>.sh` or `~/umbriel-<sha7>.sh`, and the page shows that
   path to type on a TTY. The link is removed with the build; links whose
-  build was deleted by hand are cleaned up at start. A file of that name that
-  UmbrielMod did not make is never replaced (the page shows the full path).
+  build was deleted by hand are cleaned up at start; builds made before get
+  their link where the name is free. A file of that name that UmbrielMod did
+  not make is never replaced (the page shows the full path).
+
+### Changed
+
+- **Test Drive (Danger Zone):** the page, its sidebar entry and menu item
+  are now called *Test Drive (Danger Zone)*, and the page opens with a red
+  warning: code from pull requests, branches and commits is built and runs as
+  your user, kept apart only as well as possible. The first build of each pull request, branch or
+  commit needs the tick *I understand the risk* (remembered per source,
+  `test_drive_risk_accepted` in `settings.json`); *Build…* stays locked until
+  then.
 
 ## [0.9.1] - 2026-12-21
 

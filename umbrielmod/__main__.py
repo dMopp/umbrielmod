@@ -83,6 +83,8 @@ class App(Adw.Application):
         except testdrive.TestDriveError as exc:
             self._fatal(str(exc))
             return
+        # Test Drive: links in the home directory to start scripts of builds removed by hand
+        testdrive.prune_home_links()
         config_path = self.config_path
         if build is not None:
             umbriel.enter_test_session(str(build.binary), str(build.session_config))

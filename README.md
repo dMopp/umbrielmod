@@ -110,10 +110,10 @@ page opens the matching section of the
 - **Raw editor** for every loaded file with search, undo/redo and a backup
   browser; with GtkSourceView 5 installed it highlights TOML and shows line
   numbers.
-- **Umbriel Test Drive** – build an upstream pull request, branch or commit
+- **Test Drive (Danger Zone)** – build an upstream pull request, branch or commit
   of Umbriel with Nix or from source and try it on a copy of your
   configuration (hidden
-  until turned on in the menu; see [below](#umbriel-test-drive)).
+  until turned on in the menu; see [below](#test-drive-danger-zone)).
 
 ## Configuration safety
 
@@ -144,7 +144,7 @@ page opens the matching section of the
 Umbriel watches its config, so saved changes apply at once – except the few
 options marked as needing a restart.
 
-## Umbriel Test Drive
+## Test Drive (Danger Zone)
 
 Try an unreleased Umbriel – a pull request, branch or commit – next to your
 installed one. Turn the page on with *Menu → Show Test Drive (Danger Zone)*. It

@@ -2,7 +2,7 @@
 commit with Nix or from source, start it from a TTY or the login screen, edit
 and validate its config copy.
 
-Hidden by default (Menu → Show Umbriel Test Drive). The backend is
+Hidden by default (Menu → Show Test Drive (Danger Zone)). The backend is
 ``umbrielmod.testdrive``; this page only shows it.
 """
 

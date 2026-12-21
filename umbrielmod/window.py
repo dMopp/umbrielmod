@@ -173,8 +173,6 @@ class MainWindow(Adw.ApplicationWindow):
         # runtime overrides (`umbriel config set`): asked on start, after saving, when the window
         # becomes active and from the menu – never polled
         ctx.on_overrides(self._on_overrides)
-        # Test Drive: links in the home directory to start scripts of builds removed by hand
-        testdrive.prune_home_links()
         ctx.on_saved(self._refresh_overrides_after_save)
         self.connect("notify::is-active", lambda *_a: self.is_active() and self.ctx.refresh_overrides())
         self.connect("destroy", lambda *_a: self._stop_live())

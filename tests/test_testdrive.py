@@ -776,7 +776,7 @@ def test_start_script_refuses_when_its_umbrielmod_is_gone(monkeypatch, tmp_path)
     proc = subprocess.run([str(build.start_script)], capture_output=True, text=True, timeout=30)
     assert proc.returncode == 1 and not started_marker.exists()
     assert proc.stderr.splitlines() == [f"The UmbrielMod that wrote this script is gone: {exe}",
-                                        "Open Umbriel Test Drive in the UmbrielMod to use; it writes this script again."]
+                                        "Open Test Drive (Danger Zone) in the UmbrielMod to use; it writes this script again."]
     # the shim too
     _program(exe)
     build.shim.unlink()
@@ -1203,6 +1203,24 @@ def test_home_link_never_replaces_what_is_not_its_own(what, tmp_path):
     elif what == "file":
         assert path.read_text() == "my own script\n"
     assert elsewhere.read_text() == "mine\n"
+
+
+def test_home_link_for_builds_made_before_it(monkeypatch):
+    """refresh() links an older build where the name is free, never over an
+    existing link: after the newer build of a pull request is removed, the
+    older one gets the name back."""
+    monkeypatch.setattr(Build, "write_start_script", lambda self: True)
+    old = ok_build("pr", "753", SHA)
+    new = ok_build("pr", "753", SHA2)
+    testdrive.link_home(new)
+    old.refresh()
+    assert os.readlink(old.home_link) == str(new.start_script)  # not taken over
+    testdrive.remove_build(new)
+    old.refresh()
+    assert os.readlink(old.home_link) == str(old.start_script)
+    (Path.home() / "umbriel-main.sh").write_text("mine\n")
+    ok_build("branch", "main").refresh()
+    assert (Path.home() / "umbriel-main.sh").read_text() == "mine\n"
 
 
 def test_prune_home_links_removes_only_links_to_builds_that_are_gone(tmp_path):

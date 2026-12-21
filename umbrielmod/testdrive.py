@@ -454,8 +454,10 @@ class Build:
     def refresh(self) -> bool:
         """Settle the status of a build whose process is gone (it finished while
         UmbrielMod was closed, or the computer was restarted). True when it changed."""
-        if self.status == "ok":
-            self.write_start_script()  # builds made before the script (or this version of it) get it
+        # builds made before the script (or this version of it) get it, and the link in
+        # the home directory where its name is free (an existing link is never taken over)
+        if self.status == "ok" and self.write_start_script() and not os.path.lexists(self.home_link):
+            link_home(self)
         if self.status != "building" or self.running():
             return False
         self._finish(0 if self.built() else 1)
@@ -496,7 +498,7 @@ class Build:
         foreign = _("This test build belongs to {user} (uid {uid}); only that user can start it.").format(
             user=user_name(uid), uid=uid)
         gone = _("The UmbrielMod that wrote this script is gone:")
-        again = _("Open Umbriel Test Drive in the UmbrielMod to use; it writes this script again.")
+        again = _("Open Test Drive (Danger Zone) in the UmbrielMod to use; it writes this script again.")
         text = (f"#!/bin/sh\n"
                 f"# Umbriel Test Drive: starts build {self.id} (commit {self.sha}) on its configuration copy,\n"
                 f"# with its own state, log and D-Bus session, the autostart entries chosen for it\n"
