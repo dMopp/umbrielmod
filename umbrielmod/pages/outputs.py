@@ -19,6 +19,7 @@ from ..widgets import (
     TargetGroup,
     doc_button,
     esc,
+    full_labels,
     option_row,
     update_diagnostics,
 )
@@ -369,7 +370,7 @@ class OutputsPage(Adw.PreferencesPage):
         if current and current not in values:
             values.append(current)
             labels.append(_("{mode} (from config)").format(mode=current))
-        row = Adw.ComboRow(title=_("Mode"), model=Gtk.StringList.new(labels), use_markup=True)
+        row = full_labels(Adw.ComboRow(title=_("Mode"), model=Gtk.StringList.new(labels), use_markup=True))
         row.set_subtitle(esc(self.ctx.docs.describe("output.<name>.mode") or _("Resolution and refresh rate")))
         row.add_suffix(doc_button(self.ctx, self.ctx.docs.url("output.<name>.mode"), "mode"))
         row.set_subtitle_lines(2)

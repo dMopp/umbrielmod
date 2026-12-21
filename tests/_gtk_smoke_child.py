@@ -3222,6 +3222,47 @@ def check_environment(work: Path) -> None:
     assert ctx.cfg.main.get(("environment", "OK_NAME")) == ""
 
 
+def check_mode_labels(work: Path) -> None:
+    """(e) the mode menu of an output shows its labels in full, in a narrow window too."""
+    from umbrielmod import i18n, umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    i18n.load("de")  # the German tags ("aktuell, bevorzugt") are the ones that were cut off
+    fixture = Path(__file__).resolve().parent / "fixtures" / "umbriel-outputs.json"
+    connected = umbriel.parse_outputs_json(fixture.read_text())
+    umbriel.outputs = lambda: connected  # never the session's outputs
+    umbriel._mode_keywords = umbriel.MODE_KEYWORDS
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(A11Y_CONFIG)
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    ctx = AppContext(Config(cfg_path), Schema(A11Y_SCHEMA), Docs.load())
+    win = MainWindow(app, ctx)
+    win.present()
+    spin(300)
+    win.sidebar.select_row(win._row_of("outputs"))
+    spin()
+    page = win._pages["outputs"]
+    row = next(w for w in descendants(page) if isinstance(w, Adw.ComboRow) and w.get_title() == i18n._("Mode"))
+    current = next(i for i, m in enumerate(connected[0].modes) if m.current)
+    row.set_selected(current + 1 + len(umbriel.MODE_KEYWORDS))  # "Automatic" and the keywords come first
+    spin()
+    full = connected[0].modes[current].label()
+    assert "(aktuell)" in full, full  # in German, as reported
+    for width in (1200, 900):
+        win.set_default_size(width, 800)
+        spin(300)
+        shown = [w for w in descendants(row) if isinstance(w, Gtk.Label) and w.get_label() == full and w.get_mapped()]
+        assert shown, f"{full!r} not shown at {width} px"
+        cut = [w.get_label() for w in shown if w.get_layout().is_ellipsized()]
+        assert not cut, f"cut off at {width} px: {cut}"
+
+
 def review_body(dlg) -> str:
     labels = [w.get_label() for w in descendants(dlg) if isinstance(w, Gtk.Label)]
     return "\n".join(labels)

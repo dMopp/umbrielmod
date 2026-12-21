@@ -96,6 +96,25 @@ def append_suffix(row: Adw.ActionRow | Adw.ExpanderRow, widget: Gtk.Widget) -> N
         box.reorder_child_after(widget, box.get_last_child())
 
 
+def full_labels(row: Adw.ComboRow) -> Adw.ComboRow:
+    """Show the entries of ``row`` in full: its default factory cuts long ones off
+    ("2560×1440 @ 143.973 Hz (aktuell, bev…"); these wrap instead when space is short.
+
+    The factory is used for the chosen entry in the row as well as for the list."""
+    factory = Gtk.SignalListItemFactory()
+
+    def setup(_f, item):
+        item.set_child(Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR))
+
+    def bind(_f, item):
+        item.get_child().set_label(item.get_item().get_string())
+
+    factory.connect("setup", setup)
+    factory.connect("bind", bind)
+    row.set_factory(factory)
+    return row
+
+
 class SuggestButton(Gtk.MenuButton):
     """A drop-down button offering values (with optional descriptions)."""
 
@@ -1017,7 +1036,7 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
         default = opt.default if opt.has_default else None
         first = _("Default ({value})").format(value=default) if default is not None else _("Not set")
         items = [first, *opt.values]
-        row = Adw.ComboRow(title=esc(title), model=Gtk.StringList.new(items), use_markup=True)
+        row = full_labels(Adw.ComboRow(title=esc(title), model=Gtk.StringList.new(items), use_markup=True))
         cur = b.tf.get(b.path) if b.is_set else (b.value() if b.foreign else None)
         row.set_selected(items.index(cur) if cur in items[1:] else 0)
         reset = _decorate(ctx, row, b, refresh, delete, title)
