@@ -18,14 +18,17 @@ that section into the next version.
   review before saving turned off), asks about unsaved changes (save, discard
   or cancel), validates with `umbriel config validate` like saving, backs up
   every file it writes and writes atomically. The state before is kept as an
-  automatic profile (the last 5), the way back. Files the profile does not
-  know are left alone. A read-only link (Home Manager, the Nix store) can be
-  replaced by an own copy first, as when saving.
+  automatic profile (the last 5), the way back. A profile only writes the
+  main file and included files you edit in UmbrielMod, or creates new files in
+  the configuration directory (which are then unlocked); locked files such as
+  `noctalia.toml` and files the profile does not know are left alone. A
+  read-only link (Home Manager, the Nix store) can be replaced by an own copy
+  first, as when saving.
 - **Profile import and export** as `.umbrielmod-profile.tar.gz` or a folder
   with `profile.toml`. Imports are checked before anything is stored: only
   regular TOML files below `files/`, no links, no absolute or `..` paths, at
-  most 64 files and 8 MiB, matching SHA-256 checksums; a profile only ever
-  writes into the configuration directory. Imported profiles are marked, and
+  most 64 files and 8 MiB unpacked (counted while reading, headers included),
+  matching SHA-256 checksums. Imported profiles are marked, and
   loading one says that a configuration can start programs.
 
 ### Fixed

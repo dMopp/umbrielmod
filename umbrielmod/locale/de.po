@@ -69,7 +69,7 @@ msgid "Not validated: {reason}"
 msgstr "Nicht geprüft: {reason}"
 
 #: umbrielmod/config.py:1170
-#: umbrielmod/profiles.py:636
+#: umbrielmod/profiles.py:678
 msgid "These files cannot be written (read-only or managed by another tool?):\n{files}"
 msgstr "Diese Dateien können nicht geschrieben werden (schreibgeschützt oder von einem anderen Werkzeug verwaltet?):\n{files}"
 
@@ -119,27 +119,27 @@ msgstr "Gelöscht"
 msgid "Changes"
 msgstr "Änderungen"
 
-#: umbrielmod/diff_dialog.py:123
+#: umbrielmod/diff_dialog.py:124
 msgid "Review changes"
 msgstr "Änderungen prüfen"
 
-#: umbrielmod/diff_dialog.py:123
+#: umbrielmod/diff_dialog.py:124
 msgid "Restore backup?"
 msgstr "Sicherung wiederherstellen?"
 
-#: umbrielmod/diff_dialog.py:123
+#: umbrielmod/diff_dialog.py:124
 msgid "Switch to the new names?"
 msgstr "Auf die neuen Namen umstellen?"
 
-#: umbrielmod/diff_dialog.py:124
+#: umbrielmod/diff_dialog.py:125
 msgid "Split into files?"
 msgstr "In Dateien aufteilen?"
 
-#: umbrielmod/diff_dialog.py:124
+#: umbrielmod/diff_dialog.py:125
 msgid "Load profile?"
 msgstr "Profil laden?"
 
-#: umbrielmod/diff_dialog.py:124
+#: umbrielmod/diff_dialog.py:125
 #: umbrielmod/pages/shaders.py:188
 #: umbrielmod/profiles_dialog.py:149
 #: umbrielmod/profiles_dialog.py:193
@@ -154,43 +154,43 @@ msgstr "Ungespeicherte Änderungen"
 msgid "Included by {file}"
 msgstr "Eingebunden von {file}"
 
-#: umbrielmod/diff_dialog.py:152
+#: umbrielmod/diff_dialog.py:153
 msgid "_Don't show this before saving again"
 msgstr "_Vor dem Speichern nicht mehr zeigen"
 
-#: umbrielmod/diff_dialog.py:157
 #: umbrielmod/diff_dialog.py:158
 #: umbrielmod/diff_dialog.py:159
 #: umbrielmod/diff_dialog.py:160
 #: umbrielmod/diff_dialog.py:161
+#: umbrielmod/diff_dialog.py:162
 msgid "_Cancel"
 msgstr "_Abbrechen"
 
-#: umbrielmod/diff_dialog.py:157
+#: umbrielmod/diff_dialog.py:158
 msgid "_Save"
 msgstr "_Speichern"
 
-#: umbrielmod/diff_dialog.py:158
+#: umbrielmod/diff_dialog.py:159
 msgid "_Restore"
 msgstr "_Wiederherstellen"
 
-#: umbrielmod/diff_dialog.py:159
+#: umbrielmod/diff_dialog.py:160
 msgid "S_witch"
 msgstr "_Umstellen"
 
-#: umbrielmod/diff_dialog.py:160
+#: umbrielmod/diff_dialog.py:161
 msgid "S_plit"
 msgstr "_Aufteilen"
 
-#: umbrielmod/diff_dialog.py:161
+#: umbrielmod/diff_dialog.py:162
 msgid "_Load"
 msgstr "_Laden"
 
-#: umbrielmod/diff_dialog.py:162
+#: umbrielmod/diff_dialog.py:163
 msgid "_Close"
 msgstr "_Schließen"
 
-#: umbrielmod/diff_dialog.py:143
+#: umbrielmod/diff_dialog.py:144
 msgid "{file} is not valid TOML and is not saved: {error}"
 msgstr "{file} ist kein gültiges TOML und wird nicht gespeichert: {error}"
 
@@ -2370,175 +2370,188 @@ msgstr "Speichere die Konfiguration einmal, bevor du die Live-Vorschau verwendes
 msgid "The live preview only works for the configuration Umbriel is running ({path})."
 msgstr "Die Live-Vorschau funktioniert nur mit der Konfiguration, die Umbriel gerade verwendet ({path})."
 
-#: umbrielmod/profiles.py:595
+#: umbrielmod/profiles.py:637
 msgid "The configuration cannot be written (read-only). Profiles can still be saved, exported and imported."
 msgstr "Die Konfiguration kann nicht geschrieben werden (schreibgeschützt). Profile lassen sich weiterhin speichern, exportieren und importieren."
 
-#: umbrielmod/profiles.py:593
+#: umbrielmod/profiles.py:635
 msgid "The configuration is managed by Nix and cannot be written: change it in your Nix configuration. Profiles can still be saved, exported and imported."
 msgstr "Die Konfiguration wird von Nix verwaltet und kann nicht geschrieben werden: Ändere sie in deiner Nix-Konfiguration. Profile lassen sich weiterhin speichern, exportieren und importieren."
 
-#: umbrielmod/profiles.py:113
+#: umbrielmod/profiles.py:114
 msgid "The name is empty."
 msgstr "Der Name ist leer."
 
-#: umbrielmod/profiles.py:117
+#: umbrielmod/profiles.py:118
 msgid "The name contains control characters."
 msgstr "Der Name enthält Steuerzeichen."
 
-#: umbrielmod/profiles.py:165
+#: umbrielmod/profiles.py:166
 msgid "The profile lists no files."
 msgstr "Das Profil nennt keine Dateien."
 
-#: umbrielmod/profiles.py:192
+#: umbrielmod/profiles.py:193
 msgid "The profile must have exactly one main file."
 msgstr "Das Profil muss genau eine Hauptdatei haben."
 
-#: umbrielmod/profiles.py:325
+#: umbrielmod/profiles.py:352
 msgid "No such profile."
 msgstr "Dieses Profil gibt es nicht."
 
-#: umbrielmod/profiles.py:611
+#: umbrielmod/profiles.py:653
 msgid "The configuration has unsaved changes."
 msgstr "Die Konfiguration hat ungespeicherte Änderungen."
 
-#: umbrielmod/profiles.py:613
+#: umbrielmod/profiles.py:655
 msgid "The profile matches the configuration."
 msgstr "Das Profil entspricht der Konfiguration."
 
-#: umbrielmod/profiles.py:207
+#: umbrielmod/profiles.py:208
 msgid "The profile has too many entries."
 msgstr "Das Profil hat zu viele Einträge."
 
-#: umbrielmod/profiles.py:251
+#: umbrielmod/profiles.py:252
 msgid "The profile is nested too deeply."
 msgstr "Das Profil ist zu tief verschachtelt."
 
-#: umbrielmod/profiles.py:66
+#: umbrielmod/profiles.py:67
 msgid "A profile named “{name}” already exists."
 msgstr "Ein Profil namens „{name}“ gibt es schon."
 
-#: umbrielmod/profiles.py:115
+#: umbrielmod/profiles.py:116
 msgid "The name is longer than {n} characters."
 msgstr "Der Name ist länger als {n} Zeichen."
 
-#: umbrielmod/profiles.py:139
-#: umbrielmod/profiles.py:142
+#: umbrielmod/profiles.py:140
+#: umbrielmod/profiles.py:143
 msgid "Invalid file path in the profile: {path}"
 msgstr "Ungültiger Dateipfad im Profil: {path}"
 
-#: umbrielmod/profiles.py:144
+#: umbrielmod/profiles.py:145
 msgid "Only TOML files can be part of a profile: {path}"
 msgstr "Nur TOML-Dateien können zu einem Profil gehören: {path}"
 
-#: umbrielmod/profiles.py:158
+#: umbrielmod/profiles.py:159
 msgid "{file} has no format version."
 msgstr "{file} hat keine Formatversion."
 
-#: umbrielmod/profiles.py:160
+#: umbrielmod/profiles.py:161
 msgid "The profile was made by a newer UmbrielMod (format {n}); update UmbrielMod to use it."
 msgstr "Das Profil stammt von einer neueren UmbrielMod-Version (Format {n}); aktualisiere UmbrielMod, um es zu nutzen."
 
-#: umbrielmod/profiles.py:167
+#: umbrielmod/profiles.py:168
 msgid "The profile has more than {n} files."
 msgstr "Das Profil hat mehr als {n} Dateien."
 
-#: umbrielmod/profiles.py:190
+#: umbrielmod/profiles.py:191
 msgid "The profile contains files it does not list: {files}"
 msgstr "Das Profil enthält Dateien, die es nicht nennt: {files}"
 
-#: umbrielmod/profiles.py:224
+#: umbrielmod/profiles.py:225
 msgid "The profile contains an unsafe path: {path}"
 msgstr "Das Profil enthält einen unsicheren Pfad: {path}"
 
-#: umbrielmod/profiles.py:237
+#: umbrielmod/profiles.py:238
 msgid "{file} is missing: this is not an UmbrielMod profile."
 msgstr "{file} fehlt: Das ist kein UmbrielMod-Profil."
 
-#: umbrielmod/profiles.py:274
+#: umbrielmod/profiles.py:275
 msgid "{path} is not a directory."
 msgstr "{path} ist kein Ordner."
 
-#: umbrielmod/profiles.py:625
-msgid "Changed since the changes were shown:\n{files}"
-msgstr "Geändert, seit die Änderungen angezeigt wurden:\n{files}"
+#: umbrielmod/profiles.py:591
+msgid "{path} is the main file of the configuration."
+msgstr "{path} ist die Hauptdatei der Konfiguration."
 
-#: umbrielmod/profiles.py:640
-msgid "Before switching to {name}"
-msgstr "Vor dem Wechsel zu {name}"
+#: umbrielmod/profiles.py:598
+msgid "{path} exists but is not part of the configuration UmbrielMod edits."
+msgstr "{path} gibt es, aber die Datei gehört nicht zu der Konfiguration, die UmbrielMod bearbeitet."
 
-#: umbrielmod/profiles.py:155
-#: umbrielmod/profiles.py:186
-msgid "{file} is not valid TOML: {error}"
-msgstr "{file} ist kein gültiges TOML: {error}"
-
-#: umbrielmod/profiles.py:172
-msgid "{file} is not valid."
-msgstr "{file} ist ungültig."
-
-#: umbrielmod/profiles.py:175
-msgid "The profile lists {path} twice."
-msgstr "Das Profil nennt {path} doppelt."
-
-#: umbrielmod/profiles.py:178
-msgid "The profile lacks the file {path}."
-msgstr "Dem Profil fehlt die Datei {path}."
-
-#: umbrielmod/profiles.py:181
-msgid "The checksum of {path} does not match: the profile is damaged."
-msgstr "Die Prüfsumme von {path} stimmt nicht: Das Profil ist beschädigt."
-
-#: umbrielmod/profiles.py:211
-msgid "{path} is larger than {size} MiB."
-msgstr "{path} ist größer als {size} MiB."
-
-#: umbrielmod/profiles.py:214
-msgid "The profile is larger than {size} MiB."
-msgstr "Das Profil ist größer als {size} MiB."
-
-#: umbrielmod/profiles.py:234
-msgid "The profile contains an unexpected file: {path}"
-msgstr "Das Profil enthält eine unerwartete Datei: {path}"
-
-#: umbrielmod/profiles.py:241
-msgid "{file} is not valid UTF-8."
-msgstr "{file} ist kein gültiges UTF-8."
-
-#: umbrielmod/profiles.py:283
-msgid "The file is larger than {size} MiB."
-msgstr "Die Datei ist größer als {size} MiB."
-
-#: umbrielmod/profiles.py:303
-msgid "The archive is damaged."
-msgstr "Das Archiv ist beschädigt."
-
-#: umbrielmod/profiles.py:308
-msgid "Not a valid profile archive: {error}"
-msgstr "Kein gültiges Profilarchiv: {error}"
-
-#: umbrielmod/profiles.py:571
-msgid "{path} is a directory."
-msgstr "{path} ist ein Ordner."
-
-#: umbrielmod/profiles.py:642
-msgid "The current state could not be kept as a profile: {error}"
-msgstr "Der aktuelle Stand konnte nicht als Profil gesichert werden: {error}"
-
-#: umbrielmod/profiles.py:567
+#: umbrielmod/profiles.py:601
 msgid "{path} would be written outside the configuration directory."
 msgstr "{path} würde außerhalb des Konfigurationsordners geschrieben."
 
-#: umbrielmod/profiles.py:577
-#: umbrielmod/profiles.py:493
+#: umbrielmod/profiles.py:667
+msgid "Changed since the changes were shown:\n{files}"
+msgstr "Geändert, seit die Änderungen angezeigt wurden:\n{files}"
+
+#: umbrielmod/profiles.py:682
+msgid "Before switching to {name}"
+msgstr "Vor dem Wechsel zu {name}"
+
+#: umbrielmod/profiles.py:156
+#: umbrielmod/profiles.py:187
+msgid "{file} is not valid TOML: {error}"
+msgstr "{file} ist kein gültiges TOML: {error}"
+
+#: umbrielmod/profiles.py:173
+msgid "{file} is not valid."
+msgstr "{file} ist ungültig."
+
+#: umbrielmod/profiles.py:176
+msgid "The profile lists {path} twice."
+msgstr "Das Profil nennt {path} doppelt."
+
+#: umbrielmod/profiles.py:179
+msgid "The profile lacks the file {path}."
+msgstr "Dem Profil fehlt die Datei {path}."
+
+#: umbrielmod/profiles.py:182
+msgid "The checksum of {path} does not match: the profile is damaged."
+msgstr "Die Prüfsumme von {path} stimmt nicht: Das Profil ist beschädigt."
+
+#: umbrielmod/profiles.py:212
+msgid "{path} is larger than {size} MiB."
+msgstr "{path} ist größer als {size} MiB."
+
+#: umbrielmod/profiles.py:215
+#: umbrielmod/profiles.py:294
+msgid "The profile is larger than {size} MiB."
+msgstr "Das Profil ist größer als {size} MiB."
+
+#: umbrielmod/profiles.py:235
+msgid "The profile contains an unexpected file: {path}"
+msgstr "Das Profil enthält eine unerwartete Datei: {path}"
+
+#: umbrielmod/profiles.py:242
+msgid "{file} is not valid UTF-8."
+msgstr "{file} ist kein gültiges UTF-8."
+
+#: umbrielmod/profiles.py:304
+msgid "The file is larger than {size} MiB."
+msgstr "Die Datei ist größer als {size} MiB."
+
+#: umbrielmod/profiles.py:335
+msgid "Not a valid profile archive: {error}"
+msgstr "Kein gültiges Profilarchiv: {error}"
+
+#: umbrielmod/profiles.py:594
+msgid "{path} is not edited in UmbrielMod: turn on editing for it in Menu → Configuration files first."
+msgstr "{path} wird nicht in UmbrielMod bearbeitet: Schalte die Bearbeitung zuerst unter Menü → Konfigurationsdateien ein."
+
+#: umbrielmod/profiles.py:613
+msgid "{path} is a directory."
+msgstr "{path} ist ein Ordner."
+
+#: umbrielmod/profiles.py:685
+msgid "The current state could not be kept as a profile: {error}"
+msgstr "Der aktuelle Stand konnte nicht als Profil gesichert werden: {error}"
+
+#: umbrielmod/profiles.py:330
+msgid "The archive is damaged."
+msgstr "Das Archiv ist beschädigt."
+
+#: umbrielmod/profiles.py:619
+#: umbrielmod/profiles.py:520
 msgid "{path} cannot be read: {error}"
 msgstr "{path} kann nicht gelesen werden: {error}"
 
-#: umbrielmod/profiles.py:271
-#: umbrielmod/profiles.py:296
+#: umbrielmod/profiles.py:272
+#: umbrielmod/profiles.py:323
 msgid "The profile contains a link or special file: {path}"
 msgstr "Das Profil enthält eine Verknüpfung oder Sonderdatei: {path}"
 
-#: umbrielmod/profiles.py:298
+#: umbrielmod/profiles.py:325
 msgid "The profile contains {path} twice."
 msgstr "Das Profil enthält {path} doppelt."
 

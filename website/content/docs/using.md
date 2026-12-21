@@ -143,8 +143,10 @@ Profiles are stored in `~/.local/share/umbrielmod/profiles/`.
 before saving is turned off. Unsaved changes are saved or discarded first, as
 you choose. The profile is then validated like a save, every file it writes is
 backed up, and the state before is kept as an automatic profile (the last
-five), so loading that one takes you back. Files the profile does not know stay
-as they are. If `config.toml` is a read-only link (Home Manager, hjem),
+five), so loading that one takes you back. A profile writes only the main
+file and the included files you edit in UmbrielMod, and creates files it has
+that do not exist yet (they are unlocked); locked files such as
+`noctalia.toml` and files the profile does not know stay as they are. If `config.toml` is a read-only link (Home Manager, hjem),
 UmbrielMod offers to replace it with a copy of its own first; where nothing can
 be written, *Load* is turned off and says why.
 

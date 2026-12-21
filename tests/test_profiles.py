@@ -168,7 +168,36 @@ def test_load_creates_files_the_profile_has(tmp_path):
     assert [w.old for w in plan.writes] == [None, MAIN]
     assert profiles.apply(cfg, plan).ok
     assert text(cfg.dir / "sub" / "x.toml") == "[misc]\nx = 1\n"
-    assert any(f.path.name == "x.toml" for f in cfg.files)
+    new = by_name(cfg, "x.toml")
+    assert cfg.editable(new)  # unlocked: the next profile keeps it
+    assert [f.path for f in profiles.snapshot(cfg)[0]] == ["config.toml", "keybinds.toml", "sub/x.toml"]
+
+
+def test_linked_include_round_trips(tmp_path):
+    """An unlocked include that is a link to a file elsewhere (dotfiles) is saved and loaded through the link."""
+    dotfiles = write(tmp_path / "dotfiles" / "keybinds.toml", BINDS)
+    conf = tmp_path / "conf"
+    write(conf / "noctalia.toml", THEME)
+    conf.joinpath("keybinds.toml").symlink_to(dotfiles)
+    cfg = Config(write(conf / "config.toml", MAIN))
+    cfg.set_unlocked(by_name(cfg, "keybinds.toml"), True)
+    p = profiles.save_current(cfg, "Dots")
+    assert [f.path for f in p.files] == ["config.toml", "keybinds.toml"]
+    write(dotfiles, "# changed\n")
+    cfg.reload()
+    assert profiles.apply(cfg, profiles.plan(cfg, p)).ok
+    assert text(dotfiles) == BINDS and (conf / "keybinds.toml").is_symlink()
+
+
+def test_load_never_writes_locked_or_unknown_files(tmp_path):
+    """Another program's file (locked noctalia.toml) or a file the configuration does not edit stays untouched,
+    whatever an imported profile holds."""
+    cfg = make(tmp_path)
+    write(cfg.dir / "stray.toml", "a = 1\n")
+    for rel in ("noctalia.toml", "stray.toml"):
+        with pytest.raises(ProfileError, match="noctalia.toml|stray.toml"):
+            profiles.plan(cfg, Profile("P", [ProfileFile("config.toml", MAIN, True), ProfileFile(rel, "x = 2\n")]))
+    assert text(cfg.dir / "noctalia.toml") == THEME and text(cfg.dir / "stray.toml") == "a = 1\n"
 
 
 def test_load_goes_to_the_configurations_main_file_whatever_its_name(tmp_path):
@@ -268,6 +297,19 @@ def test_read_only_main_file_offers_an_own_copy(tmp_path):
     finally:
         store.chmod(0o755)
         (tmp_path / "conf").chmod(0o755)
+
+
+def test_loading_an_old_automatic_profile_keeps_it(tmp_path):
+    cfg = make(tmp_path)
+    for i in range(profiles.AUTO_KEEP):
+        write(cfg.main.path, MAIN.replace("gap = 4", f"gap = {i}"))
+        cfg.reload()
+        profiles.save_current(cfg, f"Before {i}", automatic=True)
+    oldest = profiles.list_profiles()[0][-1]
+    assert oldest.automatic and "gap = 0" in oldest.main.text
+    assert profiles.apply(cfg, profiles.plan(cfg, oldest)).ok
+    assert profiles.find(oldest.name) is not None  # not pruned while it is the one loaded
+    assert "gap = 0" in text(cfg.main.path)
 
 
 def test_automatic_profiles_are_pruned(tmp_path):
@@ -374,6 +416,21 @@ def test_import_refuses_too_many_entries_and_big_files(tmp_path):
     junk = write(tmp_path / "junk.tar.gz", "not an archive")
     with pytest.raises(ProfileError, match="Not a valid"):
         profiles.read_source(junk)
+
+
+def test_import_counts_what_an_archive_unpacks_to(tmp_path):
+    """A gzip bomb in a long-name header (tarfile keeps it in memory) is stopped while it is read."""
+    bomb = tmp_path / "bomb.tar.gz"
+    with tarfile.open(bomb, "w:gz", format=tarfile.GNU_FORMAT) as tar:
+        tar.addfile(info("files/" + "a" * (profiles.MAX_TOTAL_BYTES * 2) + ".toml", size=0), io.BytesIO(b""))
+    assert bomb.stat().st_size < profiles.MAX_ARCHIVE_BYTES
+    with pytest.raises(ProfileError, match="larger"):
+        profiles.read_source(bomb)
+    xz = tmp_path / "p.tar.xz"  # only plain and gzip-compressed tar
+    with tarfile.open(xz, "w:xz") as tar:
+        tar.addfile(info("profile.toml", size=0), io.BytesIO(b""))
+    with pytest.raises(ProfileError, match="Not a valid"):
+        profiles.read_source(xz)
 
 
 def test_import_from_a_folder_refuses_links(tmp_path):

@@ -13,13 +13,16 @@ checked hard before anything is stored (``read_source``): only regular files,
 no links, no absolute or ``..`` paths, limited size, valid TOML, matching
 checksums. Loading a profile (``apply``) works like saving: validation on a
 scratch copy, a backup of every file it writes, atomic writes, and an
-automatic profile of the state before it (the way back). Files the profile
-does not know are left alone; a file it has that does not exist is created.
+automatic profile of the state before it (the way back). It writes only the
+main file and files edited in UmbrielMod, or creates files in the config
+directory (then unlocked); locked files and files the profile does not know
+are left alone.
 """
 
 from __future__ import annotations
 
 import datetime as _dt
+import gzip
 import hashlib
 import io
 import os
@@ -276,8 +279,28 @@ def _read_dir(root: Path) -> dict[str, bytes]:
     return out
 
 
+class _Capped:
+    """Reads at most ``limit`` bytes from ``fh``, then refuses: what an archive
+    unpacks to is counted as it is read, headers included (tarfile keeps a
+    long-name or pax header in memory before it returns the entry)."""
+
+    def __init__(self, fh, limit: int):
+        self.fh, self.left = fh, limit
+
+    def read(self, n: int = -1) -> bytes:
+        if n is None or n < 0:
+            n = self.left + 1
+        data = self.fh.read(min(n, self.left + 1))
+        self.left -= len(data)
+        if self.left < 0:
+            raise ProfileError(_("The profile is larger than {size} MiB.").format(size=MAX_TOTAL_BYTES >> 20))
+        return data
+
+
 def _read_tar(path: Path) -> dict[str, bytes]:
-    """Every file of the archive ({path: content}), checked entry by entry before it is read; nothing is extracted."""
+    """Every file of the archive ({path: content}), checked entry by entry
+    before it is read; nothing is extracted. Plain or gzip-compressed tar,
+    read as a stream through _Capped."""
     try:
         if path.stat().st_size > MAX_ARCHIVE_BYTES:
             raise ProfileError(_("The file is larger than {size} MiB.").format(size=MAX_ARCHIVE_BYTES >> 20))
@@ -285,26 +308,32 @@ def _read_tar(path: Path) -> dict[str, bytes]:
         raise ProfileError(str(exc)) from exc
     budget = _Budget()
     out: dict[str, bytes] = {}
+    # the files, plus a header and padding per entry
+    limit = MAX_TOTAL_BYTES + MAX_MEMBERS * 3 * tarfile.BLOCKSIZE + tarfile.RECORDSIZE
     try:
-        with tarfile.open(path, "r:*") as tar:
-            while (member := tar.next()) is not None:
-                budget.member()
-                name = _member_name(member.name)
-                if member.isdir():
-                    continue
-                if not member.isfile():  # links, devices, fifos
-                    raise ProfileError(_("The profile contains a link or special file: {path}").format(path=name))
-                if name in out:
-                    raise ProfileError(_("The profile contains {path} twice.").format(path=name))
-                budget.file(name, member.size)
-                fh = tar.extractfile(member)
-                data = fh.read(MAX_FILE_BYTES + 1) if fh is not None else b""
-                if len(data) != member.size:
-                    raise ProfileError(_("The archive is damaged."))
-                out[name] = data
-    except (tarfile.TarError, EOFError, OSError, ValueError) as exc:
-        if isinstance(exc, ProfileError):
-            raise
+        with open(path, "rb") as raw:
+            gz = raw.read(2) == b"\x1f\x8b"
+            raw.seek(0)
+            source = gzip.GzipFile(fileobj=raw, mode="rb") if gz else raw
+            with tarfile.open(fileobj=_Capped(source, limit), mode="r|") as tar:
+                while (member := tar.next()) is not None:
+                    budget.member()
+                    name = _member_name(member.name)
+                    if member.isdir():
+                        continue
+                    if not member.isfile():  # links, devices, fifos
+                        raise ProfileError(_("The profile contains a link or special file: {path}").format(path=name))
+                    if name in out:
+                        raise ProfileError(_("The profile contains {path} twice.").format(path=name))
+                    budget.file(name, member.size)
+                    fh = tar.extractfile(member)
+                    data = fh.read(MAX_FILE_BYTES + 1) if fh is not None else b""
+                    if len(data) != member.size:
+                        raise ProfileError(_("The archive is damaged."))
+                    out[name] = data
+    except ProfileError:
+        raise
+    except (tarfile.TarError, EOFError, OSError, ValueError, gzip.BadGzipFile) as exc:
         raise ProfileError(_("Not a valid profile archive: {error}").format(error=exc)) from exc
     return out
 
@@ -501,8 +530,10 @@ def _now() -> str:
 
 
 def save_current(cfg: Config, name: str, *, description: str = "", overwrite: bool = False,
-                 automatic: bool = False) -> Profile:
-    """Store the configuration as saved on disk as the profile ``name``."""
+                 automatic: bool = False, keep: str = "") -> Profile:
+    """Store the configuration as saved on disk as the profile ``name``.
+    ``automatic``: made before a switch, pruned to the last AUTO_KEEP, never
+    the one with the slug ``keep`` (the profile being loaded)."""
     files, _skipped = snapshot(cfg)
     profile = Profile(name.strip() if automatic else check_name(name), files, description=description,
                       created=_now(), version=__version__, automatic=automatic)
@@ -512,13 +543,13 @@ def save_current(cfg: Config, name: str, *, description: str = "", overwrite: bo
         stamp = f" ({when:%Y-%m-%d %H:%M:%S})"
         profile.name = check_name(profile.name[:MAX_NAME - len(stamp)].rstrip() + stamp)
         stored = store(profile, overwrite=True)
-        prune_automatic()
+        prune_automatic(protect=keep)
         return stored
     return store(profile, overwrite=overwrite)
 
 
-def prune_automatic(keep: int = AUTO_KEEP) -> None:
-    autos = [p for p in list_profiles()[0] if p.automatic]  # newest first
+def prune_automatic(keep: int = AUTO_KEEP, *, protect: str = "") -> None:
+    autos = [p for p in list_profiles()[0] if p.automatic and p.slug != protect]  # newest first
     for p in autos[keep:]:
         delete(p)
 
@@ -548,24 +579,37 @@ class Plan:
         return {w.real: w.new for w in self.writes}
 
 
-def plan(cfg: Config, profile: Profile) -> Plan:
-    """What loading ``profile`` writes, against the files on disk now.
+def _target(cfg: Config, f: ProfileFile) -> Path:
+    """Where loading writes ``f``: the configuration's main file for the profile's
+    main file; else a file edited in UmbrielMod (unlocked, which may be a link
+    to a file elsewhere) at that path in the config directory, or a new file
+    there that does not leave it. Never a locked or unknown file (another
+    program's ``noctalia.toml``, say): ProfileError."""
+    if f.main:
+        return cfg.main.abs_path
+    dest = Path(os.path.normpath(cfg.dir / _check_path(f.path)))
+    loaded = next((tf for tf in cfg.files if tf.abs_path == dest), None)
+    if loaded is cfg.main:
+        raise ProfileError(_("{path} is the main file of the configuration.").format(path=f.path))
+    if loaded is not None:
+        if not cfg.editable(loaded):
+            raise ProfileError(_("{path} is not edited in UmbrielMod: turn on editing for it in "
+                                 "Menu → Configuration files first.").format(path=f.path))
+        return dest
+    if os.path.lexists(dest):
+        raise ProfileError(_("{path} exists but is not part of the configuration UmbrielMod edits.").format(
+            path=f.path))
+    if not Path(os.path.realpath(dest)).is_relative_to(Path(os.path.realpath(cfg.dir))):
+        raise ProfileError(_("{path} would be written outside the configuration directory.").format(path=f.path))
+    return dest
 
-    The main file of the profile goes to the configuration's main file; every
-    other file to its path in the config directory, which it may never leave
-    (also not through a link). ProfileError when one would."""
+
+def plan(cfg: Config, profile: Profile) -> Plan:
+    """What loading ``profile`` writes, against the files on disk now (see ``_target``)."""
     out = Plan(profile)
-    base = Path(os.path.realpath(cfg.dir))
     main_writes = []
     for f in profile.files:
-        if f.main:
-            dest = cfg.main.abs_path
-        else:
-            dest = cfg.dir / _check_path(f.path)
-            real = Path(os.path.realpath(dest))
-            if not real.is_relative_to(base) or real == Path(os.path.realpath(cfg.main.abs_path)):
-                raise ProfileError(_("{path} would be written outside the configuration directory.").format(
-                    path=f.path))
+        dest = _target(cfg, f)
         real = Path(os.path.realpath(dest))
         if real.is_dir():
             raise ProfileError(_("{path} is a directory.").format(path=dest))
@@ -637,7 +681,8 @@ def apply(cfg: Config, the_plan: Plan, *, accept_warnings: bool = False) -> Save
                           .format(files="\n".join(map(str, blocked))), "blocked", validation,
                           blocked=blocked, own_copy=own)
     try:
-        save_current(cfg, _("Before switching to {name}").format(name=the_plan.profile.name), automatic=True)
+        save_current(cfg, _("Before switching to {name}").format(name=the_plan.profile.name), automatic=True,
+                     keep=the_plan.profile.slug)
     except ProfileError as exc:
         return SaveResult(False, _("The current state could not be kept as a profile: {error}").format(error=exc),
                           "error", validation)
@@ -660,4 +705,8 @@ def apply(cfg: Config, the_plan: Plan, *, accept_warnings: bool = False) -> Save
         cfg.reload()
         return SaveResult(False, str(exc), "error", validation)
     cfg.reload()
+    for w in the_plan.writes:  # a file the profile created is edited here, so the next profile keeps it
+        tf = cfg.file_for(w.real) if w.old is None else None
+        if tf is not None and tf is not cfg.main and not cfg.is_unlocked(tf):
+            cfg.set_unlocked(tf, True)
     return SaveResult(True, message, validation=validation)
