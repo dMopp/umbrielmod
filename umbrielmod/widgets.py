@@ -19,7 +19,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
 from . import a11y, migrate, restart, runtime_overrides, search, shaders  # noqa: E402
-from .config import TomlFile, parse_literal, toml_literal  # noqa: E402
+from .config import TomlFile, parse_literal, text_or_list_shown, text_or_list_value, toml_literal  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .diagnostics import Located, RowKey, count_label, render_path, short_location, split_by_row  # noqa: E402
 from .i18n import _  # noqa: E402
@@ -1077,18 +1077,28 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
     if t == "string_array":
         return _string_list_row(ctx, b, title, refresh)
 
-    # strings and everything else go through an entry
-    literal = t != "string"
+    # strings and everything else go through an entry; a regex (string or list of
+    # strings) is shown and typed as it is, not as a TOML string with doubled backslashes
+    text_or_list = t == "string_or_string_array"
+    literal = t != "string" and not text_or_list
     row = Adw.ActionRow(title=esc(title))
     entry = Gtk.Entry(valign=Gtk.Align.CENTER, hexpand=True, width_chars=18)
     val = b.value()
+
+    def shown(value) -> str:
+        return text_or_list_shown(value) if text_or_list else toml_literal(value) if literal else _fmt(value)
+
     if b.is_set or b.foreign is not None:
-        entry.set_text(_fmt(val) if not literal else toml_literal(val))
+        entry.set_text(shown(val))
     elif opt.has_default and opt.default not in ("", None):
-        entry.set_placeholder_text(_fmt(opt.default) if not literal else toml_literal(opt.default))
+        entry.set_placeholder_text(shown(opt.default))
     if literal:
         entry.add_css_class("monospace")
         entry.set_tooltip_text(_("TOML value, e.g. \"text\", 1.5, [1, 2] or { a = 1 }"))
+    elif text_or_list:
+        entry.add_css_class("monospace")
+        entry.set_tooltip_text(_("A regular expression as it is, without quotes, e.g. ^org\\.gnome\\.Nautilus$; "
+                                 "several as a TOML list, e.g. [\"firefox\", \"chromium\"]"))
     row.add_suffix(entry)
     sugg = suggestions(ctx, opt)
     if sugg is not None:
@@ -1117,6 +1127,8 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
             except ValueError:
                 entry.add_css_class("error")
                 return
+        elif text_or_list:
+            value = text_or_list_value(text)
         else:
             value = text
         entry.remove_css_class("error")

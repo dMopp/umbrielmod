@@ -2992,8 +2992,10 @@ def _ancestors(widget: Gtk.Widget):
         w = w.get_parent()
 
 
-def check_accessibility(work: Path) -> None:
-    """5l: every icon-only button has a name for screen readers, every icon is named or hidden, on every page."""
+def schema_window(work: Path, outputs: list | None = None, *, catch_toasts: bool = True):
+    """The main window on A11Y_CONFIG with A11Y_SCHEMA, no umbriel binary; ``outputs`` stand in
+    for the connected ones (never the session's). Returns the window, its context and the toasts
+    (with ``catch_toasts`` the texts, instead of the window showing them)."""
     from umbrielmod import umbriel
     from umbrielmod.config import Config
     from umbrielmod.context import AppContext
@@ -3001,10 +3003,7 @@ def check_accessibility(work: Path) -> None:
     from umbrielmod.schema import Schema
     from umbrielmod.window import MainWindow
 
-    assert os.environ.get("GTK_A11Y") == "test", "needs GTK's test accessibility backend"
-    fixture = Path(__file__).resolve().parent / "fixtures" / "umbriel-outputs.json"
-    connected = umbriel.parse_outputs_json(fixture.read_text())
-    umbriel.outputs = lambda: connected  # never the session's outputs
+    umbriel.outputs = lambda: list(outputs or [])
     umbriel._mode_keywords = umbriel.MODE_KEYWORDS
     cfg_path = work / "cfg" / "config.toml"
     cfg_path.parent.mkdir()
@@ -3012,9 +3011,54 @@ def check_accessibility(work: Path) -> None:
     app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
     app.register(None)
     ctx = AppContext(Config(cfg_path), Schema(A11Y_SCHEMA), Docs.load())
+    toasts: list[str] = []
     win = MainWindow(app, ctx)
+    if catch_toasts:
+        win.toast = toasts.append
+        ctx.toast = toasts.append
     win.present()
     spin(300)
+    return win, ctx, toasts
+
+
+def fixture_outputs() -> list:
+    from umbrielmod import umbriel
+
+    return umbriel.parse_outputs_json((Path(__file__).resolve().parent / "fixtures" / "umbriel-outputs.json").read_text())
+
+
+def check_regex_field(work: Path) -> None:
+    """(f) a rule's regex shows as typed (no quotes, single backslashes) and is saved escaped."""
+    win, ctx, _toasts = schema_window(work)
+    win.sidebar.select_row(win._row_of("window_rule"))
+    spin()
+    page = win._pages["window_rule"]
+    for w in descendants(page):
+        if isinstance(w, Adw.ExpanderRow):
+            w.set_expanded(True)
+    spin()
+    row = next(w for w in descendants(page) if getattr(w, "option_path", None) == ("window_rule", 0, "match", "app_id"))
+    entry = next(w for w in descendants(row) if isinstance(w, Gtk.Entry))
+    assert entry.get_text() == r"^org\.gnome\.Nautilus$", entry.get_text()
+    entry.set_text(r"^org\.gnome\.(Nautilus|Files)$")
+    assert not entry.has_css_class("error")
+    assert ctx.cfg.main.get(("window_rule", 0, "match", "app_id")) == r"^org\.gnome\.(Nautilus|Files)$"
+    entry.set_text("[Ff]irefox")  # a bracket at the start is still a regex
+    assert ctx.cfg.main.get(("window_rule", 0, "match", "app_id")) == "[Ff]irefox"
+    entry.set_text('["firefox", "chromium"]')
+    assert ctx.cfg.main.get(("window_rule", 0, "match", "app_id")) == ["firefox", "chromium"]
+    entry.set_text(r"\d+ - Mozilla Firefox")
+    assert win.save()
+    saved = tomllib.loads((work / "cfg" / "config.toml").read_text())
+    assert saved["window_rule"][0]["match"]["app_id"] == r"\d+ - Mozilla Firefox"
+    second = next(w for w in descendants(page) if getattr(w, "option_path", None) == ("window_rule", 1, "match", "app_id"))
+    assert next(w for w in descendants(second) if isinstance(w, Gtk.Entry)).get_text() == "firefox"
+
+
+def check_accessibility(work: Path) -> None:
+    """5l: every icon-only button has a name for screen readers, every icon is named or hidden, on every page."""
+    assert os.environ.get("GTK_A11Y") == "test", "needs GTK's test accessibility backend"
+    win, ctx, _toasts = schema_window(work, fixture_outputs())
     problems, buttons, icons = [], 0, 0
     i = 0
     while (row := win.sidebar.get_row_at_index(i)) is not None:
@@ -3091,30 +3135,13 @@ def check_outputs_keyboard(work: Path) -> None:
     """5l: outputs are selected with Tab and moved with the arrow keys; focus and selection stay after the move."""
     import dataclasses
 
-    from umbrielmod import umbriel
-    from umbrielmod.config import Config
-    from umbrielmod.context import AppContext
-    from umbrielmod.docs import Docs
     from umbrielmod.pages import outputs
-    from umbrielmod.schema import Schema
-    from umbrielmod.window import MainWindow
 
-    fixture = Path(__file__).resolve().parent / "fixtures" / "umbriel-outputs.json"
-    first = umbriel.parse_outputs_json(fixture.read_text())[0]
+    first = fixture_outputs()[0]
     second = dataclasses.replace(first, name="DP-9", config_name="", description="Second (DP-9)",
                                  position=(first.logical_size()[0], 0))
-    umbriel.outputs = lambda: [first, second]  # never the session's outputs
-    umbriel._mode_keywords = umbriel.MODE_KEYWORDS
     outputs.KEY_COMMIT_MS = 200
-    cfg_path = work / "cfg" / "config.toml"
-    cfg_path.parent.mkdir()
-    cfg_path.write_text(A11Y_CONFIG)
-    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
-    app.register(None)
-    ctx = AppContext(Config(cfg_path), Schema(A11Y_SCHEMA), Docs.load())
-    win = MainWindow(app, ctx)
-    win.present()
-    spin(300)
+    win, ctx, _toasts = schema_window(work, [first, second], catch_toasts=False)
     win.sidebar.select_row(win._row_of("outputs"))
     spin()
     page = win._pages["outputs"]
@@ -3152,25 +3179,9 @@ def check_outputs_keyboard(work: Path) -> None:
 
 def check_environment(work: Path) -> None:
     """(b) [environment] on the Configuration page: add, change and delete variables, values as strings."""
-    from umbrielmod.config import Config
-    from umbrielmod.context import AppContext
-    from umbrielmod.docs import Docs
     from umbrielmod.pages.schema_page import MapGroup
-    from umbrielmod.schema import Schema
-    from umbrielmod.window import MainWindow
 
-    cfg_path = work / "cfg" / "config.toml"
-    cfg_path.parent.mkdir()
-    cfg_path.write_text(A11Y_CONFIG)
-    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
-    app.register(None)
-    ctx = AppContext(Config(cfg_path), Schema(A11Y_SCHEMA), Docs.load())
-    toasts: list[str] = []
-    win = MainWindow(app, ctx)
-    win.toast = toasts.append
-    ctx.toast = toasts.append
-    win.present()
-    spin(300)
+    win, ctx, toasts = schema_window(work)
     win.sidebar.select_row(win._row_of("general"))
     spin()
     page = win._pages["general"]
@@ -3225,26 +3236,10 @@ def check_environment(work: Path) -> None:
 def check_mode_labels(work: Path) -> None:
     """(e) the mode menu of an output shows its labels in full, in a narrow window too."""
     from umbrielmod import i18n, umbriel
-    from umbrielmod.config import Config
-    from umbrielmod.context import AppContext
-    from umbrielmod.docs import Docs
-    from umbrielmod.schema import Schema
-    from umbrielmod.window import MainWindow
 
     i18n.load("de")  # the German tags ("aktuell, bevorzugt") are the ones that were cut off
-    fixture = Path(__file__).resolve().parent / "fixtures" / "umbriel-outputs.json"
-    connected = umbriel.parse_outputs_json(fixture.read_text())
-    umbriel.outputs = lambda: connected  # never the session's outputs
-    umbriel._mode_keywords = umbriel.MODE_KEYWORDS
-    cfg_path = work / "cfg" / "config.toml"
-    cfg_path.parent.mkdir()
-    cfg_path.write_text(A11Y_CONFIG)
-    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
-    app.register(None)
-    ctx = AppContext(Config(cfg_path), Schema(A11Y_SCHEMA), Docs.load())
-    win = MainWindow(app, ctx)
-    win.present()
-    spin(300)
+    connected = fixture_outputs()
+    win, _ctx, _toasts = schema_window(work, connected)
     win.sidebar.select_row(win._row_of("outputs"))
     spin()
     page = win._pages["outputs"]

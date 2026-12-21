@@ -20,7 +20,7 @@ from urllib.parse import quote, unquote
 
 import tomlkit
 from tomlkit.container import Container
-from tomlkit.items import AoT, Array, InlineTable, Item, Table, Whitespace
+from tomlkit.items import AoT, Array, InlineTable, Item, String, StringType, Table, Whitespace
 
 from . import paths, settings, umbriel
 from .i18n import _
@@ -139,6 +139,15 @@ def _mirror(container, key: str) -> None:
         dict.__setitem__(container, key, _body(container)[key])
 
 
+def _literal_string(item) -> bool:
+    """``item`` is a literal string ('…': backslashes are kept as they are)."""
+    return isinstance(item, String) and item.type == StringType.SLL
+
+
+def _can_be_literal(value: str) -> bool:
+    return "'" not in value and not any(c != "\t" and (ord(c) < 32 or c == "\x7f") for c in value)
+
+
 def _copy_trivia(old: Item, new: Item) -> Item:
     if isinstance(old, Item) and isinstance(new, Item) and not isinstance(new, (Table, AoT)):
         new.trivia.comment = old.trivia.comment
@@ -186,6 +195,26 @@ def parse_literal(text: str):
         return tomlkit.parse(f"v = {text}")["v"].unwrap()
     except Exception as exc:  # tomlkit raises its own exception hierarchy
         raise ValueError(str(exc)) from exc
+
+
+def text_or_list_shown(value) -> str:
+    """What the field of a "string or list of strings" option (the regexes of rules)
+    shows: one string as it is, without quotes or escaping; a list as a TOML list."""
+    return value if isinstance(value, str) else toml_literal(value)
+
+
+def text_or_list_value(text: str) -> str | list[str]:
+    """The value typed into such a field: a TOML list of strings when it is one
+    (``["firefox", "chromium"]``), else the text itself, backslashes and all; a
+    regex that only starts with a bracket (``[Ff]irefox``) stays text."""
+    if text.lstrip().startswith("["):
+        try:
+            value = parse_literal(text.strip())
+        except ValueError:
+            return text
+        if isinstance(value, list) and all(isinstance(v, str) for v in value):
+            return value
+    return text
 
 
 # --------------------------------------------------------------------------- one TOML file
@@ -424,6 +453,9 @@ class TomlFile:
             cur[key] = value
             return
         new = tomlkit.item(value)
+        old_item = cur.item(key) if key in cur and hasattr(cur, "item") else None
+        if isinstance(value, str) and _literal_string(old_item) and _can_be_literal(value):
+            new = tomlkit.string(value, literal=True)  # a hand-written '…' (a regex, say) stays one
         if isinstance(new, Table):  # dict values are always written inline
             it = tomlkit.inline_table()
             it.update(value)

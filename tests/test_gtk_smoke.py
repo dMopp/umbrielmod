@@ -76,7 +76,7 @@ def broadway(tmp_path_factory):
                                    "runtime_overrides", "diff_dialog", "global_search", "test_drive", "test_drive_source",
                                    "test_session", "umbriel_1_0", "include_editing", "profiles",
                                    "accessibility", "outputs_keyboard", "environment",
-                                   "mode_labels"])
+                                   "mode_labels", "regex_field"])
 def test_gtk(broadway, tmp_path, check):
     env = dict(broadway)
     for var, name in (("XDG_CONFIG_HOME", "c"), ("XDG_STATE_HOME", "s"), ("XDG_CACHE_HOME", "x"),
