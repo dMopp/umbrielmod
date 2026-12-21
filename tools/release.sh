@@ -124,8 +124,8 @@ text = re.sub(r"^(\[Unreleased\]: .*)$", r"\1\n" + link, text, count=1, flags=re
 cl.write_text(text)
 
 readme = Path("README.md")  # the signature check names the newest release
-text = re.sub(r"^v=[0-9.]+(?=   # the newest release)", f"v={version}", readme.read_text(), flags=re.M)
-text = re.sub(r"(?<=in fish, write `set v )[0-9.]+(?=`)", version, text)
+text = re.sub(r"(--branch v|umbrielmod-v|verify-tag v|--version )[0-9]+\.[0-9]+\.[0-9]+",
+              rf"\g<1>{version}", readme.read_text())
 readme.write_text(text)
 
 init = Path("umbrielmod/__init__.py")

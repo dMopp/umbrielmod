@@ -18,6 +18,16 @@ that section into the next version.
   its build in the cache; `main` (and its weekly `flake.lock` updates) is for
   testing. The README's NixOS example uses it.
 
+### Changed
+
+- **Nix installation docs:** README and website lead with the binary cache
+  umbrielmod.cachix.org (`nix.settings` on NixOS, `nix.conf` or
+  `cachix use umbrielmod` elsewhere) and explain why the flake's own cache
+  prompt is not enough and why `inputs.nixpkgs.follows` turns the cache off.
+- **Install with wget:** README and website show
+  `wget -qO- https://github.com/dMopp/umbrielmod/releases/latest/download/install.sh | bash`
+  for systems without curl.
+
 ### Fixed
 
 - **Install command in fish:** the one-line installer kept the version in a
@@ -28,7 +38,7 @@ that section into the next version.
   workflow attaches `install.sh` from the signed tag to every release, from
   this version on: releases are immutable once published, so it is part of
   creating the release and older releases cannot get it. The signature check
-  notes the fish spelling (`set v …`).
+  needs no shell variable either and runs in every shell.
 
 ## [0.9.0] - 2026-12-16
 

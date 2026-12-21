@@ -119,8 +119,9 @@ def test_install_command_needs_no_version_and_no_shell_variable():
     readme = (ROOT / "README.md").read_text()
     site = (ROOT / "website" / "content" / "install.md").read_text()
     assert command in readme and command in site
-    assert f"`set v {__version__}`" in readme and "`set v {{< version >}}`" in site
-    assert "curl -sSL" not in readme + site and "$v/install.sh" not in readme + site
+    assert command.replace("curl -fsSL", "wget -qO-") in readme and command.replace("curl -fsSL", "wget -qO-") in site
+    assert "curl -sSL" not in readme + site and "$v" not in readme + site  # no shell variable anywhere
+    assert f"verify-tag v{__version__}" in readme and "verify-tag v{{< version >}}" in site
     workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
     assert 'git show "$tag:install.sh" > "$RUNNER_TEMP/$tag/install.sh"' in workflow  # from the signed tag
     assert workflow.index('verify "$tag"') < workflow.index('git show "$tag:install.sh"')
@@ -197,8 +198,9 @@ def test_release_adds_the_metainfo_release_and_the_package_version(checkout):
     assert '__version__ = "9.8.7"' in (checkout / "umbrielmod" / "__init__.py").read_text()
 
     readme = (checkout / "README.md").read_text()
-    assert "`set v 9.8.7`" in readme
-    assert "v=9.8.7   # the newest release" in readme
+    assert "--branch v9.8.7 https://github.com/dMopp/umbrielmod.git umbrielmod-v9.8.7" in readme
+    assert "cd umbrielmod-v9.8.7\n" in readme and "verify-tag v9.8.7\n" in readme
+    assert "bash install.sh --version 9.8.7\n" in readme
     assert __version__ not in readme.split("## Installation")[1].split("Compare the fingerprint")[0]
 
 
