@@ -232,7 +232,7 @@ def test_upgrade_steps_per_source():
 def test_nix_input_name_matches_the_readme():
     """The flake input is called what the README tells people to call it."""
     readme = (ROOT / "README.md").read_text()
-    assert 'inputs.umbrielmod.url = "github:dMopp/umbrielmod";' in readme
+    assert 'inputs.umbrielmod.url = "github:dMopp/umbrielmod/cachix";' in readme  # follows releases
     assert "nix profile add github:dMopp/umbrielmod" in readme  # profile element: umbrielmod
     for _text, cmd in updater.upgrade_steps("nix", "v1.0.0"):
         assert "umbrielmod" in cmd or cmd.startswith("home-manager")

@@ -52,9 +52,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Move the cachix branch to the release
         env:
           TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git fetch --quiet --force --tags origin main
@@ -66,8 +68,11 @@ jobs:
           latest=$(git tag --list 'v*' | sed 's/^v//' | sort -V | tail -n 1)
           if [ "$TAG" != "v$latest" ]; then echo "$TAG is not the newest release (v$latest)"; exit 0; fi
           sha=$(git rev-parse "refs/tags/$TAG^{commit}")
+          # through the API, so the checkout keeps no credentials; force=false: fast-forward only
           if git fetch --quiet origin cachix 2>/dev/null; then
             git merge-base --is-ancestor FETCH_HEAD "$sha" || { echo "::error::cachix is not an ancestor of $TAG"; exit 1; }
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/cachix" -f sha="$sha" -F force=false >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/cachix -f sha="$sha" >/dev/null
           fi
-          git push origin "$sha:refs/heads/cachix"
           echo "cachix -> $TAG ($sha)"
