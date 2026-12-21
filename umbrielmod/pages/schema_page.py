@@ -15,6 +15,7 @@ from ..widgets import (
     ProblemsGroup,
     TargetGroup,
     add_option_button,
+    append_suffix,
     descendants,
     doc_button,
     esc,
@@ -115,6 +116,7 @@ def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path
     """A read-only entry from an included file, with "Edit" (its line in the raw editor)."""
     row = Adw.ActionRow(title=title, subtitle=esc(subtitle), css_classes=["locked-row"])
     row.add_prefix(a11y.icon(LOCKED_ICON, _("Read-only"), css_classes=["dim-label"]))
+    mark_entry(ctx, row, path, tf)  # findings of keys inside the entry: first, as on every row
     btn = Gtk.Button(child=Adw.ButtonContent(icon_name=EDIT_ICON, label=_("Edit")), valign=Gtk.Align.CENTER,
                      css_classes=["flat"], tooltip_text=_("Edit {file} in the raw editor").format(file=tf.path))
     btn.connect("clicked", lambda *_a: ctx.show_location(str(tf.real_path), path))
@@ -122,7 +124,6 @@ def from_file_row(ctx: AppContext, title: str, subtitle: str, tf: TomlFile, path
     if (unlock := unlock_button(ctx, tf)) is not None:
         row.add_suffix(unlock)
     row.option_path, row.option_file = tuple(path), str(tf.real_path)
-    mark_entry(ctx, row, path, tf)  # findings of keys inside the entry
     return row
 
 
@@ -254,9 +255,9 @@ class MapGroup(Adw.PreferencesGroup):
                 subtitle = f"{tf.path.name} · {subtitle}"
             exp.set_subtitle(esc(subtitle))
 
-        exp.add_suffix(icon_button("user-trash-symbolic", _("Delete entry"), delete,
-                                   label=_("Delete {name}").format(name=name)))
         mark_entry(self.ctx, exp, path, tf)
+        append_suffix(exp, icon_button("user-trash-symbolic", _("Delete entry"), delete,
+                                   label=_("Delete {name}").format(name=name)))
         for f in self.fields:
             rel = f.path.split("<name>.", 1)[1].split(".")
             exp.add_row(option_row(self.ctx, f, path + tuple(rel)))
@@ -394,6 +395,7 @@ class AoTGroup(Adw.PreferencesGroup):
         def duplicate():
             self.add_entry(dict(entry), tf)
 
+        mark_entry(self.ctx, exp, self.path + (i,), tf)
         n = i + 1
         up = icon_button("go-up-symbolic", _("Move up (later entries override earlier ones)"), lambda: move(-1),
                          label=_("Move entry {n} up").format(n=n))
@@ -403,8 +405,7 @@ class AoTGroup(Adw.PreferencesGroup):
         for w in (up, down,
                   icon_button("edit-copy-symbolic", _("Duplicate"), duplicate, label=_("Duplicate entry {n}").format(n=n)),
                   icon_button("user-trash-symbolic", _("Delete"), delete, label=_("Delete entry {n}").format(n=n))):
-            exp.add_suffix(w)
-        mark_entry(self.ctx, exp, self.path + (i,), tf)
+            append_suffix(exp, w)
 
         set_fields, unset = [], []
         for f in self.fields:

@@ -3061,6 +3061,30 @@ def check_accessibility(work: Path) -> None:
     spin()
     assert not problems, "\n".join(dict.fromkeys(problems))
     assert buttons > 40 and icons > 100, (buttons, icons)  # the walk really saw the pages
+    # (c) entries order their suffixes alike: findings, then actions, then delete
+    from umbrielmod.pages.schema_page import AoTGroup, MapGroup
+
+    entry_buttons = {"Move up (later entries override earlier ones)", "Move down", "Duplicate", "Delete"}
+
+    def suffixes(row) -> list[str]:
+        return ["findings" if w is row.diag_marker else w.get_tooltip_text() for w in descendants(row)
+                if w is row.diag_marker or isinstance(w, Gtk.Button) and w.get_tooltip_text() in entry_buttons]
+
+    rule = next(w for w in descendants(win._pages["layer_rule"]) if isinstance(w, AoTGroup))
+    entry = next(w for w in descendants(rule) if isinstance(w, Adw.ExpanderRow))
+    assert suffixes(entry) == ["findings", "Move up (later entries override earlier ones)", "Move down", "Duplicate",
+                               "Delete"], suffixes(entry)
+    beziers = next(w for w in descendants(win._pages["animation"]) if isinstance(w, MapGroup))
+    smooth = next(w for w in descendants(beziers) if getattr(w, "option_path", None) == ("animation", "beziers", "smooth"))
+    tips = [w.get_tooltip_text() for w in descendants(smooth) if isinstance(w, Gtk.Button) and w.get_visible()]
+    assert tips[-2:] == ["Delete entry", tips[-1]] and tips[-1].startswith("Open the Umbriel documentation"), tips
+    # a list row is an expander row too: reset, then documentation, as on a plain row
+    autostart = next(w for w in descendants(win._pages["general"])
+                     if getattr(w, "option_path", None) == ("general", "autostart"))
+    assert isinstance(autostart, Adw.ExpanderRow)
+    tips = [w.get_tooltip_text() for w in descendants(autostart) if isinstance(w, Gtk.Button)
+            and w.get_tooltip_text() and w.get_ancestor(Adw.EntryRow) is None]
+    assert tips[0] == "Reset to default (removes the key)" and tips[1].startswith("Open the Umbriel documentation"), tips
 
 
 def check_outputs_keyboard(work: Path) -> None:

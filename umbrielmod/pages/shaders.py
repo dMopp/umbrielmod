@@ -613,13 +613,14 @@ class InstalledView(Adw.PreferencesPage):
             inc.connect("clicked", lambda *_: include())
             row.add_suffix(inc)
         else:
-            row.add_suffix(a11y.icon("go-next-symbolic"))
             row.connect("activated", lambda *_: self.page.show_config(tf, eff.name, eff))
         if cat is not None:
             row.add_suffix(icon_button("help-about-symbolic", _("Details"), lambda: self.page.show_detail(cat),
                                        label=_("Details of {name}").format(name=title)))
         row.add_suffix(icon_button("user-trash-symbolic", _("Uninstall"), lambda: self.page.uninstall(eff),
                                    label=_("Uninstall {name}").format(name=title)))
+        if tf is not None:  # last, as on every row that leads somewhere
+            row.add_suffix(a11y.icon("go-next-symbolic"))
         return row
 
     def _push(self, g):

@@ -84,6 +84,18 @@ def icon_button(icon: str, tooltip: str, callback: Callable, *, flat: bool = Tru
     return btn
 
 
+def append_suffix(row: Adw.ActionRow | Adw.ExpanderRow, widget: Gtk.Widget) -> None:
+    """Add ``widget`` after the row's other suffixes.
+
+    ``Adw.ExpanderRow.add_suffix`` puts each new suffix in front of the earlier
+    ones, ``Adw.ActionRow.add_suffix`` after them; with this both rows show
+    their suffixes in the order they were added."""
+    row.add_suffix(widget)
+    box = widget.get_parent()
+    if isinstance(row, Adw.ExpanderRow) and isinstance(box, Gtk.Box) and box.get_last_child() is not widget:
+        box.reorder_child_after(widget, box.get_last_child())
+
+
 class SuggestButton(Gtk.MenuButton):
     """A drop-down button offering values (with optional descriptions)."""
 
@@ -504,7 +516,7 @@ def _add_hint_icons(row: Adw.ActionRow | Adw.ExpanderRow, hints: list[RowHint]) 
     """The hint icons (and buttons), in a box of their own so they can be replaced later."""
     box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
     _set_hint_icons(box, hints)
-    row.add_suffix(box)
+    append_suffix(row, box)
     return box
 
 
@@ -595,11 +607,15 @@ def update_diagnostics(ctx: AppContext, root: Gtk.Widget) -> None:
 
 
 def mark_entry(ctx: AppContext, row: Adw.ExpanderRow | Adw.ActionRow, prefix: tuple, tf: TomlFile) -> None:
-    """A collapsed entry (a window rule, a map entry) shows when keys inside it have findings."""
+    """A collapsed entry (a window rule, a map entry) shows when keys inside it have findings.
+
+    Call it before adding the row's buttons. Every row orders its suffixes the same
+    way: what it reports (hints, findings) first, then what it does (edit, move,
+    duplicate), then delete, then where it leads (documentation, the arrow)."""
     row.diag_prefix = tuple(prefix)
     row.diag_file = str(tf.real_path)
     row.diag_marker = Gtk.Box(valign=Gtk.Align.CENTER, visible=False)
-    row.add_suffix(row.diag_marker)  # here, so it keeps its place among the suffixes
+    append_suffix(row, row.diag_marker)  # an empty box now, so it keeps its place among the suffixes
     _update_marker(ctx, row)
 
 
@@ -906,11 +922,11 @@ def _decorate(ctx: AppContext, row: Adw.PreferencesRow, b: OptionBinding, refres
         _bind_row(row, b, update)
         b.on_change = lambda: GLib.idle_add(lambda: update() or False)  # after the edit settles
         if delete is None:
-            row.add_suffix(reset)
+            append_suffix(row, reset)
         elif b.foreign is None:
-            row.add_suffix(icon_button("user-trash-symbolic", _("Delete entry"), delete,
-                                       label=_("Delete {name}").format(name=title)))
-        row.add_suffix(docs)
+            append_suffix(row, icon_button("user-trash-symbolic", _("Delete entry"), delete,
+                                           label=_("Delete {name}").format(name=title)))
+        append_suffix(row, docs)
         if b.foreign is not None:  # every control is in place by now
             lock_row(row, [icons, docs])
     elif b.foreign is not None:
@@ -1117,9 +1133,9 @@ def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> 
         _set_hint_icons(icons, hints)
 
     _bind_row(row, b, update)
-    row.add_suffix(reset)
+    append_suffix(row, reset)
     docs = doc_button(ctx, option_doc_url(ctx, b.opt), b.opt.key)
-    row.add_suffix(docs)
+    append_suffix(row, docs)
     add_try_menu(ctx, row, b)
     sugg = suggestions(ctx, b.opt)
 
