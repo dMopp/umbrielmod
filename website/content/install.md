@@ -30,8 +30,8 @@ changed between versions is in the
 curl -fsSL https://github.com/dMopp/umbrielmod/releases/latest/download/install.sh | bash
 ```
 
-The command works in any shell, fish included, and always fetches the newest
-release: its installer is attached to every
+Without curl, `wget -qO- https://github.com/dMopp/umbrielmod/releases/latest/download/install.sh | bash`
+does the same. Both always fetch the newest release: its installer is attached to every
 [release](https://github.com/dMopp/umbrielmod/releases/latest) from the signed
 tag. A specific version: `… | bash -s -- --version X.Y.Z`.
 
@@ -61,16 +61,12 @@ listed as signing key on
 tags as *Verified*. To check a tag before running anything from it:
 
 ```bash
-v={{< version >}}   # the newest release
-git clone --quiet --depth 1 --branch "v$v" https://github.com/dMopp/umbrielmod.git "umbrielmod-v$v"
-cd "umbrielmod-v$v"
-git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag "v$v"
+git clone --quiet --depth 1 --branch v{{< version >}} https://github.com/dMopp/umbrielmod.git umbrielmod-v{{< version >}}   # the newest release
+cd umbrielmod-v{{< version >}}
+git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag v{{< version >}}
 # → Good "git" signature for … with ED25519 key SHA256:UR317cJ2GpLZ+Bdd0ELiwbIkhUAIyZDPWTKYazMc0MY
-bash install.sh --version "$v"
+bash install.sh --version {{< version >}}
 ```
-
-These lines are for bash and zsh; in fish, write `set v {{< version >}}`
-instead of the first one.
 
 Compare the fingerprint in the output with the one above: `data/allowed_signers`
 comes from the tag itself, so only the fingerprint tells you who signed it.

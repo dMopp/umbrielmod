@@ -220,8 +220,8 @@ Tabler icon font. Without Noctalia the regular libadwaita look is used.
 curl -fsSL https://github.com/dMopp/umbrielmod/releases/latest/download/install.sh | bash
 ```
 
-The command works in any shell, fish included, and always fetches the newest
-release: its installer is attached to every
+Without curl, `wget -qO- https://github.com/dMopp/umbrielmod/releases/latest/download/install.sh | bash`
+does the same. Both always fetch the newest release: its installer is attached to every
 [release](https://github.com/dMopp/umbrielmod/releases/latest) from the signed
 tag. A specific version: `… | bash -s -- --version X.Y.Z`.
 
@@ -248,16 +248,12 @@ which shows the tags as *Verified*). To check a tag before running anything
 from it:
 
 ```bash
-v=0.9.0   # the newest release (signed from 0.6.1 on)
-git clone --quiet --depth 1 --branch "v$v" https://github.com/dMopp/umbrielmod.git "umbrielmod-v$v"
-cd "umbrielmod-v$v"
-git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag "v$v"
+git clone --quiet --depth 1 --branch v0.9.0 https://github.com/dMopp/umbrielmod.git umbrielmod-v0.9.0   # the newest release
+cd umbrielmod-v0.9.0
+git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag v0.9.0
 # → Good "git" signature for … with ED25519 key SHA256:UR317cJ2GpLZ+Bdd0ELiwbIkhUAIyZDPWTKYazMc0MY
-bash install.sh --version "$v"
+bash install.sh --version 0.9.0
 ```
-
-These lines are for bash and zsh; in fish, write `set v 0.9.0` instead of
-the first one.
 
 Compare the fingerprint in the output with the one above – `data/allowed_signers`
 comes from the tag itself, so only the fingerprint tells you who signed it.
