@@ -10,6 +10,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-21
+
 ### Fixed
 
 - **`makepkg` in `packaging/aur` failed** with "Repository
@@ -715,7 +717,8 @@ that section into the next version.
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/dMopp/umbrielmod/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/dMopp/umbrielmod/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/dMopp/umbrielmod/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/dMopp/umbrielmod/compare/v0.8.0...v0.8.1
