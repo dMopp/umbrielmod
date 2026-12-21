@@ -2550,11 +2550,11 @@ msgstr ""
 msgid "{section} is not set in the main file"
 msgstr ""
 
-#: umbrielmod/testdrive.py:498
+#: umbrielmod/testdrive.py:500
 msgid "The UmbrielMod that wrote this script is gone:"
 msgstr ""
 
-#: umbrielmod/testdrive.py:499
+#: umbrielmod/testdrive.py:501
 msgid "Open Test Drive (Danger Zone) in the UmbrielMod to use; it writes this script again."
 msgstr ""
 
@@ -2562,7 +2562,7 @@ msgstr ""
 msgid "Enter a pull request number, a branch or a commit."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1367
+#: umbrielmod/testdrive.py:1369
 msgid "Umbriel (test: {build}, {user})"
 msgstr ""
 
@@ -2578,11 +2578,11 @@ msgstr ""
 msgid "Commit {sha} could not be found. Enter the full commit SHA."
 msgstr ""
 
-#: umbrielmod/testdrive.py:496
+#: umbrielmod/testdrive.py:498
 msgid "This test build belongs to {user} (uid {uid}); only that user can start it."
 msgstr ""
 
-#: umbrielmod/testdrive.py:755
+#: umbrielmod/testdrive.py:757
 msgid "Checking the build dependencies"
 msgstr ""
 
@@ -2603,49 +2603,49 @@ msgstr ""
 msgid "PR #{number} ({sha})"
 msgstr ""
 
-#: umbrielmod/testdrive.py:717
+#: umbrielmod/testdrive.py:719
 msgid "Missing build dependencies:"
 msgstr ""
 
-#: umbrielmod/testdrive.py:759
+#: umbrielmod/testdrive.py:761
 msgid "Copying your configuration for {build}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:785
-#: umbrielmod/testdrive.py:817
+#: umbrielmod/testdrive.py:787
+#: umbrielmod/testdrive.py:819
 msgid "Cannot write {path}."
 msgstr ""
 
-#: umbrielmod/testdrive.py:827
+#: umbrielmod/testdrive.py:829
 msgid "{build} is being built – cancel the build first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:832
+#: umbrielmod/testdrive.py:834
 msgid "UmbrielMod is editing for {build} – switch back to the system Umbriel first."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1181
+#: umbrielmod/testdrive.py:1183
 msgid "This test session's build cannot be read: {path}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1183
+#: umbrielmod/testdrive.py:1185
 msgid "{build} is not built or its configuration copy is missing: {path}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1373
+#: umbrielmod/testdrive.py:1375
 msgid "Umbriel Test Drive build {id} (commit {sha}), written by UmbrielMod"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1387
-#: umbrielmod/testdrive.py:814
+#: umbrielmod/testdrive.py:1389
+#: umbrielmod/testdrive.py:816
 msgid "{build} is not built."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1458
+#: umbrielmod/testdrive.py:1460
 msgid "The pull request was merged."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1460
+#: umbrielmod/testdrive.py:1462
 msgid "The pull request was closed without merging."
 msgstr ""
 
@@ -2661,43 +2661,43 @@ msgstr ""
 msgid "Branch “{name}” does not exist upstream."
 msgstr ""
 
-#: umbrielmod/testdrive.py:753
+#: umbrielmod/testdrive.py:755
 msgid "Fetching the source of {build}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:830
+#: umbrielmod/testdrive.py:832
 msgid "This test session runs {build}; remove it from your normal session."
 msgstr ""
 
-#: umbrielmod/testdrive.py:698
+#: umbrielmod/testdrive.py:700
 msgid "{build} is already built – remove it first to build it again."
 msgstr ""
 
-#: umbrielmod/testdrive.py:700
+#: umbrielmod/testdrive.py:702
 msgid "{build} is being built already."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1453
+#: umbrielmod/testdrive.py:1455
 msgid "The pull request has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1455
+#: umbrielmod/testdrive.py:1457
 msgid "The branch has new commits (now {sha})."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1457
+#: umbrielmod/testdrive.py:1459
 msgid "The pull request was merged into {branch}; its changes are in {branch} now."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1245
+#: umbrielmod/testdrive.py:1247
 msgid "Could not start nix: {error}"
 msgstr ""
 
-#: umbrielmod/testdrive.py:1277
+#: umbrielmod/testdrive.py:1279
 msgid "Cancelled."
 msgstr ""
 
-#: umbrielmod/testdrive.py:1244
+#: umbrielmod/testdrive.py:1246
 msgid "Could not start the build: {error}"
 msgstr ""
 

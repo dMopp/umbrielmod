@@ -87,6 +87,17 @@ def test_pkgbuild_builds_the_current_version():
         srcinfo, "source")
 
 
+def test_pkgbuild_source_is_the_repository_not_the_website():
+    """makepkg reads ``source`` from PKGBUILD, not from .SRCINFO: expanded by
+    bash it must be the GitHub repository (0.9.0 and 0.9.1 cloned the website)."""
+    if shutil.which("bash") is None:
+        pytest.skip("bash is not installed")
+    out = subprocess.run(["bash", "-c", 'source ./PKGBUILD && printf "%s\\n" "${source[@]}"'], cwd=AUR,
+                         capture_output=True, text=True, check=True).stdout.split()
+    assert out[0] == f"umbrielmod::git+https://github.com/dMopp/umbrielmod.git#tag=v{__version__}"
+    assert out[0] in srcinfo_values((AUR / ".SRCINFO").read_text(), "source")
+
+
 def test_pkgbuild_pins_the_release_signing_key():
     """prepare() checks the tag against packaging/aur/allowed_signers; it must
     be the project's key and match the checksum in PKGBUILD and .SRCINFO."""
