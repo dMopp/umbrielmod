@@ -121,13 +121,14 @@ def present_wide(dlg: Adw.AlertDialog, parent: Gtk.Widget, width: int = WIDE_DIA
 
 def full_labels(row: Adw.ComboRow) -> Adw.ComboRow:
     """Show the entries of ``row`` in full: its default factory cuts long ones off
-    ("2560×1440 @ 143.973 Hz (aktuell, bev…"); these wrap instead when space is short.
+    ("2560×1440 @ 143.973 Hz (aktuell, bev…"); these wrap instead when space is short,
+    between words only (never "Autom-atisch": the longest word sets the narrowest width).
 
     The factory is used for the chosen entry in the row as well as for the list."""
     factory = Gtk.SignalListItemFactory()
 
     def setup(_f, item):
-        item.set_child(Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR))
+        item.set_child(Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD))
 
     def bind(_f, item):
         item.get_child().set_label(item.get_item().get_string())

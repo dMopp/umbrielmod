@@ -3247,17 +3247,29 @@ def check_mode_labels(work: Path) -> None:
     page = win._pages["outputs"]
     row = next(w for w in descendants(page) if isinstance(w, Adw.ComboRow) and w.get_title() == i18n._("Mode"))
     current = next(i for i, m in enumerate(connected[0].modes) if m.current)
-    row.set_selected(current + 1 + len(umbriel.MODE_KEYWORDS))  # "Automatic" and the keywords come first
-    spin()
-    full = connected[0].modes[current].label()
+    full = connected[0].modes[current].label()  # after "Automatic" and the keywords
     assert "(aktuell)" in full, full  # in German, as reported
-    for width in (1200, 900):
-        win.set_default_size(width, 800)
-        spin(300)
-        shown = [w for w in descendants(row) if isinstance(w, Gtk.Label) and w.get_label() == full and w.get_mapped()]
-        assert shown, f"{full!r} not shown at {width} px"
-        cut = [w.get_label() for w in shown if w.get_layout().is_ellipsized()]
-        assert not cut, f"cut off at {width} px: {cut}"
+
+    def inside_a_word(label: Gtk.Label) -> bool:
+        """Whether a line of ``label`` starts in the middle of a word ("Aut-om-atis-ch")."""
+        layout = label.get_layout()
+        text = layout.get_text().encode()
+        return any(text[layout.get_line_readonly(i).start_index - 1:][:1] != b" "
+                   for i in range(1, layout.get_line_count()))
+
+    automatic = i18n._("Automatic (preferred mode)")
+    for selected, label in ((current + 1 + len(umbriel.MODE_KEYWORDS), full), (0, automatic)):
+        row.set_selected(selected)
+        for width in (1200, 1024, 900):
+            win.set_default_size(width, 800)
+            spin(300)
+            shown = [w for w in descendants(row)
+                     if isinstance(w, Gtk.Label) and w.get_label() == label and w.get_mapped()]
+            assert shown, f"{label!r} not shown at {width} px"
+            cut = [w.get_label() for w in shown if w.get_layout().is_ellipsized()]
+            assert not cut, f"cut off at {width} px: {cut}"
+            broken = [w.get_label() for w in shown if inside_a_word(w)]
+            assert not broken, f"broken inside a word at {width} px: {broken}"
 
 
 def check_dialog_width(work: Path) -> None:
