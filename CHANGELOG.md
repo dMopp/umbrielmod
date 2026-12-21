@@ -97,6 +97,13 @@ Also new:
 
 ### Changed
 
+- **README, website and screenshots:** the README is shorter – the live
+  preview, a short tour and the Test Drive as GIFs instead of a table of
+  screenshots, which moved to the website gallery; the Test Drive section
+  explains what it is for, the steps, what happens on each distribution and
+  how isolated it is. Every screenshot is new (dark, example configuration),
+  with new ones of the Test Drive, profiles, environment variables and
+  splitting into files; the live preview GIF is 2.6 MB instead of 6 MB.
 - **Test Drive (Danger Zone):** the page, its sidebar entry and menu item
   are now called *Test Drive (Danger Zone)*, and the page opens with a red
   warning: code from pull requests, branches and commits is built and runs as

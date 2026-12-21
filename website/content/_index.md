@@ -8,10 +8,40 @@ lede: >-
   A native GTK 4 and libadwaita editor for the configuration of the
   Umbriel Wayland compositor.
 showcase: >-
-  **Live preview** – the effect is rendered by Umbriel itself on a preview
-  window; nothing in your configuration changes.
+  **Try effects live** – pick a shader from the community collection and
+  Umbriel itself renders it on a preview window: here two border effects and a
+  window animation. Nothing in your configuration changes.
+
+testdrive:
+  title: "New: Umbriel Test Drive"
+  text: >-
+    Try an Umbriel pull request, branch or commit **before it is merged** –
+    on your own hardware, with your own configuration. Enter `#947`, tick
+    *I understand the risk*, and UmbrielMod builds it next to your installed
+    Umbriel: with Nix, or from source on Arch Linux, Fedora, openSUSE, Debian
+    and Ubuntu. Start it from the login screen or type the short command the
+    page shows, such as `~/umbriel-pr-947.sh`, on a text console. It runs on a
+    copy of your configuration; *Remove* takes it away again.
+
+
+    **Danger zone:** a test build is code nobody has checked for you, and it
+    runs with your user rights. Only build what you trust.
+  caption: >-
+    A pull request is looked up, the risk confirmed and the build started; the
+    page then shows the command to type on a text console. (The build in this
+    recording is shortened.)
 
 features:
+  - title: Effects and shaders
+    text: >-
+      Browse the community shader collection with previews, install effects,
+      tune their presets and GLSL constants, and watch a live preview rendered
+      by Umbriel.
+  - title: "New: Test Drive (Danger Zone)"
+    text: >-
+      Try an Umbriel pull request, branch or commit before it is merged: built
+      with Nix or from source, started in a session of its own on a copy of
+      your configuration.
   - title: Search everything
     text: >-
       `Ctrl+F` finds any option by its key (`layout.gap`), title, section or
@@ -38,11 +68,6 @@ features:
       Window and layer rules, workspaces, scratchpads and devices show only the
       keys they set. *From open window* and *From open layer* create a rule for
       something already running.
-  - title: Effects and shaders
-    text: >-
-      Browse the community shader collection with previews, install effects,
-      tune their presets and GLSL constants, and watch a live preview rendered
-      by Umbriel.
   - title: Global shortcuts and permissions
     text: >-
       Chords for the shortcuts applications register through Umbriel 1.0, with
@@ -58,15 +83,19 @@ features:
       *Try* applies a changed value to the running Umbriel without writing it.
       Values set at runtime with `umbriel config set` show at their option
       with *Unset*.
+  - title: Profiles
+    text: >-
+      Save the configuration as named profiles and switch between them – diff
+      first, validated and backed up – or export and import them.
+  - title: Environment variables
+    text: >-
+      Add, change and delete the variables of `[environment]` on the
+      *General* page.
   - title: Raw editor and backups
     text: >-
       A raw editor for every loaded file with search, undo and redo, and a
       backup browser; with GtkSourceView 5 it highlights TOML and shows line
       numbers.
-  - title: Test Drive (Danger Zone)
-    text: >-
-      Build an upstream pull request, branch or commit of Umbriel with Nix or
-      from source and try it on a copy of your configuration.
   - title: Looks like Noctalia
     text: >-
       Colours follow the active [Noctalia](https://github.com/noctalia-dev/noctalia)
@@ -85,8 +114,9 @@ gallery:
     title: Review changes
     caption: the diff of every file before it is written
     alt: >-
-      The Review changes dialog: a diff of config.toml with three lines added
-      and two removed, and the buttons Cancel and Save.
+      The Unsaved changes dialog: a diff of config.toml with five lines added
+      and one removed – autostart, border width and gap – each with a few
+      lines of context.
   - image: outputs.png
     title: Outputs
     caption: arrangement, modes and every output option, each with a (?) link to the docs
@@ -142,6 +172,35 @@ gallery:
     alt: >-
       The Permissions page: applications with approved global shortcuts and
       with input capture for keyboard and pointer, each with a Revoke button.
+  - image: profiles.png
+    title: Profiles
+    caption: named profiles of the configuration – load shows the diff first, export and import
+    alt: >-
+      The Profiles dialog with the buttons Save current configuration as
+      profile, Import file and Import folder, and three profiles – Everyday,
+      Gaming and Presentation – each with Load, rename, export and delete.
+  - image: environment.png
+    title: Environment variables
+    caption: "`[environment]` on the General page: add, change, reset, delete"
+    alt: >-
+      The General page with the group Environment variables: QT_QPA_PLATFORM,
+      MOZ_ENABLE_WAYLAND, XCURSOR_THEME and XCURSOR_SIZE with their values,
+      each with reset and delete buttons, and an Add button.
+  - image: split-files.png
+    title: Split into files
+    caption: move sections of config.toml into included files of their own
+    alt: >-
+      The Split into files dialog: a list of config.toml sections with check
+      boxes – appearance, keybinds, window rules, layer rules and output are
+      ticked – each with the name of the file it goes to, such as
+      appearance.toml.
+  - image: test-drive.png
+    title: Test Drive (Danger Zone)
+    caption: build an Umbriel pull request, branch or commit and try it in a session of its own
+    alt: >-
+      The Test Drive page: a red danger zone warning at the top, the build
+      method With Nix, pull request #947 entered, and its details – title,
+      author, state and the pinned commit.
 
 safety:
   - title: Validated first

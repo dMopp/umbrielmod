@@ -26,7 +26,7 @@
   </div>
   {{- with resources.Get "media/live-preview.webm" }}
   <figure class="showcase">
-    <video src="{{ .RelPermalink }}" width="1100" height="1078" autoplay muted loop playsinline controls preload="metadata"
+    <video src="{{ .RelPermalink }}" width="1100" height="774" autoplay muted loop playsinline controls preload="metadata"
       aria-describedby="showcase-caption">
       Your browser cannot play this video.
     </video>
@@ -34,6 +34,27 @@
   </figure>
   {{- end }}
 </section>
+
+{{- with .Params.testdrive }}
+<section class="wrap band intro" aria-labelledby="test-drive">
+  <div class="intro-text prose">
+    <h2 id="test-drive">{{ .title }}</h2>
+    {{ .text | markdownify }}
+    <p class="actions">
+      <a class="button" href="{{ (site.GetPage "/docs/test-drive").RelPermalink }}">How the Test Drive works</a>
+    </p>
+  </div>
+  {{- with resources.Get "media/test-drive.webm" }}
+  <figure class="showcase">
+    <video src="{{ .RelPermalink }}" width="1024" height="768" autoplay muted loop playsinline controls preload="metadata"
+      aria-describedby="test-drive-caption">
+      Your browser cannot play this video.
+    </video>
+    <figcaption id="test-drive-caption">{{ $.Params.testdrive.caption | markdownify }}</figcaption>
+  </figure>
+  {{- end }}
+</section>
+{{- end }}
 
 <section class="wrap band" aria-labelledby="features">
   <h2 id="features">Features</h2>

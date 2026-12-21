@@ -24,26 +24,18 @@ Available in **English** and **German**; more languages can be added without
 touching the code (see [Translations](#translations)).
 
 <p align="center">
-  <img src="media/live-preview.gif" width="680" alt="Live preview: Umbriel renders a border effect, a window effect and a window animation on a preview window">
+  <img src="media/live-preview.gif" width="720" alt="Live preview: Umbriel renders the Flowering Vine and Rainbow border effects and the Glitch window animation on a preview window">
   <br>
-  <sub><b>Live preview</b> – the effect is rendered by Umbriel itself on a preview window, nothing in your config changes
-  (<a href="media/live-preview.webm">WebM</a>)</sub>
+  <sub><b>Try effects live</b> – pick a shader from the community collection and Umbriel renders it on a
+  preview window; nothing in your config changes (<a href="media/live-preview.webm">WebM</a>)</sub>
 </p>
 
-## Screenshots
-
-| | |
+| **A quick tour** | **New: Test Drive** – try an Umbriel pull request before it is merged |
 | --- | --- |
-| ![Search](media/search.png) | ![Review changes](media/review-changes.png) |
-| **Search** – every option by key, title or description, plus pages, keybinds and rules | **Review changes** – the diff of every file before it is written |
-| ![Outputs](media/outputs.png) | ![Keybind editor](media/keybind-dialog.png) |
-| **Outputs** – arrangement, modes and every output option, each with a (?) link to the docs | **Keybinds** – key capture, action picker from `umbriel msg --help`, conflict detection |
-| ![Window rules](media/window-rules.png) | ![Shader catalogue](media/shader-catalog.png) |
-| **Window rules** – only the keys a rule sets, more from a searchable list | **Shader catalogue** – community effects with previews, install with one click |
-| ![Shader tuning](media/shader-tuning.png) | ![Shader constants](media/shader-tuning-constants.png) |
-| **Tune a preset** – only the keys Umbriel supports, plus live preview | **Shader controls** – the GLSL constants the collection documents for fine-tuning |
-| ![Global shortcuts](media/global-shortcuts.png) | ![Permissions](media/permissions.png) |
-| **Global shortcuts** – chords for the shortcuts applications register, per application, with conflict check | **Permissions** – approved global shortcuts and input capture, revoked after a confirmation |
+| <img src="media/tour.gif" alt="A tour of UmbrielMod: the Outputs page with two displays, searching for blur, the keybind editor, window rules, the shader catalogue, the diff before saving, profiles and the environment variables"> | <img src="media/test-drive.gif" alt="Test Drive: pull request #947 is entered, the risk is confirmed, the build runs with its log, and the page shows the start command ~/umbriel-pr-947.sh"> |
+| Outputs, search, keybinds, rules, effects, the diff before saving, profiles, environment variables | [How it works](#test-drive-danger-zone) · [WebM](media/test-drive.webm) |
+
+More screenshots are in the [gallery on the website](https://dmopp.github.io/umbrielmod/#screenshots).
 
 ## Every option, straight from Umbriel
 
@@ -61,6 +53,20 @@ page opens the matching section of the
 
 ## Features
 
+- **Effects & shaders** – browse the
+  [community shader collection](https://github.com/noctalia-dev/community-umbriel-shaders)
+  with previews, install effects (with their companion overlays and licence
+  files), apply their activation examples and tune them: the preset keys
+  Umbriel supports for that kind, the GLSL constants the collection documents,
+  colour pickers for colour vectors, and a **live preview** rendered by Umbriel
+  on a preview window. Catalogue entries that set anything besides effects
+  (keybinds, autostart, …) or point outside the collection are not offered.
+- **New: Test Drive (Danger Zone)** – try an Umbriel pull request, branch or
+  commit before it is merged: UmbrielMod builds it next to your installed
+  Umbriel (with Nix, or from source on Arch Linux, Fedora, openSUSE, Debian
+  and Ubuntu) and you start it in a session of its own, on a copy of your
+  configuration (hidden until turned on in the menu; see
+  [below](#test-drive-danger-zone)).
 - **Search** (Ctrl+F) – finds any option by its key (`layout.gap`), title,
   section or description, plus pages, keybinds and window and layer rules, and
   jumps there. *Changed options only* shows just what differs from Umbriel's
@@ -86,14 +92,6 @@ page opens the matching section of the
   duplicate. *From open window* creates a rule for a running app (by app ID,
   title or both, with a preview of the regex), *From open layer* one for a
   bar, dock or launcher.
-- **Effects & shaders** – browse the
-  [community shader collection](https://github.com/noctalia-dev/community-umbriel-shaders)
-  with previews, install effects (with their companion overlays and licence
-  files), apply their activation examples and tune them: the preset keys
-  Umbriel supports for that kind, the GLSL constants the collection documents,
-  colour pickers for colour vectors, and a **live preview** rendered by Umbriel
-  on a preview window. Catalogue entries that set anything besides effects
-  (keybinds, autostart, …) or point outside the collection are not offered.
 - **Global shortcuts and permissions** – chords for the shortcuts
   applications register through Umbriel 1.0, per application, with the
   keybind recorder and a check against keybinds, reserved chords and other
@@ -119,10 +117,6 @@ page opens the matching section of the
 - **Raw editor** for every loaded file with search, undo/redo and a backup
   browser; with GtkSourceView 5 installed it highlights TOML and shows line
   numbers.
-- **Test Drive (Danger Zone)** – build an upstream pull request, branch or commit
-  of Umbriel with Nix or from source and try it on a copy of your
-  configuration (hidden
-  until turned on in the menu; see [below](#test-drive-danger-zone)).
 
 ## Configuration safety
 
@@ -155,85 +149,75 @@ options marked as needing a restart.
 
 ## Test Drive (Danger Zone)
 
-Try an unreleased Umbriel – a pull request, branch or commit – next to your
-installed one. Turn the page on with *Menu → Show Test Drive (Danger Zone)*. It
-builds with Nix with flakes where Nix is installed, and from source on Arch
-Linux, Fedora, openSUSE Tumbleweed/Slowroll, Debian 13 (Trixie) or newer and
-Ubuntu 26.04 or newer; where both work, you choose.
+Many Umbriel changes wait in pull requests before they are merged. The Test
+Drive lets you try one – a pull request, branch or commit – on your own
+hardware and with your own configuration, so you can check a fix or a new
+feature and report back upstream before it lands. Your installed Umbriel, your
+session and your configuration stay as they are.
 
-- **Danger zone.** The page says so in red at the top: it builds code that
-  nobody has checked for you and runs it as your user; builds, copies and
-  sessions are kept apart as well as possible, but that cannot rule out
-  damage. The first build of each pull request, branch or commit needs the
-  tick *I understand the risk* (remembered per source); until then *Build…*
-  stays locked.
-- **Pinned and built.** The ref is pinned to its full commit SHA and built
-  in the background, with its log and *Cancel*. With Nix, `nix build
-  --out-link` keeps the build from garbage collection until you remove it.
-  Building and starting it runs that author's code with your user rights.
-- **From source, without root.** UmbrielMod fetches exactly that commit (one
-  shared clone without file contents, `git archive` per build), reads the
-  build dependencies and their versions from its `meson.build` and checks
-  them with `pkg-config` before anything is compiled. What is missing is
-  listed with the command for pacman, dnf, zypper or apt; *Install and build*
-  installs it with pkexec, only when you choose it. Meson then builds and
-  installs Umbriel into the build's own prefix in your home directory (about
-  10 MB); the object directory is removed afterwards, the log is kept.
-- **Debian and Ubuntu.** Debian testing/unstable and Ubuntu 26.10 have
-  everything in their own repositories. Debian 13 and Ubuntu 26.04 lack
-  wlroots 0.20 (Debian 13 also newer libinput, libdrm and more): there the
-  packages come from the NickH APT repository that
-  [Umbriel's installation guide](https://docs.noctalia.dev/umbriel/installation/)
-  sets up, and UmbrielMod installs from its backports suite
-  (`apt-get install -t trixie-backports …`). UmbrielMod never adds a
-  repository itself: before installing it asks apt which versions it would
-  get, and if one is too old for the commit, it installs nothing and points
-  to that guide.
-- **Kept up to date.** A build says when its pull request or branch got new
-  commits, was merged (and into which branch) or was closed. *Build new
-  state…* asks to build the new head right away; afterwards UmbrielMod offers
-  to remove the older build.
-- **On a copy.** Each build gets a writable copy of your whole configuration
-  directory, without what is never configuration (version control, caches,
-  backups, `nix build` out-links, UmbrielMod's own data). A directory holding
-  far more than a configuration (over 5,000 files or 100 MB, such as your home
-  directory) is refused. *Check configuration* validates the copy with the
-  build; *Edit for this build* edits it with the build's options (*Try* and
-  live previews are off meanwhile).
-- **Started by you.** UmbrielMod never starts a build. Each build has a
-  start script, linked into your home directory after a successful build as
-  `~/umbriel-pr-947.sh` (`~/umbriel-<branch>.sh`, `~/umbriel-<sha7>.sh`); from
-  a free text console (e.g. Ctrl+Alt+F3) run the path the page shows. The
-  link goes when the build is removed (a newer build of the same pull request
-  takes it over), and links whose build was deleted by hand are cleaned up
-  when UmbrielMod starts. A file of that name that UmbrielMod did not make is
-  never replaced; the page then shows the full path, such as
-  `~/.local/share/umbrielmod/builds/pr-947-8288835/start`. It starts the
-  build's `umbriel` on the copy with its own state, log and D-Bus session.
-  `start-umbriel` is not used: on systemd it starts the installed
-  `umbriel.service` and ignores `-c`.
-- **On the login screen.** Outside NixOS, *Add to the login screen…* writes
-  `/usr/share/wayland-sessions/umbriel-test-<uid>-<id>.desktop` with pkexec, named
-  e.g. “Umbriel (test: PR #753 1a2b3c4)”. It runs the same start script, so
-  the copy, the autostart choice and UmbrielMod come along. Your default
-  session and Umbriel's own `umbriel.desktop` are never touched. Removing the
-  build removes its entry; entries whose build is gone are listed with
-  *Remove…*. On NixOS the page shows a snippet for your configuration
-  instead.
-- **Quiet autostart.** The programs your configuration autostarts each get a
-  switch on the build, all off at first, so the session you left keeps running
-  undisturbed. The copy keeps the full list; the choice only changes what the
-  test session starts.
-- **UmbrielMod comes along.** The test session opens UmbrielMod on the copy
-  with the build's options, focused and in front. There, previews, *Try* and
-  the display-settings check act on the build itself; log out to get back.
-  It is always the UmbrielMod that wrote the start script, also when you open
-  it from a launcher in the session, never an older one on `PATH`. If that
-  one is gone (a `nix run` collected by the garbage collector), the script
-  says so and starts nothing.
-- **Removed cleanly.** *Remove* deletes the build and its login-screen
-  entry; with Nix, the next garbage collection frees it. Builds live in
-  `~/.local/share/umbrielmod/builds/` (the shared clone in `builds/src`).
+> [!WARNING]
+> **Danger zone.** A test build is code nobody has checked for you, and it
+> builds and runs with your user rights. UmbrielMod keeps it apart as well as
+> it can, but that cannot rule out damage. Only build what you trust.
+
+**Step by step**
+
+1. **Turn it on:** *Menu → Show Test Drive (Danger Zone)*.
+2. **Choose the source:** enter a pull request (`#947`), a branch (`main`) or a
+   commit. UmbrielMod pins it to its full commit and shows title, author, state
+   and a link to the changes.
+3. **Confirm the risk:** tick *I understand the risk* (once per source);
+   until then *Build…* stays locked.
+4. **Build:** with Nix or from source, in the background with its log and
+   *Cancel*. A source build lists missing build dependencies first and
+   installs them only when you choose *Install and build*.
+5. **Start it:** pick *Umbriel (test: PR #947 …)* on the login screen
+   (*Add to the login screen…*), or switch to a text console
+   (Ctrl+Alt+F3), log in and type the short command the page shows:
+
+   ```bash
+   ~/umbriel-pr-947.sh
+   ```
+
+   The build runs on a copy of your configuration with UmbrielMod open on it;
+   the programs your configuration autostarts stay off unless you switch them
+   on. Log out to get back.
+6. **Edit the copy:** *Edit for this build* (or UmbrielMod inside the test
+   session) changes the copy with the build's options; *Check configuration*
+   validates it with the build.
+7. **Remove it:** *Remove* deletes the build, its copy, its login-screen entry
+   and `~/umbriel-pr-947.sh`.
+
+**What happens on your system**
+
+| System | How it builds | Build dependencies |
+| --- | --- | --- |
+| NixOS, or Nix with flakes | `nix build` of the pinned commit; the out-link keeps it until you remove it | from Nix; on NixOS the page shows a snippet for your configuration instead of a login-screen entry |
+| Arch Linux, Fedora, openSUSE Tumbleweed/Slowroll | from source with Meson, without root, into the build's own prefix in your home directory (about 10 MB) | checked with `pkg-config` first; installed with pacman, dnf or zypper through pkexec only when you choose it |
+| Debian testing/unstable, Ubuntu 26.10 | from source, as above | everything from the distribution's own repositories (`apt-get`) |
+| Debian 13 (Trixie), Ubuntu 26.04 | from source, as above | wlroots 0.20 (on Debian 13 also newer libinput, libdrm and more) only from the NickH APT repository that [Umbriel's installation guide](https://docs.noctalia.dev/umbriel/installation/) sets up; UmbrielMod installs from its backports suite, never adds a repository itself, and installs nothing if a version is too old |
+
+**How isolated it is**
+
+- **Kept apart:** each build has its own directory in
+  `~/.local/share/umbrielmod/builds/`, its own copy of your configuration
+  directory (without version control, caches, backups and UmbrielMod's own
+  data; a directory of over 5,000 files or 100 MB is refused), its own state,
+  log and D-Bus session. The installed Umbriel, your default session and
+  Umbriel's own `umbriel.desktop` are never touched, and UmbrielMod never
+  starts a build by itself.
+- **Not a sandbox:** building and the test session run as your user, with
+  access to your files, the network and your devices. A broken or malicious
+  commit can damage them – look at the changes first.
+- **Root only when you agree:** pkexec asks before build dependencies are
+  installed and before an entry is added to or removed from
+  `/usr/share/wayland-sessions/`.
+- **Kept up to date:** a build says when its pull request got new commits, was
+  merged or closed; *Build new state…* builds the new head and offers to remove
+  the older build.
+
+Every detail is in the
+[Test Drive documentation](https://dmopp.github.io/umbrielmod/docs/test-drive/).
 
 ## Looks like Noctalia
 
