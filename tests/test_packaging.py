@@ -215,6 +215,39 @@ def test_release_adds_the_metainfo_release_and_the_package_version(checkout):
     assert __version__ not in readme.split("## Installation")[1].split("Compare the fingerprint")[0]
 
 
+def release_notes_command() -> str:
+    """The awk program release.yml uses to cut a version's section out as release notes."""
+    workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+    return re.search(r"awk -v v=\"\$v\" '([^']*)' changelog.md > notes.md", workflow).group(1)
+
+
+def test_release_keeps_a_highlights_section_for_the_release_notes(checkout):
+    """A ``### Highlights`` block with a picture and a note above Added/Changed/Fixed goes into the
+    version's section unchanged, and release.yml takes all of it as the release notes."""
+    highlights = (
+        "### Highlights\n\n**Something big.** Two sentences about it.\n\n"
+        "> [!WARNING]\n> **Danger zone.** Read this first.\n\n"
+        "![A picture of it](https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/test-drive.gif)\n\n"
+        "More: [documentation](https://dmopp.github.io/umbrielmod/docs/test-drive/).\n\n"
+    )
+    cl = checkout / "CHANGELOG.md"
+    cl.write_text(cl.read_text().replace("## [Unreleased]\n\n", "## [Unreleased]\n\n" + highlights, 1))
+    proc = run_release(checkout, "9.8.7", "2027-01-02")
+    assert proc.returncode == 0, proc.stderr
+    text = cl.read_text()
+    assert "## [Unreleased]\n\n## [9.8.7] - 2027-01-02\n\n### Highlights\n" in text
+    assert changelog_releases(text)[0] == ("9.8.7", "2027-01-02")
+
+    awk = subprocess.run(["awk", "-v", "v=9.8.7", release_notes_command(), str(cl)],
+                         capture_output=True, text=True, check=True)
+    notes = awk.stdout.strip()
+    assert notes.startswith("### Highlights\n\n**Something big.**")
+    assert "> [!WARNING]\n> **Danger zone.**" in notes
+    assert "![A picture of it](https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/test-drive.gif)" in notes
+    assert notes.index("### Highlights") < notes.index("### Added\n\n- Something.")
+    assert f"## [{__version__}]" not in notes  # stops at the previous release
+
+
 def test_release_refuses_a_version_the_metainfo_already_lists(checkout):
     before = {p: p.read_text() for p in checkout.rglob("*") if p.is_file()}
     proc = run_release(checkout, __version__, "2027-01-02")

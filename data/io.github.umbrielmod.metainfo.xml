@@ -102,6 +102,11 @@
       <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/shader-catalog.png</image>
     </screenshot>
     <screenshot>
+      <caption>Tune an effect: preset keys, shader controls and live preview</caption>
+      <caption xml:lang="de">Effekt einstellen: Preset-Schlüssel, Shader-Regler und Live-Vorschau</caption>
+      <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/shader-tuning.png</image>
+    </screenshot>
+    <screenshot>
       <caption>Keybind editor with key capture</caption>
       <caption xml:lang="de">Tastenkürzel-Editor mit Tastenaufnahme</caption>
       <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/keybind-dialog.png</image>
@@ -120,6 +125,16 @@
       <caption>Permissions for global shortcuts and input capture</caption>
       <caption xml:lang="de">Berechtigungen für globale Kürzel und Eingabeübernahme</caption>
       <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/permissions.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Profiles of the configuration</caption>
+      <caption xml:lang="de">Profile der Konfiguration</caption>
+      <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/profiles.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Test Drive: try an Umbriel pull request before it is merged</caption>
+      <caption xml:lang="de">Test Drive: einen Umbriel-Pull-Request vor dem Merge ausprobieren</caption>
+      <image>https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/test-drive.png</image>
     </screenshot>
   </screenshots>
 

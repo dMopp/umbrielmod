@@ -12,6 +12,28 @@ builds with Nix (with flakes) where Nix is installed, and from source on Arch
 Linux, Fedora, openSUSE Tumbleweed/Slowroll, Debian 13 (Trixie) or newer and
 Ubuntu 26.04 or newer; where both work, you choose.
 
+Why: many Umbriel changes wait in pull requests before they are merged. With
+the Test Drive you try one on your own hardware and with your own
+configuration – check that a fix works for you, or give feedback on a new
+feature – before it lands, without touching the Umbriel you use every day.
+
+![Test Drive: pull request #947 is entered, the risk is confirmed, the build runs with its log, and the page shows the start command ~/umbriel-pr-947.sh (the build is shortened in this recording)](media/test-drive.gif)
+
+## At a glance
+
+1. Turn the page on: *Menu → Show Test Drive (Danger Zone)*.
+2. Enter a pull request (`#947`), a branch or a commit; the page shows what it
+   is and pins it to its full commit.
+3. Tick *I understand the risk*.
+4. *Build…* – with Nix, or from source after the build dependencies are
+   checked.
+5. Start it: pick it on the login screen, or type the command the page shows,
+   such as `~/umbriel-pr-947.sh`, on a text console (Ctrl+Alt+F3).
+6. Change the build's copy of your configuration with *Edit for this build*.
+7. *Remove* takes the build, its copy and its start command away again.
+
+The sections below explain each step.
+
 {{< note >}}
 Building and starting a test build runs that author's code with your user
 rights. UmbrielMod never starts a build by itself.

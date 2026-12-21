@@ -10,6 +10,36 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Highlights
+
+**Umbriel Test Drive – try Umbriel pull requests before they are merged.**
+Enter a pull request number, a branch or a commit of Umbriel, tick *I
+understand the risk*, and UmbrielMod builds it next to your installed Umbriel
+– with Nix, or from source on Arch Linux, Fedora and openSUSE and, new in
+this release, on Debian and Ubuntu. The build runs on a copy of your
+configuration in a session of its own: pick it on the login screen, or type
+the short command the page shows, such as `~/umbriel-pr-947.sh`, on a text
+console (Ctrl+Alt+F3). Your configuration, your session and the installed
+Umbriel stay untouched, and *Remove* takes the build away again.
+
+> [!WARNING]
+> **Danger zone.** A test build is code nobody has checked for you, and it
+> runs with your user rights. Builds are kept apart as well as possible, but
+> that cannot rule out damage – only build what you trust.
+
+![Test Drive: a pull request number is entered, the risk is confirmed, the build runs, and the page shows the start command ~/umbriel-pr-947.sh](https://raw.githubusercontent.com/dMopp/umbrielmod/main/media/test-drive.gif)
+
+How it works, step by step: [Test Drive documentation](https://dmopp.github.io/umbrielmod/docs/test-drive/).
+
+Also new:
+
+- **Profiles** – save the configuration as named profiles and switch between
+  them (diff first, validated, backed up), export and import them.
+- **Environment variables** – `[environment]` gets its own editor on the
+  *General* page.
+- **Accessibility** – every icon button is named for screen readers, and the
+  outputs can be arranged with the keyboard.
+
 ### Added
 
 - **Umbriel Test Drive on Debian and Ubuntu** (phase 3): source builds on
@@ -67,6 +97,13 @@ that section into the next version.
 
 ### Changed
 
+- **README, website and screenshots:** the README is shorter – the live
+  preview, a short tour and the Test Drive as GIFs instead of a table of
+  screenshots, which moved to the website gallery; the Test Drive section
+  explains what it is for, the steps, what happens on each distribution and
+  how isolated it is. Every screenshot is new (dark, example configuration),
+  with new ones of the Test Drive, profiles, environment variables and
+  splitting into files; the live preview GIF is 2.6 MB instead of 6 MB.
 - **Test Drive (Danger Zone):** the page, its sidebar entry and menu item
   are now called *Test Drive (Danger Zone)*, and the page opens with a red
   warning: code from pull requests, branches and commits is built and runs as
