@@ -3258,6 +3258,51 @@ def check_mode_labels(work: Path) -> None:
         assert not cut, f"cut off at {width} px: {cut}"
 
 
+def check_dialog_width(work: Path) -> None:
+    """(g) questions with details are wide enough to read them, but never wider than the window."""
+    win, _ctx, _toasts = schema_window(work)
+
+    def shown_width(dlg) -> int:
+        """The width of the dialog's sheet once its opening animation is over."""
+        widths = []
+        for _i in range(40):
+            spin(100)
+            widths.append(max((w.get_width() for w in descendants(dlg) if w.get_css_name() == "sheet"), default=0))
+            if len(widths) > 3 and widths[-1] == widths[-2] == widths[-3] > 0:
+                break
+        return widths[-1]
+
+    def sheet_width(ask) -> int:
+        ask()
+        dlg = win.get_visible_dialog()
+        assert isinstance(dlg, Adw.AlertDialog), dlg
+        width = shown_width(dlg)
+        dlg.force_close()
+        spin(600)
+        return width
+
+    details = "\n".join(f"window_rule[{i}].match.app_id: unknown key in {work}/cfg/config.toml" for i in range(8))
+
+    def with_details():
+        win._ask("Umbriel reports warnings", "Save anyway?", [("cancel", "Cancel"), ("save", "Save anyway")],
+                 lambda _r: None, details=details)
+
+    def short():
+        win._ask("Discard?", "Really?", [("cancel", "Cancel"), ("ok", "OK")], lambda _r: None)
+
+    win.set_default_size(1200, 800)
+    spin(400)
+    wide, narrow_question = sheet_width(with_details), sheet_width(short)
+    assert wide == 560, wide  # was 344 with prefer_wide_layout alone
+    assert narrow_question < 400, narrow_question  # a short question stays a small dialog
+    win.set_default_size(440, 700)
+    spin(400)
+    small = sheet_width(with_details)
+    assert 344 < small <= win.get_width() - 48 + 1, (small, win.get_width())  # fits the window, still wider
+    win.error_dialog("Configuration not saved", details)
+    assert shown_width(win.get_visible_dialog()) <= win.get_width() - 48 + 1
+
+
 def review_body(dlg) -> str:
     labels = [w.get_label() for w in descendants(dlg) if isinstance(w, Gtk.Label)]
     return "\n".join(labels)

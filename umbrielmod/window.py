@@ -58,6 +58,7 @@ from .widgets import (
     find_option_row,
     find_shown_row,
     is_shown,
+    present_wide,
     reveal_row,
     update_diagnostics,
 )
@@ -902,10 +903,8 @@ class MainWindow(Adw.ApplicationWindow):
         dlg.set_close_response(responses[0][0])
         dlg.set_default_response(suggested or responses[0][0])
         if diagnostics:
-            dlg.set_prefer_wide_layout(True)
             dlg.set_extra_child(self._diagnostics_list(dlg, diagnostics))
         elif details:
-            dlg.set_prefer_wide_layout(True)
             dlg.set_extra_child(_details(details))
         answered: list[str] = []
 
@@ -915,7 +914,10 @@ class MainWindow(Adw.ApplicationWindow):
                 on_response(rid)
 
         dlg.connect("response", response)
-        dlg.present(self)
+        if diagnostics or details:
+            present_wide(dlg, self)
+        else:
+            dlg.present(self)
 
     def reload(self, force: bool):
         if self._dirty() and not force:
@@ -1330,10 +1332,10 @@ class MainWindow(Adw.ApplicationWindow):
                   [("ok", "OK")], lambda _r: None, details=str(tf.error))
 
     def error_dialog(self, heading: str, message: str, *, diagnostics: list[Located] | None = None):
-        dlg = Adw.AlertDialog(heading=heading, prefer_wide_layout=True)
+        dlg = Adw.AlertDialog(heading=heading)
         dlg.set_extra_child(self._diagnostics_list(dlg, diagnostics) if diagnostics else _details(message))
         dlg.add_response("ok", "OK")
-        dlg.present(self)
+        present_wide(dlg, self)
 
     # ----------------------------------------------------------------- diagnostics
 

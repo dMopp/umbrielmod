@@ -96,6 +96,29 @@ def append_suffix(row: Adw.ActionRow | Adw.ExpanderRow, widget: Gtk.Widget) -> N
         box.reorder_child_after(widget, box.get_last_child())
 
 
+WIDE_DIALOG = 560  # px: lists, details and findings stay readable
+DIALOG_MARGIN = 48  # px left free around a dialog in a narrow window
+
+
+def wide_dialog_width(window_width: int, width: int = WIDE_DIALOG) -> int | None:
+    """The width to ask for a dialog with lists or details in a window ``window_width`` wide;
+    None when the window is too narrow for more than the dialog's own width."""
+    fits = min(width, window_width - DIALOG_MARGIN) if window_width > 0 else width
+    return fits if fits > 344 else None
+
+
+def present_wide(dlg: Adw.AlertDialog, parent: Gtk.Widget, width: int = WIDE_DIALOG) -> None:
+    """Present ``dlg`` wide enough for its details. ``prefer_wide_layout`` alone keeps an
+    Adw.AlertDialog at 344 px (and it ignores ``content_width``); only a size request makes it
+    wider, never wider than the window leaves room for."""
+    dlg.set_prefer_wide_layout(True)
+    root = parent.get_root() if parent is not None else None
+    w = wide_dialog_width(root.get_width() if root is not None else 0, width)
+    if w is not None:
+        dlg.set_size_request(w, -1)
+    dlg.present(parent)
+
+
 def full_labels(row: Adw.ComboRow) -> Adw.ComboRow:
     """Show the entries of ``row`` in full: its default factory cuts long ones off
     ("2560×1440 @ 143.973 Hz (aktuell, bev…"); these wrap instead when space is short.

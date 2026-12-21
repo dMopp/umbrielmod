@@ -27,6 +27,7 @@ from ..widgets import (
     option_doc_url,
     option_row,
     precise_digits,
+    present_wide,
     rgba_from_string,
     rgba_to_string,
     update_diagnostics,
@@ -525,7 +526,7 @@ class DetailPage(Adw.NavigationPage):
         dlg.add_response("ok", _("Apply"))
         dlg.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
         dlg.connect("response", lambda _d, r: r in ("ok", "only") and self.page.install(self.effect, activate=r == "ok"))
-        dlg.present(self.page.window)
+        present_wide(dlg, self.page.window)  # a list of settings
 
     def _push(self, g):
         self.body.add(g)
