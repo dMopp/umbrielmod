@@ -10,6 +10,13 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Fixed
+
+- PKGBUILD: `makepkg` in a folder that had already built an earlier release
+  stopped in `package()` with `FileExistsError: File already exists: …/usr/bin/umbrielmod`,
+  because the earlier release's wheel was installed as well. Only the wheel of
+  the version being built is installed now.
+
 ## [1.0.0] - 2026-12-21
 
 ### Highlights

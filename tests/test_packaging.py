@@ -98,6 +98,24 @@ def test_pkgbuild_source_is_the_repository_not_the_website():
     assert out[0] in srcinfo_values((AUR / ".SRCINFO").read_text(), "source")
 
 
+def test_pkgbuild_installs_only_the_wheel_of_this_version(tmp_path):
+    """makepkg keeps ``src/`` between builds, so ``dist/`` still holds the wheel
+    of the previous release: package() must not pass that one to installer too."""
+    if shutil.which("bash") is None:
+        pytest.skip("bash is not installed")
+    dist = tmp_path / "umbrielmod" / "dist"
+    dist.mkdir(parents=True)
+    wheel = f"umbrielmod-{__version__}-py3-none-any.whl"
+    for name in ("umbrielmod-0.0.1-py3-none-any.whl", wheel):
+        (dist / name).touch()
+    package = tmp_path / "pkg" / "usr" / "lib" / "python3.14" / "site-packages" / "umbrielmod"
+    package.mkdir(parents=True)  # what installer would create
+    script = 'source "$1"; pkgdir="$PWD/pkg"; install() { :; }; python() { printf "%s\\n" "$@"; }; package'
+    out = subprocess.run(["bash", "-ec", script, "bash", str(AUR / "PKGBUILD")], cwd=tmp_path,
+                         capture_output=True, text=True, check=True).stdout.split()
+    assert [arg for arg in out if arg.endswith(".whl")] == [f"dist/{wheel}"]
+
+
 def test_pkgbuild_pins_the_release_signing_key():
     """prepare() checks the tag against packaging/aur/allowed_signers; it must
     be the project's key and match the checksum in PKGBUILD and .SRCINFO."""
