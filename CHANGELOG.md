@@ -10,6 +10,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-24
+
 ### Fixed
 
 - PKGBUILD: `makepkg` in a folder that had already built an earlier release
@@ -856,7 +858,8 @@ Also new:
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/dMopp/umbrielmod/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/dMopp/umbrielmod/compare/v0.9.2...v1.0.0
 [0.9.2]: https://github.com/dMopp/umbrielmod/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/dMopp/umbrielmod/compare/v0.9.0...v0.9.1
