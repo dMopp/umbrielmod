@@ -74,7 +74,8 @@ check() {
 
 package() {
   cd "$pkgname"
-  python -m installer --destdir="$pkgdir" dist/*.whl
+  # by version: src/ survives an update, so dist/ may still hold the previous release's wheel
+  python -m installer --destdir="$pkgdir" "dist/$pkgname-$pkgver"-*.whl
   # tells UmbrielMod that pacman updates it: new releases get a hint, never a self-update
   local pkg
   for pkg in "$pkgdir"/usr/lib/python3*/site-packages/umbrielmod; do
