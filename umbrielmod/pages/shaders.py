@@ -254,6 +254,9 @@ class ShadersPage(Gtk.Box):
         body = _("The files in {dir} will be deleted.").format(dir=shaders.installed_dir(effect, self.ctx.cfg))
         if refs:
             body += "\n\n" + _("These selections will be removed:") + "\n" + "\n".join("• " + ".".join(map(str, r)) for r in refs)
+        users = shaders.needed_by(installed, self.ctx.cfg)
+        if users:
+            body += "\n\n" + _("These installed effects need it:") + "\n" + "\n".join(f"• {e.title}" for e in users)
         if self.ctx.cfg.dirty:
             body += "\n\n" + _("This saves the configuration, including your unsaved changes.")
         dlg = Adw.AlertDialog(heading=_("Uninstall {name}?").format(name=effect.title), body=body)

@@ -29,7 +29,16 @@ if [[ "${XDG_DATA_HOME:-}" == /* ]]; then
 else
   PREFIX="$HOME/.local/share"
 fi
-APP_DIR="$PREFIX/umbrielmod"
+# The self-update names the installation to update: XDG_DATA_HOME may be another
+# one now than when it was installed.
+UPDATE_DIR="${UMBRIELMOD_UPDATE_DIR:-}"
+if [[ "$UPDATE_DIR" == /* ]]; then
+  PREFIX="$(dirname "$UPDATE_DIR")"
+  APP_DIR="$UPDATE_DIR"
+else
+  UPDATE_DIR=""
+  APP_DIR="$PREFIX/umbrielmod"
+fi
 BIN_DIR="$HOME/.local/bin"
 DESKTOP_DIR="$PREFIX/applications"
 ICON_DIR="$PREFIX/icons/hicolor/scalable/apps"
@@ -278,7 +287,11 @@ if [[ -n "$BRANCH" ]]; then
   REF="$BRANCH"
 else
   CHANNEL="release"
-  [[ -n "$VERSION" ]] || VERSION="$(latest_release)"
+  # a failed request is not "no release": that would install the unsigned main branch
+  if [[ -z "$VERSION" ]] && ! VERSION="$(latest_release)"; then
+    error "Could not ask $REPO_URL for the latest release. Is there a network connection?"
+    exit 1
+  fi
   if [[ -z "$VERSION" ]]; then
     warn "No release found – installing the main branch instead."
     CHANNEL="branch"; BRANCH="main"; REF="main"
@@ -287,7 +300,20 @@ else
   fi
 fi
 
+# An update that fails after the switch puts the installed version back.
+PREVIOUS=""
+restore_previous() {
+  if [[ -n "$PREVIOUS" ]] && git -C "$APP_DIR" reset -q --hard "$PREVIOUS"; then
+    error "The update failed; the version installed before stays installed."
+  fi
+}
+trap restore_previous EXIT
+
 step "Fetching UmbrielMod ($REF)"
+if [[ -n "$UPDATE_DIR" && ! -d "$APP_DIR/.git" ]]; then
+  error "$APP_DIR is not an installation that can be updated."
+  exit 1
+fi
 if [[ -d "$APP_DIR/.git" ]]; then
   if [[ "$CHANNEL" == "release" ]]; then
     # The signing keys of the installed version are the trust anchor; copy
@@ -302,6 +328,8 @@ if [[ -d "$APP_DIR/.git" ]]; then
     if [[ -n "$signers" ]]; then
       if ! verify_release "$APP_DIR" "$REF" "$signers"; then
         rm -f "$signers"
+        # or it would block the release once it is corrected
+        git -C "$APP_DIR" tag -d "$REF" >/dev/null || true
         error "$REF is not signed by a trusted key – not installed."
         exit 1
       fi
@@ -310,9 +338,11 @@ if [[ -d "$APP_DIR/.git" ]]; then
     else
       warn "This installation predates signed releases; $REF is installed without a signature check."
     fi
+    PREVIOUS="$(git -C "$APP_DIR" rev-parse HEAD)"
     git -C "$APP_DIR" reset --hard "refs/tags/$REF"
   else
     git -C "$APP_DIR" fetch --depth 1 origin "$REF"
+    PREVIOUS="$(git -C "$APP_DIR" rev-parse HEAD)"
     git -C "$APP_DIR" reset --hard FETCH_HEAD
   fi
   success "Updated $APP_DIR"
@@ -360,6 +390,7 @@ else
 fi
 # from outside the checkout, or this would find the sources instead of the install
 (cd / && "$APP_DIR/.venv/bin/python" -c "import umbrielmod, tomlkit") || { error "Environment check failed"; exit 1; }
+PREVIOUS=""  # the new version runs
 success "Environment ready"
 
 # ----------------------------------------------------------------------------- launcher

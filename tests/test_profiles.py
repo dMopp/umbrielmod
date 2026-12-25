@@ -480,3 +480,55 @@ def test_a_profile_repairs_a_broken_main_file(tmp_path):
     assert profiles.apply(cfg, profiles.plan(cfg, good)).ok and text(cfg.main.path) == MAIN
     assert profiles.list_profiles()[1] == []
     assert any(orig.name == "config.toml" for _when, _f, orig in cfgmod.list_backups())
+
+
+def test_a_profile_brings_back_a_missing_optional_include(tmp_path):
+    conf = tmp_path / "conf"
+    write(conf / "extra.toml", THEME)
+    cfg = Config(write(conf / "config.toml", '[include.optional]\nfiles = ["extra.toml"]\n'))
+    cfg.set_unlocked(by_name(cfg, "extra.toml"), True)
+    profile = profiles.save_current(cfg, "a")
+    cfg.set_unlocked(by_name(cfg, "extra.toml"), False)
+    (conf / "extra.toml").unlink()
+    cfg = Config(conf / "config.toml")
+    assert not by_name(cfg, "extra.toml").exists
+    result = profiles.apply(cfg, profiles.plan(cfg, profile))
+    assert result.ok, result.message
+    assert text(conf / "extra.toml") == THEME
+
+
+def test_a_missing_optional_include_does_not_lead_outside(tmp_path):
+    conf = tmp_path / "conf"
+    cfg = Config(write(conf / "config.toml", '[include.optional]\nfiles = ["extra.toml"]\n'))
+    (conf / "extra.toml").symlink_to(tmp_path / "elsewhere.toml")
+    cfg = Config(conf / "config.toml")
+    profile = Profile("a", [ProfileFile("config.toml", text(conf / "config.toml"), True),
+                            ProfileFile("extra.toml", THEME)])
+    with pytest.raises(ProfileError):
+        profiles.plan(cfg, profile)
+
+
+DEEP = b"a = " + b"[" * 20000 + b"]" * 20000
+BIG_INT = b"a = " + b"9" * 5000  # Python refuses to convert it
+
+
+@pytest.mark.parametrize("content", [DEEP, BIG_INT], ids=["deep", "big"])
+def test_toml_python_cannot_read_is_reported(tmp_path, content):
+    archive = tar_with(tmp_path / "a.tar.gz", [
+        (info("profile.toml"), manifest(("config.toml", content, True))), (info("files/config.toml"), content)])
+    with pytest.raises(ProfileError):
+        profiles.import_source(archive)
+    archive = tar_with(tmp_path / "b.tar.gz", [(info("profile.toml"), content), (info("files/config.toml"), b"")])
+    with pytest.raises(ProfileError):
+        profiles.import_source(archive)
+    assert not profiles._loadable(ProfileFile("config.toml", content.decode(), True))
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+def test_an_unreadable_profile_is_listed_as_broken(tmp_path):
+    cfg = make(tmp_path)
+    profile = profiles.save_current(cfg, "a")
+    secret = profile.dir / "files" / "config.toml"
+    secret.chmod(0)
+    good, broken = profiles.list_profiles()
+    assert not good and len(broken) == 1

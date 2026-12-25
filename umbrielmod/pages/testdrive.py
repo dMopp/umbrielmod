@@ -73,9 +73,11 @@ class TestDrivePage(Adw.PreferencesPage):
         self._watched: BuildProcess | None = None
         self._log_offset = 0
         self._timer = 0
+        self._stop: source.Stopper | None = None  # ends the preparation of a build
         self._preparing = 0  # timer pulsing while the configuration is copied (0: not preparing)
         self._build_rows: list[Gtk.Widget] = []
-        self._news_asked: set[str] = set()
+        self._news: dict[str, object] = {}  # build id -> what upstream says (None: asked, no answer yet)
+        self._news_rows: dict[str, Adw.ActionRow] = {}  # the rows for it; each refresh makes new ones
         self._syncing = False
         self._orphans_row: Gtk.Widget | None = None
         self.backends = testdrive.backends()
@@ -372,9 +374,13 @@ class TestDrivePage(Adw.PreferencesPage):
         if build.status != "building":
             remove = self._button_row(row, _("Remove"), "user-trash-symbolic", lambda: self.remove(build))
             remove.add_css_class("destructive-action")
-        if build.status == "ok" and build.kind != "commit" and build.id not in self._news_asked:
-            self._news_asked.add(build.id)
-            _in_thread(lambda: testdrive.news(build), lambda found: self._show_news(news, build, found))
+        if build.status == "ok" and build.kind != "commit":
+            self._news_rows[build.id] = news
+            if build.id in self._news:
+                self._show_news(news, build, self._news[build.id])
+            else:
+                self._news[build.id] = None
+                _in_thread(lambda: testdrive.news(build), lambda found: self._got_news(build, found))
         return row
 
     def _autostart_rows(self, row: Adw.ExpanderRow, build: Build) -> None:
@@ -407,6 +413,10 @@ class TestDrivePage(Adw.PreferencesPage):
         button.connect("activated", lambda *_a: action())
         row.add_row(button)
         return button
+
+    def _got_news(self, build: Build, found) -> None:
+        self._news[build.id] = found
+        self._show_news(self._news_rows[build.id], build, found)
 
     def _show_news(self, row: Adw.ActionRow, build: Build, found) -> None:
         """What changed upstream, with what can be built of it: the new head of
@@ -498,10 +508,13 @@ class TestDrivePage(Adw.PreferencesPage):
     def confirm_build(self) -> None:
         if self._looked_up is None:
             return
-        ref, sha, meta = self._looked_up
         if not self._risk_ok():  # the button is locked; this is for every other way in
             self.ctx.toast(_("Tick “I understand the risk” first."))
             return
+        self._ask_build(*self._looked_up)
+
+    def _ask_build(self, ref: Ref, sha: str, meta: Meta) -> None:
+        """Ask to build a source whose risk was accepted, whatever is looked up meanwhile."""
         if self._preparing or any(p.poll() is None for p in RUNNING.values()):
             self.ctx.toast(_("A build is running already – wait for it or cancel it."))
             return
@@ -520,15 +533,14 @@ class TestDrivePage(Adw.PreferencesPage):
 
     def _confirmed(self, ref: Ref, sha: str, meta: Meta, backend: str) -> None:
         testdrive.accept_risk(ref)  # its first build: not asked again for this source
-        self.risk_row.set_visible(False)
+        if self._looked_up is not None and self._looked_up[0] == ref:
+            self.risk_row.set_visible(False)
         self.start_build(ref, sha, meta, backend)
 
     def rebuild(self, build: Build) -> None:
         meta = Meta(title=build.title, author=build.author, state=build.state, base=build.base, url=build.url,
                     diff_url=build.diff_url)
-        self._looked_up = (build.ref_obj, build.sha, meta)
-        self.risk_row.set_visible(False)  # this source has a build: its risk was accepted then
-        self.confirm_build()
+        self._ask_build(build.ref_obj, build.sha, meta)  # it has a build: its risk was accepted then
 
     def start_build(self, ref: Ref, sha: str, meta: Meta, backend: str = "nix") -> None:
         """Copy the configuration (a source build: fetch and check its
@@ -540,6 +552,9 @@ class TestDrivePage(Adw.PreferencesPage):
         self._busy(_("Fetching the source of {ref}").format(ref=ref.label()) if backend == "source" else
                    _("Copying your configuration for {ref}").format(ref=ref.label()))
 
+        stop = self._stop = source.Stopper()
+        self.cancel_btn.set_sensitive(True)
+
         def show(text: str) -> bool:
             if self._preparing:  # still preparing this build
                 self.bar.set_text(text)
@@ -549,9 +564,11 @@ class TestDrivePage(Adw.PreferencesPage):
             GLib.idle_add(show, text)
 
         def work():
-            build = testdrive.prepare_build(ref, sha, meta, config_path, backend, progress)
+            build = testdrive.prepare_build(ref, sha, meta, config_path, backend, progress, stop=stop)
             proc = BuildProcess(build)
             proc.start()
+            if stop.stopped:  # cancelled at the last moment
+                proc.cancel()
             return proc
 
         _in_thread(work, lambda result: self._build_started(result, (ref, sha, meta, backend)))
@@ -568,7 +585,7 @@ class TestDrivePage(Adw.PreferencesPage):
     def _idle(self) -> None:
         if self._preparing:
             GLib.source_remove(self._preparing)
-        self._preparing = 0
+        self._preparing, self._stop = 0, None
         self._update_build_btn()
         self.progress.set_visible(self._watched is not None)
 
@@ -576,7 +593,9 @@ class TestDrivePage(Adw.PreferencesPage):
         self._idle()
         if isinstance(result, Exception):
             self.refresh()
-            if isinstance(result, MissingDependencies) and request is not None and self.get_root() is not None:
+            if isinstance(result, source.Stopped):
+                self.ctx.toast(str(result))
+            elif isinstance(result, MissingDependencies) and request is not None and self.get_root() is not None:
                 self.missing_dependencies(result, request)
             elif self.get_root() is not None:
                 self.window.error_dialog(_("Cannot build"), str(result))
@@ -586,8 +605,9 @@ class TestDrivePage(Adw.PreferencesPage):
         proc = result
         build = proc.build
         RUNNING[build.id] = proc
-        self.preview.set_visible(False)
-        self.entry.set_text("")
+        if request is None or self._looked_up is None or self._looked_up[:2] == request[:2]:
+            self.preview.set_visible(False)
+            self.entry.set_text("")
         self._watch(proc)
         self.refresh()
 
@@ -708,6 +728,10 @@ class TestDrivePage(Adw.PreferencesPage):
         GLib.idle_add(lambda: adj.set_value(adj.get_upper()) or False)
 
     def cancel_build(self, build: Build | None = None) -> None:
+        if self._stop is not None and (build is None or build.is_preparing()):
+            self.cancel_btn.set_sensitive(False)
+            self._stop.stop()
+            return
         proc = self._watched if build is None else RUNNING.get(build.id) or testdrive.attach(build)
         if proc is None:
             return

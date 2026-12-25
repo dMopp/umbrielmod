@@ -1013,6 +1013,11 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
               delete: Callable[[], None] | None = None) -> Adw.PreferencesRow:
     opt = b.opt
     t = opt.type
+    if b.is_set or b.foreign is not None:
+        val = b.value()
+        if (t == "color" and not isinstance(val, str)
+                or t == "string_array" and not (isinstance(val, list) and all(isinstance(v, str) for v in val))):
+            t = "any"  # a wrong type in the file: shown as the TOML it is, to be corrected
 
     def refresh():
         GLib.idle_add(lambda: rebuild() and False)

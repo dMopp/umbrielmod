@@ -301,12 +301,13 @@ def test_installer_verifies_the_tag_before_switching(release, signed):
     proc = subprocess.run(["bash", str(Path(updater.ROOT) / "install.sh"), "--install", "--skip-deps",
                            "--version", "0.2.0"], env=env, capture_output=True, text=True, timeout=120)
     out = proc.stdout + proc.stderr
-    if signed:  # verified and switched; the fake release has no Python project, so the setup fails after that
-        assert "v0.2.0 is signed by a trusted key" in out, out
-        assert sgit("rev-parse", "HEAD", cwd=app) != before
+    # verified and switched; the fake release has no Python project, so the setup fails after that
+    assert proc.returncode != 0 and sgit("rev-parse", "HEAD", cwd=app) == before
+    if signed:
+        assert "v0.2.0 is signed by a trusted key" in out and "Updated" in out, out
     else:
-        assert proc.returncode != 0 and "not signed by a trusted key" in out, out
-        assert sgit("rev-parse", "HEAD", cwd=app) == before
+        assert "not signed by a trusted key" in out, out
+        assert sgit("tag", "-l", "v0.2.0", cwd=app) == ""  # the corrected release can be fetched
 
 
 def test_installing_over_a_data_directory_keeps_what_the_user_made(release):
@@ -338,3 +339,90 @@ def test_banner_names_the_version_like_the_installed_summary(tmp_path):
     git("tag", "-a", "-m", "UmbrielMod 0.6.2", "v0.6.2", cwd=tmp_path)
     offered = MainWindow._update_label(updater.UpdateInfo("release", "v0.6.2", "0.6.1", "0.6.2"))
     assert offered == updater.summary(tmp_path) == "v0.6.2"
+
+
+def installed(release, data: Path) -> Path:
+    """v0.1.0 as install.sh leaves it below ``data``, with an environment that works."""
+    app = data / "umbrielmod"
+    sgit("clone", "-q", "--depth", "1", "--branch", "v0.1.0", f"file://{release.remote}", str(app), cwd=release.tmp)
+    python = app / ".venv" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.write_text("#!/bin/sh\nexit 0\n")
+    python.chmod(0o755)
+    return app
+
+
+def run_installer(release, uv: str = "exit 0", **env) -> tuple[int, str]:
+    stubs = release.tmp / "stubs"
+    stubs.mkdir()
+    (stubs / "uv").write_text(f"#!/bin/sh\n{uv}\n")
+    (stubs / "uv").chmod(0o755)
+    env = {**os.environ, **CLEAN_GIT, "HOME": str(release.tmp / "home"),
+           "UMBRIELMOD_REPO": f"file://{release.remote}", "PATH": f"{stubs}:{os.environ['PATH']}", **env}
+    proc = subprocess.run(["bash", str(Path(updater.ROOT) / "install.sh"), "--install", "--skip-deps"],
+                          env=env, capture_output=True, text=True, timeout=120)
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def new_release(release) -> str:
+    release.commit("0.2.0", signers_line(release.key))
+    sgit("tag", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    release.publish("main", "v0.2.0")
+    return sgit("rev-parse", "HEAD", cwd=release.src)
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_a_failed_update_keeps_the_installed_version(release, works):
+    data = release.tmp / "data-home"
+    app = installed(release, data)
+    before, new = sgit("rev-parse", "HEAD", cwd=app), new_release(release)
+    code, out = run_installer(release, "exit 0" if works else "exit 3", XDG_DATA_HOME=str(data))
+    assert ("Environment ready" in out) == works, out
+    assert sgit("rev-parse", "HEAD", cwd=app) == (new if works else before)
+    if not works:
+        assert code == 3 and "0.1.0" in (app / "install.sh").read_text() and "stays installed" in out
+
+
+def test_an_update_goes_where_the_running_version_is(release):
+    app = installed(release, release.tmp / "first")
+    new = new_release(release)
+    other = release.tmp / "second"  # XDG_DATA_HOME is another one than when it was installed
+    code, out = run_installer(release, XDG_DATA_HOME=str(other), UMBRIELMOD_UPDATE_DIR=str(app))
+    assert "is signed by a trusted key" in out, out
+    assert sgit("rev-parse", "HEAD", cwd=app) == new and not (other / "umbrielmod").exists()
+
+
+def test_an_update_never_clones(release):
+    app = release.tmp / "first" / "umbrielmod"
+    app.mkdir(parents=True)
+    (app / "mine").write_text("x")
+    code, out = run_installer(release, UMBRIELMOD_UPDATE_DIR=str(app))
+    assert code != 0 and "is not an installation" in out, out
+    assert (app / "mine").exists() and not (app / ".git").exists()
+
+
+def test_the_updater_names_its_own_directory(release):
+    (release.src / "install.sh").write_text(f"#!/bin/bash\necho \"$UMBRIELMOD_UPDATE_DIR\" >> '{release.ran}'\n")
+    sgit("commit", "-qam", "0.2.0", cwd=release.src)
+    sgit("tag", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    release.publish("main", "v0.2.0")
+    ok, log = release.apply()
+    assert ok, log
+    assert release.ran.read_text() == f"{release.app}\n"
+
+
+def test_without_network_the_installer_says_so(release):
+    """Not the unsigned main branch, and not silence."""
+    code, out = run_installer(release, UMBRIELMOD_REPO=f"file://{release.tmp}/nowhere", XDG_DATA_HOME=str(release.tmp / "d"))
+    assert code != 0 and "latest release" in out and "main branch" not in out, out
+
+
+def test_a_release_signed_later_can_be_installed(release):
+    release.commit("0.2.0", signers_line(release.key))
+    sgit("tag", "-a", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src)
+    release.publish("main", "v0.2.0")
+    assert not release.apply()[0]
+    sgit("tag", "-f", "-s", "-m", "UmbrielMod 0.2.0", "v0.2.0", cwd=release.src, key=release.key)
+    release.publish("main", "v0.2.0")
+    ok, log = release.apply()
+    assert ok, log

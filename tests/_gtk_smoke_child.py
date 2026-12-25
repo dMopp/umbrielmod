@@ -2244,7 +2244,7 @@ def check_test_drive(work: Path) -> None:
     win.error_dialog = lambda heading, body, **kw: errors.append((heading, body))
     real_prepare = testdrive.prepare_build
 
-    def too_large(*args):
+    def too_large(*args, **_kw):
         raise testdrive.TestDriveError("/home/x holds more than a configuration")
     testdrive.prepare_build = too_large
     page.build_btn.emit("clicked")
@@ -2361,7 +2361,7 @@ def check_test_drive_source(work: Path) -> None:
     testdrive.resolve = lambda ref, **kw: TD_SHA2
     testdrive.metadata = lambda ref, sha, **kw: testdrive.Meta(title="Faster blur", author="carol", state="open")
 
-    def fetch(repo, sha, dest, log, *, pr=""):
+    def fetch(repo, sha, dest, log, *, pr="", **_kw):
         dest.mkdir(parents=True)
         (dest / "meson.build").write_text("project('umbriel', 'cpp')\ndependency('wlroots-0.20', version: '>=0.20.1')\n")
         log.write(b"$ git archive\n")
@@ -3517,6 +3517,180 @@ def check_dialog_width(work: Path) -> None:
     assert 344 < small <= win.get_width() - 48 + 1, (small, win.get_width())  # fits the window, still wider
     win.error_dialog("Configuration not saved", details)
     assert shown_width(win.get_visible_dialog()) <= win.get_width() - 48 + 1
+
+
+def check_review_locked(work: Path) -> None:
+    """While the changes are shown before saving, no shortcut changes what "Save" writes."""
+    from umbrielmod import diff_dialog, settings
+
+    settings.set(diff_dialog.SETTING, True)
+    win, ctx, _toasts = schema_window(work)
+    path = ("environment", "QT_QPA_PLATFORM")
+    before = ctx.cfg.main.get(path)
+    ctx.set(ctx.cfg.main, path, "one")
+    ctx.cfg.undo_stack.append(((ctx.cfg.main.real_path, ctx.cfg.main.as_string()),))
+    ctx.set(ctx.cfg.main, path, "two")
+    win.save()
+    spin(300)
+    dialog = win.get_visible_dialog()
+    assert isinstance(dialog, diff_dialog.DiffDialog), dialog
+    for action in ("undo", "redo", "discard", "reload"):
+        win.lookup_action(action).activate(None)
+        spin()
+        assert ctx.cfg.main.get(path) == "two" and win.get_visible_dialog() is dialog, action
+    dialog.buttons["accept"].emit("clicked")
+    spin(300)
+    assert '"two"' in (work / "cfg" / "config.toml").read_text() and before != "two"
+    win.lookup_action("undo").activate(None)
+    spin()
+    assert ctx.cfg.main.get(path) != "two"
+
+
+def check_switch_fails(work: Path) -> None:
+    """"Discard" and a test build that cannot be read: the window still shows what is edited."""
+    from types import SimpleNamespace
+
+    from umbrielmod import window
+    from umbrielmod.schema import Schema
+
+    win, ctx, _toasts = schema_window(work)
+    path = ("environment", "QT_QPA_PLATFORM")
+    ctx.set(ctx.cfg.main, path, "mine")
+    win._ask = lambda _h, _b, _r, on_response, **_kw: on_response("discard")
+    shown: list[str] = []
+    win.error_dialog = lambda heading, *_a, **_kw: shown.append(heading)
+
+    def broken(*_a, **_kw):
+        raise window.umbriel.UmbrielError("no schema")
+
+    Schema.load = broken
+    build = SimpleNamespace(config=ctx.cfg.main.path, binary="/nonexistent", label=lambda: "PR #1", id="x")
+    win.edit_for(build)
+    spin()
+    assert shown == ["Could not read the schema of PR #1"], shown
+    assert ctx.cfg.main.get(path) == "mine" and win._dirty() and win.act_save.get_enabled()
+
+
+def check_wrong_types(work: Path) -> None:
+    """A value of a wrong type is shown as it is written, to be corrected, and never breaks the page."""
+    from umbrielmod import widgets
+    from umbrielmod.schema import Option
+
+    win, ctx, _toasts = schema_window(work)
+    main = ctx.cfg.main
+    types = ("bool", "int", "float", "enum", "color", "string", "string_array", "string_or_string_array", "table")
+    for value in (5, 1.5, True, "text", [1, "a"], ["a"], {"a": 1}):
+        for kind in types:
+            main.set(("general", "odd"), value)
+            before = main.as_string()
+            opt = Option(path="general.odd", type=kind, values=["a", "b"])
+            row = widgets.option_row(ctx, opt, ("general", "odd"))
+            spin(1)
+            assert main.as_string() == before, (kind, value)
+            entries = [w for w in descendants(row) if isinstance(w, Gtk.Entry)]
+            if kind == "string_array" and not (isinstance(value, list) and value == ["a"]) \
+                    or kind == "color" and not isinstance(value, str):
+                assert entries and entries[0].get_text() == widgets.toml_literal(value), (kind, value)
+                entries[0].set_text('["b"]')
+                assert main.get(("general", "odd")) == ["b"]
+
+
+def check_test_drive_again(work: Path) -> None:
+    """What changed upstream stays shown after a refresh, and "Build again" of another build
+    leaves the looked-up source and its risk question alone."""
+    from umbrielmod import testdrive
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    cfg_path, ok, _failed = test_drive_setup(work)
+    testdrive.is_nixos = lambda: True
+    asked_news: list[str] = []
+
+    def news(build, **_kw):
+        asked_news.append(build.id)
+        return testdrive.News(new_head=TD_SHA2) if build.kind == "pr" else testdrive.News()
+
+    testdrive.news = news
+    testdrive.resolve = lambda ref, **kw: TD_SHA2
+    testdrive.metadata = lambda ref, sha, **kw: testdrive.Meta(title="Faster blur", author="carol", state="draft")
+    ctx = AppContext(Config(cfg_path), Schema.load(), Docs.load())
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    win = MainWindow(app, ctx)
+    win.present()
+    win.lookup_action("show-test-drive").activate(None)
+    spin(300)
+    page = win._pages["testdrive"]
+
+    def offers() -> list:
+        return [w for w in descendants(page) if isinstance(w, Gtk.Button) and w.get_label() == "Build new state…"]
+
+    wait_for(lambda: len(offers()) == 1)
+    page.refresh()
+    spin(300)
+    assert len(offers()) == 1 and asked_news.count(ok.id) == 1, asked_news
+
+    page.entry.set_text("#9")
+    page.look_up()
+    wait_for(lambda: page.preview.get_visible())
+    assert page.risk_row.get_visible() and not page._risk_ok()
+    asked: list[str] = []
+    started: list = []
+    answers = ["cancel", "build"]
+    page.start_build = lambda ref, sha, *_a: started.append((ref, sha))
+
+    def ask(heading, _body, _responses, on_response, **_kw):
+        asked.append(heading)
+        on_response(answers.pop(0))
+
+    win._ask = ask
+    for _n in range(2):
+        page.rebuild(ok)
+        assert page._looked_up[0].name == "9" and page.risk_row.get_visible() and not page._risk_ok()
+    assert asked == ["Build Pull request #753?"] * 2 and started == [(ok.ref_obj, TD_SHA)], (asked, started)
+    page.confirm_build()
+    assert len(asked) == 2 and not testdrive.risk_accepted(testdrive.Ref("pr", "9"))
+
+    # nor does its start; only the start of the looked-up source clears the field
+    from types import SimpleNamespace
+
+    from umbrielmod.pages import testdrive as page_mod
+
+    watched: list = []
+    page._watch = watched.append
+    for ref, sha, stays in ((ok.ref_obj, TD_SHA, True), (*page._looked_up[:2], False)):
+        page._build_started(SimpleNamespace(build=ok), (ref, sha, testdrive.Meta(), "nix"))
+        assert page.preview.get_visible() is stays and page.entry.get_text() == ("#9" if stays else ""), ref
+    assert len(watched) == 2
+    page_mod.RUNNING.clear()
+    del page._watch
+
+    # a build is cancelled while its source is still being fetched
+    from umbrielmod.pages.testdrive import TestDrivePage
+
+    del page.start_build
+    stops: list = []
+
+    def prepare(*_a, stop):
+        stops.append(stop)
+        while not stop.stopped:
+            time.sleep(0.02)
+        raise testdrive.source.Stopped("Build cancelled")
+
+    testdrive.prepare_build = prepare
+    toasts: list[str] = []
+    ctx.toast = toasts.append
+    TestDrivePage.start_build(page, ok.ref_obj, TD_SHA, testdrive.Meta(), "source")
+    spin()
+    assert page.progress.get_visible() and page.cancel_btn.get_sensitive()
+    page.cancel_btn.emit("clicked")
+    assert not page.cancel_btn.get_sensitive()
+    wait_for(lambda: not page._preparing)
+    spin()
+    assert stops[0].stopped and toasts == ["Build cancelled"] and not page.progress.get_visible(), toasts
 
 
 def review_body(dlg) -> str:

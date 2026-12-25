@@ -12,6 +12,7 @@ import copy
 import datetime as _dt
 import difflib
 import os
+import secrets
 import shutil
 import sys
 import tempfile
@@ -233,6 +234,15 @@ def text_or_list_value(text: str) -> str | list[str]:
 # --------------------------------------------------------------------------- one TOML file
 
 
+_BOM = b"\xef\xbb\xbf"
+
+
+def read_text(path: Path) -> str:
+    """A file's text as it is edited: line ends as ``\\n``, without a byte order
+    mark (Umbriel skips it, tomlkit does not). ``atomic_write`` puts both back."""
+    return Path(path).read_text(encoding="utf-8").removeprefix("\ufeff")
+
+
 def _lines(text: str) -> list[str]:
     """The lines of ``text`` with their line break; only ``\\n`` ends a line in TOML."""
     lines = text.split("\n")
@@ -413,18 +423,20 @@ class TomlFile:
 
     def _load(self) -> None:
         self.error = None
+        self.unreadable = False  # what is on disk was no text when it was loaded
         try:
-            self.text = self.path.read_text(encoding="utf-8")
+            self.text = read_text(self.path)
             self.exists = True
         except FileNotFoundError:
             self.text, self.exists = "", False
             if self.seed is not None:
                 try:
-                    self.text = self.seed.read_text(encoding="utf-8")
+                    self.text = read_text(self.seed)
                 except (OSError, ValueError):
                     self.text = ""
         except (OSError, ValueError) as exc:  # unreadable, a directory, not UTF-8
             self.text, self.exists = "", True
+            self.unreadable = True
             self._parse("")
             self.error = str(exc)
             return
@@ -904,7 +916,7 @@ class Config:
         real = Path(os.path.realpath(path))
         if real in self.pending_raw:
             return self.pending_raw[real]
-        return real.read_text(encoding="utf-8")
+        return read_text(real)
 
     def set_raw(self, path: Path, text: str) -> None:
         self.pending_raw[Path(os.path.realpath(path))] = text
@@ -913,7 +925,7 @@ class Config:
         out = {}
         for p, text in self.pending_raw.items():
             try:
-                if p.read_text(encoding="utf-8") == text:
+                if read_text(p) == text:
                     continue
             except (OSError, ValueError):
                 pass
@@ -1124,10 +1136,14 @@ class Config:
         out = []
         for f in self.files:
             try:
-                on_disk = f.path.read_text(encoding="utf-8")
+                on_disk = read_text(f.path)
             except FileNotFoundError:
                 on_disk = None
-            except (OSError, ValueError):
+            except OSError:
+                continue
+            except ValueError:  # not UTF-8 (any more)
+                if not f.unreadable:
+                    out.append(f)
                 continue
             if on_disk != (f.text if f.exists else None):
                 out.append(f)
@@ -1209,7 +1225,7 @@ class Config:
         for f in files:
             if f.real_path not in overrides and self._in_config_dir(f.real_path, files) is None:
                 try:
-                    overrides[f.real_path] = f.real_path.read_text(encoding="utf-8")
+                    overrides[f.real_path] = read_text(f.real_path)
                 except (OSError, ValueError):
                     continue  # a missing optional include stays missing
         outside: dict[Path, Path] = {}  # files outside the config dir -> their copy
@@ -1284,7 +1300,7 @@ class Config:
                 continue
             target = root / rel
             try:
-                doc = tomlkit.parse(target.read_text(encoding="utf-8"))
+                doc = tomlkit.parse(read_text(target))
             except Exception:  # unreadable or invalid
                 continue
             changed = False
@@ -1400,7 +1416,7 @@ class Config:
                 backup_file(f.real_path, stamp)
                 atomic_write(f.real_path, text)
                 f.text = text
-                f.exists = True
+                f.exists, f.unreadable = True, False
             if raw and not dirty and self.main.exists:
                 # Shaders are compiled when the config loads; rewrite the main file
                 # unchanged so Umbriel's config watcher picks the new source up.
@@ -1594,13 +1610,38 @@ def _writable(path: Path) -> bool:
     return os.access(parent, os.W_OK | os.X_OK)
 
 
+def _encoded(text: str, old: bytes | None) -> bytes:
+    """``text`` with the byte order mark and the line ends of the file it replaces
+    (``\\r\\n`` only when every line of it ends so)."""
+    data = text.encode("utf-8")
+    if old is None:
+        return data
+    if b"\n" in old and old.count(b"\n") == old.count(b"\r\n"):
+        data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    return _BOM + data if old.startswith(_BOM) and not data.startswith(_BOM) else data
+
+
+def _new_temp(path: Path) -> tuple[int, str]:
+    """An empty file next to ``path``, with the permissions any new file gets (mkstemp: 0600)."""
+    while True:
+        tmp = f"{path.parent}/.{path.name}.{secrets.token_hex(4)}.umbrielmod"
+        try:
+            return os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC, 0o666), tmp
+        except FileExistsError:
+            continue
+
+
 def atomic_write(path: Path, text: str) -> None:
     path = Path(os.path.realpath(path))
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".umbrielmod", dir=path.parent)
+    data = _encoded(text, _bytes_of(path))
+    if path.exists():
+        fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".umbrielmod", dir=path.parent)
+    else:
+        fd, tmp = _new_temp(path)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
         if path.exists():
