@@ -324,6 +324,7 @@ def apply(info: UpdateInfo, root: Path = ROOT, *, allow_unsigned: bool = False) 
                 try:
                     log.append(verify_tag(root, info.ref, Path(signers.name)) + "\n")
                 except VerificationError as exc:
+                    _git(root, "tag", "-d", info.ref)  # or it would block the release once it is corrected
                     return False, _("The release {tag} is not signed by a trusted key. The update was not "
                                     "installed.").format(tag=info.ref) + "\n\n" + str(exc)
             script_ref = f"refs/tags/{info.ref}^{{commit}}"
@@ -343,7 +344,7 @@ def apply(info: UpdateInfo, root: Path = ROOT, *, allow_unsigned: bool = False) 
             fh.write(script)
             path = fh.name
         try:
-            env = dict(_ENV, UMBRIELMOD_REPO=url, LC_ALL=os.environ.get("LC_ALL", ""))
+            env = dict(_ENV, UMBRIELMOD_REPO=url, UMBRIELMOD_UPDATE_DIR=str(root), LC_ALL=os.environ.get("LC_ALL", ""))
             target = ["--version", info.ref] if info.channel == "release" else ["--branch", info.ref]
             proc = subprocess.run(
                 ["bash", path, "--install", "--skip-deps", *target],
