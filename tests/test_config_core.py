@@ -193,15 +193,14 @@ def test_a_changed_file_that_would_be_written_is_a_conflict(tmp_path):
     assert not result.ok and result.reason == "conflict" and result.changed == [cfg.main]
 
 
-def test_main_file_rewritten_for_shaders_counts_as_written(tmp_path):
+def test_saving_a_shader_does_not_touch_a_changed_main_file(tmp_path):
     p = write(tmp_path / "config.toml", "[general]\n")
     shader = write(tmp_path / "shaders" / "fx.glsl", "void main() {}\n")
     cfg = Config(p)
     cfg.set_raw(shader, "void main() { /* new */ }\n")
     p.write_text("[general]\n# edited elsewhere\n")
-    result = cfg.save()
-    assert not result.ok and result.reason == "conflict" and result.changed == [cfg.main]
-    assert "edited elsewhere" in p.read_text()
+    assert cfg.save().ok and "new" in shader.read_text()
+    assert p.read_text() == "[general]\n# edited elsewhere\n"
 
 
 @pytest.mark.gtk

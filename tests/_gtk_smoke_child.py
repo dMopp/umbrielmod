@@ -314,7 +314,32 @@ def check_main_window(work: Path) -> None:
     spin(300)
     assert preview.closed and PreviewWindow._open is None and preview._timers == set()
     assert app.get_windows() == []
-    assert not (cfg_path.parent / ".umbrielmod-preview.toml").exists()
+    shown = cfg_path.parent / ".umbrielmod-preview.toml"
+    assert not shown.exists()
+
+    # a shown preview survives the new window of a language change, and ends with that one
+    from umbrielmod import preview as live
+    from umbrielmod import umbriel
+    replaced: list[str] = []
+    live.is_active = lambda cfg: True
+    umbriel.validate = lambda path: (True, "")
+    umbriel.config_replace = lambda path: (replaced.append(path), (True, ""))[1]
+    umbriel.msg = lambda *words: (True, "")
+    type(ctx).live = property(lambda self: True)
+    win = window(MainWindow(app, ctx))
+    win.present()
+    spin()
+    preview = PreviewWindow.show(ctx, shaders.load_effect(work / "repo", effect_dir), win)
+    spin(400)
+    assert preview._start_result[0] and replaced == [str(shown)], (preview._start_result, replaced)
+    win.lookup_action("language").activate(GLib.Variant("s", ""))
+    spin(300)
+    new = window(MainWindow._current)
+    assert new is not win and not preview.closed and PreviewWindow._open is preview
+    assert replaced == [str(shown)] and shown.exists()
+    new.close()
+    spin(300)
+    assert preview.closed and replaced[1:] == [str(cfg_path)] and not shown.exists(), replaced
 
 
 OUTPUTS = '[general]\nautostart = ["kitty"]\n\n[output.HDMI-A-1]\nscale = 1.25\n'

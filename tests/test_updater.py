@@ -383,6 +383,17 @@ def test_a_failed_update_keeps_the_installed_version(release, works):
         assert code == 3 and "0.1.0" in (app / "install.sh").read_text() and "stays installed" in out
 
 
+def test_a_failed_update_restores_the_dependencies_too(release):
+    """The new version's are installed already when it turns out that it does not start."""
+    data, log = release.tmp / "data-home", release.tmp / "synced"
+    app = installed(release, data)
+    (app / ".venv" / "bin" / "python").write_text('#!/bin/sh\ncase "$2" in *umbrielmod*) exit 1;; esac\n')
+    before, new = sgit("rev-parse", "HEAD", cwd=app), new_release(release)
+    code, out = run_installer(release, f"git rev-parse HEAD >> '{log}'", XDG_DATA_HOME=str(data))
+    assert code != 0 and "Environment check failed" in out and "stays installed" in out, out
+    assert log.read_text().split() == [new, before]
+
+
 def test_an_update_goes_where_the_running_version_is(release):
     app = installed(release, release.tmp / "first")
     new = new_release(release)

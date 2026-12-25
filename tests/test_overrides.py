@@ -11,12 +11,7 @@ removes UMBRIEL_SOCKET and WAYLAND_DISPLAY).
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import socket
 import socketserver
-import subprocess
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -339,55 +334,6 @@ def test_saving_an_overridden_key_offers_to_unset_it(tmp_path, monkeypatch):
 
 
 # --------------------------------------------------------------------------- the real thing, isolated
-
-
-@pytest.fixture
-def isolated_umbriel(tmp_path, monkeypatch):
-    """The installed Umbriel, headless, with its own runtime directory, config and
-    socket; nothing of the desktop session is passed on (as Umbriel's own tests do)."""
-    binary = shutil.which("umbriel")
-    if binary is None:
-        pytest.skip("needs the umbriel binary")
-    # short: the socket path must fit into sockaddr_un (108 bytes), pytest's tmp_path may not
-    runtime = Path(tempfile.mkdtemp(prefix="umb-"))
-    config = tmp_path / "config" / "umbriel" / "config.toml"
-    config.parent.mkdir(parents=True)
-    config.write_text('[general]\nxwayland = false\nshow_cheatsheet = false\nautostart = []\n\n'
-                      '[animation]\nenabled = false\n\n[layout]\ngap = 4\n')
-    env = {"HOME": str(tmp_path), "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-           "XDG_RUNTIME_DIR": str(runtime), "XDG_CONFIG_HOME": str(tmp_path / "config"),
-           "XDG_STATE_HOME": str(tmp_path / "state"), "XDG_CACHE_HOME": str(tmp_path / "cache"),
-           "WLR_BACKENDS": "headless", "WLR_HEADLESS_OUTPUTS": "1", "WLR_RENDERER": "pixman",
-           "LIBSEAT_BACKEND": "noop",
-           "DBUS_SESSION_BUS_ADDRESS": f"unix:path={runtime}/no-session-bus",
-           "DBUS_SYSTEM_BUS_ADDRESS": f"unix:path={runtime}/no-system-bus"}
-    log = tmp_path / "umbriel.log"
-    with log.open("wb") as out:
-        proc = subprocess.Popen([binary, "-c", str(config)], env=env, stdout=out, stderr=subprocess.STDOUT)
-    try:
-        deadline = time.monotonic() + 15
-        while not (socks := list(runtime.glob("umbriel-*.sock"))):
-            assert proc.poll() is None and time.monotonic() < deadline, log.read_text(errors="replace")[-2000:]
-            time.sleep(0.05)
-        sock = str(socks[0])
-        while True:  # listening, not only bound
-            try:
-                with socket.socket(socket.AF_UNIX) as s:
-                    s.connect(sock)
-                break
-            except OSError:
-                assert time.monotonic() < deadline, log.read_text(errors="replace")[-2000:]
-                time.sleep(0.05)
-        monkeypatch.setenv("UMBRIEL_SOCKET", sock)
-        yield sock
-    finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-        shutil.rmtree(runtime, ignore_errors=True)
 
 
 def test_against_an_isolated_umbriel(isolated_umbriel):

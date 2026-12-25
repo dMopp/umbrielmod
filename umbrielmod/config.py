@@ -9,8 +9,10 @@ the config directory before anything on disk is replaced.
 from __future__ import annotations
 
 import copy
+import ctypes
 import datetime as _dt
 import difflib
+import errno
 import os
 import secrets
 import shutil
@@ -1154,10 +1156,7 @@ class Config:
 
     def _written(self, dirty: list[TomlFile], raw: dict[Path, str]) -> set[Path]:
         """Real paths of the loaded files that save() would write."""
-        out = {f.real_path for f in dirty} | set(raw)
-        if raw and not dirty and self.main.exists:
-            out.add(self.main.real_path)  # rewritten unchanged so Umbriel reloads shaders
-        return out
+        return {f.real_path for f in dirty} | set(raw)
 
     def conflicts(self, dirty: list[TomlFile] | None = None, raw: dict[Path, str] | None = None) -> list[TomlFile]:
         """Files changed on disk that saving would overwrite.
@@ -1407,20 +1406,23 @@ class Config:
         stamp = backup_stamp()
         try:
             for path, text in raw.items():
-                backup_file(path, stamp)
-                atomic_write(path, text)
+                write_with_backup(path, text, stamp)
                 self.pending_raw.pop(path, None)
             # includes before the files that include them: a new one exists before it is read
             for f in [f for f in self._order if f in dirty]:
                 text = f.as_string()
-                backup_file(f.real_path, stamp)
-                atomic_write(f.real_path, text)
+                write_with_backup(f.real_path, text, stamp)
                 f.text = text
                 f.exists, f.unreadable = True, False
             if raw and not dirty and self.main.exists:
-                # Shaders are compiled when the config loads; rewrite the main file
-                # unchanged so Umbriel's config watcher picks the new source up.
-                atomic_write(self.main.real_path, self.main.as_string())
+                # Shaders are compiled when the config loads. Opening the main file for
+                # writing and closing it makes Umbriel's config watcher load it again;
+                # nothing is written, so there is nothing to lose. When it is read-only (a
+                # link to the Nix store, say), a new time stamp of the file or link does it.
+                try:
+                    os.close(os.open(self.main.real_path, os.O_WRONLY | os.O_APPEND | os.O_CLOEXEC))
+                except OSError:
+                    os.utime(self.main.abs_path, follow_symlinks=False)
         except OSError as exc:
             return SaveResult(False, str(exc), "error", validation)
         self.pending_raw.clear()
@@ -1631,8 +1633,8 @@ def _new_temp(path: Path) -> tuple[int, str]:
             continue
 
 
-def atomic_write(path: Path, text: str) -> None:
-    path = Path(os.path.realpath(path))
+def _temp_with(path: Path, text: str) -> tuple[str, bytes]:
+    """A temporary file next to ``path`` that can replace it, holding ``text``; its name and bytes."""
     path.parent.mkdir(parents=True, exist_ok=True)
     data = _encoded(text, _bytes_of(path))
     if path.exists():
@@ -1646,11 +1648,99 @@ def atomic_write(path: Path, text: str) -> None:
             os.fsync(fh.fileno())
         if path.exists():
             shutil.copymode(path, tmp)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+    return tmp, data
+
+
+def atomic_write(path: Path, text: str) -> None:
+    path = Path(os.path.realpath(path))
+    tmp, _data = _temp_with(path, text)
+    try:
         os.replace(tmp, path)
     except BaseException:
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise
+
+
+_AT_FDCWD = -100
+_RENAME_NOREPLACE, _RENAME_EXCHANGE = 1, 2  # linux/fs.h
+
+
+def _renameat2(old: str | Path, new: str | Path, flags: int) -> None:
+    """renameat2(2), which Python does not offer: only with it a file can be replaced
+    without losing what another program saved there a moment before."""
+    call = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+    if call is None:  # an old C library
+        raise OSError(errno.ENOSYS, os.strerror(errno.ENOSYS), str(old))
+    if call(_AT_FDCWD, os.fsencode(old), _AT_FDCWD, os.fsencode(new), ctypes.c_uint(flags)) != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(old), None, str(new))
+
+
+def _put_in_place(tmp: str, path: Path) -> bool:
+    """Move ``tmp`` to ``path``. True when a file stood there: ``tmp`` holds that one now."""
+    flags = _RENAME_EXCHANGE
+    while True:
+        try:
+            _renameat2(tmp, path, flags)
+            return flags == _RENAME_EXCHANGE
+        except FileNotFoundError:
+            if flags == _RENAME_NOREPLACE:
+                raise  # not ``path`` is missing, but ``tmp`` or the directory
+            flags = _RENAME_NOREPLACE
+        except FileExistsError:
+            flags = _RENAME_EXCHANGE  # it appeared just now
+        except OSError as exc:
+            if exc.errno not in (errno.ENOSYS, errno.EINVAL, errno.ENOTSUP):
+                raise
+            os.replace(tmp, path)  # the file system (or C library) cannot: as good as it gets
+            return False
+
+
+def _drop_displaced(tmp: str, path: Path, known: bytes | None, stamp: str, ours: bytes | None) -> None:
+    """Delete ``tmp``, which stood at ``path`` until now, after a backup unless it holds
+    ``known``. When that backup fails it goes back to ``path``; ``ours`` comes out again."""
+    try:
+        if Path(tmp).read_bytes() != known:
+            backup_file(path, stamp, source=Path(tmp))
+    except OSError as exc:
+        if _put_in_place(tmp, path) and _bytes_of(Path(tmp)) != ours:
+            raise OSError(exc.errno, exc.strerror or str(exc), tmp) from exc  # yet another text: left there
+        Path(tmp).unlink(missing_ok=True)
+        raise
+    os.unlink(tmp)
+
+
+def write_with_backup(path: Path, text: str, stamp: str, own: bytes | None = None) -> bytes:
+    """Replace ``path`` by ``text`` and back up what stood there, also what another program
+    saves at the last moment; ``own`` is content that needs no backup. Returns the bytes written."""
+    path = Path(os.path.realpath(path))
+    known = _bytes_of(path)
+    if known is None or known != own:
+        saved = backup_file(path, stamp)
+        known = saved.read_bytes() if saved else None
+    tmp, data = _temp_with(path, text)
+    try:
+        displaced = _put_in_place(tmp, path)
+    except OSError:
+        os.unlink(tmp)
+        raise
+    if displaced:
+        _drop_displaced(tmp, path, known, stamp, data)
+    return data
+
+
+def remove_with_backup(path: Path, own: bytes, stamp: str) -> None:
+    """Delete ``path``; anything but ``own`` is backed up."""
+    tmp = f"{path.parent}/.{path.name}.{secrets.token_hex(4)}.umbrielmod"
+    try:
+        os.rename(path, tmp)
+    except FileNotFoundError:
+        return
+    _drop_displaced(tmp, path, own, stamp, None)
 
 
 _STAMP = "%Y%m%d-%H%M%S-%f"  # microseconds: two saves within a second keep both backups
@@ -1672,9 +1762,13 @@ def _parse_stamp(stamp: str) -> tuple[_dt.datetime, int] | None:
     return None
 
 
-def backup_file(path: Path, stamp: str | None = None, keep: int = 50) -> Path | None:
+def backup_file(path: Path, stamp: str | None = None, keep: int = 50, source: Path | None = None) -> Path | None:
+    """Store a backup of ``path`` (its content is in ``source`` by now, if given) and delete all
+    but the newest ``keep``, never one with the same ``stamp``: it belongs to this save, however
+    old it looks next to backups made before the clock was set back."""
     path = Path(path)
-    if not path.exists():
+    source = source or path
+    if not source.exists():
         return None
     stamp = stamp or backup_stamp()
     name = _backup_name(path)
@@ -1684,12 +1778,14 @@ def backup_file(path: Path, stamp: str | None = None, keep: int = 50) -> Path | 
         n += 1
         dest = backup_dir() / f"{stamp}.{n}__{name}"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(path, dest)
+    shutil.copy2(source, dest)
+    now = _parse_stamp(stamp)
     backups = sorted(((key, f) for f in backup_dir().iterdir()
                       if f.name.partition("__")[2] == name and (key := _parse_stamp(f.name.partition("__")[0]))),
                      key=lambda item: item[0])
-    for _key, old in backups[:-keep]:
-        old.unlink(missing_ok=True)
+    for key, old in backups[:-keep]:
+        if now is None or key[0] != now[0]:
+            old.unlink(missing_ok=True)
     return dest
 
 
