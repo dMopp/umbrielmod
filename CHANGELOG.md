@@ -94,8 +94,8 @@ that section into the next version.
   change what "Save" writes.
 - "Discard" when switching to a test build that cannot be read keeps the edits
   instead of showing values that are gone.
-- Values of a wrong type in the configuration (a number as a colour, say) no
-  longer break a page; they are shown as they are written.
+- A colour or a list with a value of a wrong type in the configuration no longer
+  breaks the page; it is shown as it is written.
 - Test Drive: fetching the source can be cancelled; news about a pull request
   stay shown; "Build again" leaves the source you looked up alone.
 - Uninstalling an effect names the installed effects that need it.

@@ -3654,6 +3654,20 @@ def check_test_drive_again(work: Path) -> None:
     page.confirm_build()
     assert len(asked) == 2 and not testdrive.risk_accepted(testdrive.Ref("pr", "9"))
 
+    # nor does its start; only the start of the looked-up source clears the field
+    from types import SimpleNamespace
+
+    from umbrielmod.pages import testdrive as page_mod
+
+    watched: list = []
+    page._watch = watched.append
+    for ref, sha, stays in ((ok.ref_obj, TD_SHA, True), (*page._looked_up[:2], False)):
+        page._build_started(SimpleNamespace(build=ok), (ref, sha, testdrive.Meta(), "nix"))
+        assert page.preview.get_visible() is stays and page.entry.get_text() == ("#9" if stays else ""), ref
+    assert len(watched) == 2
+    page_mod.RUNNING.clear()
+    del page._watch
+
     # a build is cancelled while its source is still being fetched
     from umbrielmod.pages.testdrive import TestDrivePage
 

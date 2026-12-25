@@ -605,8 +605,9 @@ class TestDrivePage(Adw.PreferencesPage):
         proc = result
         build = proc.build
         RUNNING[build.id] = proc
-        self.preview.set_visible(False)
-        self.entry.set_text("")
+        if request is None or self._looked_up is None or self._looked_up[:2] == request[:2]:
+            self.preview.set_visible(False)
+            self.entry.set_text("")
         self._watch(proc)
         self.refresh()
 

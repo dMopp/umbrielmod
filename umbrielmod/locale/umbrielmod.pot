@@ -278,11 +278,11 @@ msgstr ""
 #: umbrielmod/pages/shaders.py:192
 #: umbrielmod/pages/shaders.py:263
 #: umbrielmod/pages/shaders.py:543
-#: umbrielmod/pages/testdrive.py:642
+#: umbrielmod/pages/testdrive.py:643
 #: umbrielmod/pages/testdrive.py:259
 #: umbrielmod/pages/testdrive.py:531
-#: umbrielmod/pages/testdrive.py:803
-#: umbrielmod/pages/testdrive.py:828
+#: umbrielmod/pages/testdrive.py:804
+#: umbrielmod/pages/testdrive.py:829
 #: umbrielmod/profiles_dialog.py:128
 #: umbrielmod/profiles_dialog.py:288
 #: umbrielmod/profiles_dialog.py:154
@@ -341,7 +341,7 @@ msgstr ""
 #: umbrielmod/migrate.py:275
 #: umbrielmod/pages/testdrive.py:375
 #: umbrielmod/pages/testdrive.py:259
-#: umbrielmod/pages/testdrive.py:803
+#: umbrielmod/pages/testdrive.py:804
 #: umbrielmod/widgets.py:1222
 msgid "Remove"
 msgstr ""
@@ -1582,7 +1582,7 @@ msgstr ""
 
 #: umbrielmod/pages/schema_page.py:186
 #: umbrielmod/pages/schema_page.py:425
-#: umbrielmod/pages/testdrive.py:828
+#: umbrielmod/pages/testdrive.py:829
 msgid "Add"
 msgstr ""
 
@@ -2028,15 +2028,15 @@ msgstr ""
 msgid "This runs code of an unknown author with your user rights."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:618
+#: umbrielmod/pages/testdrive.py:619
 msgid "A build dependency is missing or too old for this commit. Nothing was built."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:650
+#: umbrielmod/pages/testdrive.py:651
 msgid "Missing build dependencies"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:796
+#: umbrielmod/pages/testdrive.py:797
 msgid "Deletes the build, its configuration copy and its log."
 msgstr ""
 
@@ -2159,7 +2159,7 @@ msgid "Login screen entries without a build"
 msgstr ""
 
 #: umbrielmod/pages/testdrive.py:235
-#: umbrielmod/pages/testdrive.py:707
+#: umbrielmod/pages/testdrive.py:708
 msgid "Remove…"
 msgstr ""
 
@@ -2193,23 +2193,23 @@ msgstr ""
 msgid "A build is running already – wait for it or cancel it."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:623
+#: umbrielmod/pages/testdrive.py:624
 msgid "Install them with your package manager, then build again."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:798
+#: umbrielmod/pages/testdrive.py:799
 msgid "Its login screen entry is removed too; that needs your password."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:800
+#: umbrielmod/pages/testdrive.py:801
 msgid "Nix frees the space at its next garbage collection (nix-collect-garbage)."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:849
+#: umbrielmod/pages/testdrive.py:850
 msgid "No log yet."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:862
+#: umbrielmod/pages/testdrive.py:863
 msgid "NixOS builds its session list from the system configuration, so UmbrielMod cannot add an entry. To pick this build in the login manager, add it to your configuration as below and rebuild. It stays pinned to this commit; remove it from the configuration when you are done."
 msgstr ""
 
@@ -2262,7 +2262,7 @@ msgid "Edit for this build"
 msgstr ""
 
 #: umbrielmod/pages/testdrive.py:360
-#: umbrielmod/pages/testdrive.py:871
+#: umbrielmod/pages/testdrive.py:872
 msgid "Session entry for NixOS"
 msgstr ""
 
@@ -2302,51 +2302,51 @@ msgstr ""
 msgid "Build {ref}?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:620
+#: umbrielmod/pages/testdrive.py:621
 msgid "{n} build dependencies are missing or too old for this commit. Nothing was built."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:644
+#: umbrielmod/pages/testdrive.py:645
 msgid "Install and build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:655
+#: umbrielmod/pages/testdrive.py:656
 msgid "Installing packages with {manager}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:660
+#: umbrielmod/pages/testdrive.py:661
 msgid "Could not install the packages"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:670
+#: umbrielmod/pages/testdrive.py:671
 msgid "Building {build}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:704
+#: umbrielmod/pages/testdrive.py:705
 msgid "{build} is built. Remove the older build {old}?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:706
+#: umbrielmod/pages/testdrive.py:707
 msgid "{build} is built. Remove the {n} older builds of it?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:750
+#: umbrielmod/pages/testdrive.py:751
 msgid "Checking the configuration copy with {build}…"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:754
+#: umbrielmod/pages/testdrive.py:755
 msgid "Could not check the configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:802
+#: umbrielmod/pages/testdrive.py:803
 msgid "Remove {build}?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:823
+#: umbrielmod/pages/testdrive.py:824
 msgid "Add {build} to the login screen?"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:824
+#: umbrielmod/pages/testdrive.py:825
 msgid "Your login screen then offers “{name}” as a session. It runs the start script of this build, like a TTY: its configuration copy, the autostart programs chosen for it and UmbrielMod. Your default session stays as it is. Writing the entry needs your password; removing the build removes it too."
 msgstr ""
 
@@ -2399,21 +2399,21 @@ msgstr ""
 msgid "Copying your configuration for {ref}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:640
+#: umbrielmod/pages/testdrive.py:641
 msgid "No package is known for: {names}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:765
+#: umbrielmod/pages/testdrive.py:766
 msgid "Checked: {path}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:765
+#: umbrielmod/pages/testdrive.py:766
 #: umbrielmod/window.py:818
 msgid "Close"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:845
-#: umbrielmod/pages/testdrive.py:854
+#: umbrielmod/pages/testdrive.py:846
+#: umbrielmod/pages/testdrive.py:855
 msgid "Build log of {build}"
 msgstr ""
 
@@ -2429,39 +2429,39 @@ msgstr ""
 msgid "Cannot build"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:626
+#: umbrielmod/pages/testdrive.py:627
 msgid "Your package sources do not offer every package in a version this commit accepts, so nothing is installed. On Debian 13 and Ubuntu 26.04, wlroots 0.20 and the newer libraries come from the APT repository named in Umbriel's installation guide: {url}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:638
+#: umbrielmod/pages/testdrive.py:639
 msgid "A package that is installed but too old needs a system update."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:758
+#: umbrielmod/pages/testdrive.py:759
 msgid "{build} accepts the configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:760
+#: umbrielmod/pages/testdrive.py:761
 msgid "{build} accepts the configuration, with warnings"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:763
+#: umbrielmod/pages/testdrive.py:764
 msgid "{build} rejects the configuration"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:786
+#: umbrielmod/pages/testdrive.py:787
 msgid "{build} removed"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:789
+#: umbrielmod/pages/testdrive.py:790
 msgid "Could not remove {build}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:834
+#: umbrielmod/pages/testdrive.py:835
 msgid "Could not remove {build} from the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:837
+#: umbrielmod/pages/testdrive.py:838
 msgid "{build} removed from the login screen"
 msgstr ""
 
@@ -2477,27 +2477,27 @@ msgstr ""
 msgid "It runs: {command}"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:633
+#: umbrielmod/pages/testdrive.py:634
 msgid "UmbrielMod can install them with {manager} (it asks for your password), or run the command below in a terminal and build again."
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:814
+#: umbrielmod/pages/testdrive.py:815
 msgid "Could not add {build} to the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:817
+#: umbrielmod/pages/testdrive.py:818
 msgid "“{name}” is on the login screen"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:695
+#: umbrielmod/pages/testdrive.py:696
 msgid "{build} is built"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:695
+#: umbrielmod/pages/testdrive.py:696
 msgid "Building {build} failed – see its log"
 msgstr ""
 
-#: umbrielmod/pages/testdrive.py:696
+#: umbrielmod/pages/testdrive.py:697
 msgid "Build of {build} cancelled"
 msgstr ""
 
