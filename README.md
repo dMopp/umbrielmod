@@ -263,11 +263,11 @@ which shows the tags as *Verified*). To check a tag before running anything
 from it:
 
 ```bash
-git clone --quiet --depth 1 --branch v1.0.2 https://github.com/dMopp/umbrielmod.git umbrielmod-v1.0.2   # the newest release
-cd umbrielmod-v1.0.2
-git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag v1.0.2
+git clone --quiet --depth 1 --branch v1.0.3 https://github.com/dMopp/umbrielmod.git umbrielmod-v1.0.3   # the newest release
+cd umbrielmod-v1.0.3
+git -c gpg.ssh.allowedSignersFile=data/allowed_signers verify-tag v1.0.3
 # → Good "git" signature for … with ED25519 key SHA256:UR317cJ2GpLZ+Bdd0ELiwbIkhUAIyZDPWTKYazMc0MY
-bash install.sh --version 1.0.2
+bash install.sh --version 1.0.3
 ```
 
 Compare the fingerprint in the output with the one above – `data/allowed_signers`
