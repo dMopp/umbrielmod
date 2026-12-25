@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -460,11 +461,13 @@ def refresh(revision: str, schema_paths: list[str]) -> tuple[bool, str]:
         else:
             subprocess.run(["git", "-C", str(repo), "fetch", "-q", "origin"], capture_output=True, env=env, timeout=300)
         target = sha or "origin/HEAD"
-        proc = subprocess.run(
-            ["git", "-C", str(repo), "checkout", "-q", "--force", target, "--", "docs/user"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=300,
-        )
-        if proc.returncode != 0:
+        for path in ("examples", "docs/user"):
+            shutil.rmtree(repo / path, ignore_errors=True)  # checkout leaves files another revision had
+            proc = subprocess.run(
+                ["git", "-C", str(repo), "checkout", "-q", "--force", target, "--", path],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=300,
+            )
+        if proc.returncode != 0:  # of the documentation; a revision may have no examples
             return False, proc.stderr.strip()
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, str(exc)

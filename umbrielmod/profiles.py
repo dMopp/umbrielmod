@@ -430,6 +430,7 @@ def store(profile: Profile, *, overwrite: bool = False) -> Profile:
     try:
         shutil.rmtree(tmp)
         _write_dir(profile, tmp)
+        _manifest(*_sort(_read_dir(tmp)), verify=False)  # never keep (or replace one with) what cannot be loaded
         if existing is not None:
             profile.slug = existing.slug
             old = Path(tempfile.mkdtemp(prefix=".old-", dir=root))
@@ -440,6 +441,9 @@ def store(profile: Profile, *, overwrite: bool = False) -> Profile:
             base = slugify(profile.name) if not profile.automatic else "auto-" + slugify(profile.created)
             profile.slug = _unique_slug(base)
             os.replace(tmp, profile.dir)
+    except ProfileError:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     except OSError as exc:
         shutil.rmtree(tmp, ignore_errors=True)
         raise ProfileError(str(exc)) from exc
@@ -525,6 +529,16 @@ def snapshot(cfg: Config) -> tuple[list[ProfileFile], list[Path]]:
     return files, skipped
 
 
+def _loadable(f: ProfileFile) -> bool:
+    """Whether a profile with this file can be loaded again."""
+    try:
+        _check_path(f.path)
+        tomllib.loads(f.text)
+    except (ProfileError, tomllib.TOMLDecodeError):
+        return False
+    return len(f.text.encode("utf-8")) <= MAX_FILE_BYTES
+
+
 def _now() -> str:
     return _dt.datetime.now().replace(microsecond=0).isoformat()
 
@@ -535,6 +549,8 @@ def save_current(cfg: Config, name: str, *, description: str = "", overwrite: bo
     ``automatic``: made before a switch, pruned to the last AUTO_KEEP, never
     the one with the slug ``keep`` (the profile being loaded)."""
     files, _skipped = snapshot(cfg)
+    if automatic:  # the way back holds what it can; loading a profile backs up every file it writes anyway
+        files = [f for f in files if f.main or _loadable(f)]
     profile = Profile(name.strip() if automatic else check_name(name), files, description=description,
                       created=_now(), version=__version__, automatic=automatic)
     if automatic:  # never asks; the name has the time, one of the same second is replaced
@@ -595,6 +611,8 @@ def _target(cfg: Config, f: ProfileFile) -> Path:
         if not cfg.editable(loaded):
             raise ProfileError(_("{path} is not edited in UmbrielMod: turn on editing for it in "
                                  "Menu → Configuration files first.").format(path=f.path))
+        return dest
+    if str(dest) in cfg.unlocked:  # edited here before: the present configuration just does not include it
         return dest
     if os.path.lexists(dest):
         raise ProfileError(_("{path} exists but is not part of the configuration UmbrielMod edits.").format(
@@ -681,8 +699,9 @@ def apply(cfg: Config, the_plan: Plan, *, accept_warnings: bool = False) -> Save
                           .format(files="\n".join(map(str, blocked))), "blocked", validation,
                           blocked=blocked, own_copy=own)
     try:
-        save_current(cfg, _("Before switching to {name}").format(name=the_plan.profile.name), automatic=True,
-                     keep=the_plan.profile.slug)
+        if cfg.main.error is None:  # a broken main file makes no profile; it is backed up below
+            save_current(cfg, _("Before switching to {name}").format(name=the_plan.profile.name), automatic=True,
+                         keep=the_plan.profile.slug)
     except ProfileError as exc:
         return SaveResult(False, _("The current state could not be kept as a profile: {error}").format(error=exc),
                           "error", validation)

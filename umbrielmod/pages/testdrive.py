@@ -366,7 +366,8 @@ class TestDrivePage(Adw.PreferencesPage):
         elif build.status in ("failed", "cancelled"):
             self._button_row(row, _("Build again"), "view-refresh-symbolic", lambda: self.rebuild(build))
         if build.status == "building" and build.id not in RUNNING:
-            self._button_row(row, _("Cancel build"), "process-stop-symbolic", lambda: self.cancel_build(build))
+            if not build.is_preparing():
+                self._button_row(row, _("Cancel build"), "process-stop-symbolic", lambda: self.cancel_build(build))
         self._button_row(row, _("Show log"), "text-x-generic-symbolic", lambda: self.show_log(build))
         if build.status != "building":
             remove = self._button_row(row, _("Remove"), "user-trash-symbolic", lambda: self.remove(build))

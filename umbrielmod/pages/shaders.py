@@ -199,6 +199,16 @@ class ShadersPage(Gtk.Box):
         self._confirm_unsaved(lambda: self._install(effect, activate))
 
     def _install(self, effect: shaders.Effect, activate: bool):
+        cfg = self.ctx.cfg
+        root = shaders.install_root(cfg).resolve()  # also the folders of companion effects
+        if any(root in path.parents for path in [*cfg.dirty_raw(), *(tf.real_path for tf in cfg.dirty_files())]):
+            # unsaved shader text and preset settings: to disk first, where the update takes
+            # them over; saved afterwards, they would silently undo the update
+            self.window.save(lambda ok: ok and self._install_files(effect, activate))
+        else:
+            self._install_files(effect, activate)
+
+    def _install_files(self, effect: shaders.Effect, activate: bool):
         was_installed = shaders.is_installed(effect, self.ctx.cfg)
         try:
             shaders.install_files(effect, self.ctx.cfg)
@@ -215,15 +225,19 @@ class ShadersPage(Gtk.Box):
             if activate:
                 shaders.apply_activation(self.ctx.cfg, effect)
 
-        self.ctx.edit(list(dict.fromkeys(files)), do)
+        files = list(dict.fromkeys(files))
+        before = [tf.as_string() for tf in files]
+        self.ctx.edit(files, do)
+        edited = [tf.as_string() for tf in files] != before  # an update may change nothing here
 
         def saved(ok: bool) -> None:  # after any question saving asks (warnings, changes on disk)
             if ok:
                 self.ctx.toast((_("{name} installed and activated") if activate
                                 else _("{name} installed")).format(name=effect.title))
             else:
-                self.ctx.undo()
-                self.ctx.changed()
+                if edited:
+                    self.ctx.undo()
+                    self.ctx.changed()
                 if not was_installed:  # nothing refers to the files: do not leave them behind
                     try:
                         shaders.remove_files(installed, self.ctx.cfg)
@@ -250,12 +264,14 @@ class ShadersPage(Gtk.Box):
         def resp(_d, r):
             if r != "remove":
                 return
-            self.ctx.edit(list(dict.fromkeys([self.ctx.cfg.main, *self.ctx.cfg.editable_files()])),
-                          lambda: (shaders.clear_references(self.ctx.cfg, names),
-                                   shaders.remove_include(self.ctx.cfg, installed)))
-            self.window.save(saved)
+            files = list(dict.fromkeys([self.ctx.cfg.main, *self.ctx.cfg.editable_files()]))
+            before = [tf.as_string() for tf in files]
+            self.ctx.edit(files, lambda: (shaders.clear_references(self.ctx.cfg, names),
+                                          shaders.remove_include(self.ctx.cfg, installed)))
+            edited = [tf.as_string() for tf in files] != before  # nothing may have referred to it
+            self.window.save(lambda ok: saved(ok, edited))
 
-        def saved(ok: bool) -> None:  # after any question saving asks
+        def saved(ok: bool, edited: bool) -> None:  # after any question saving asks
             if ok:
                 try:
                     shaders.remove_files(installed, self.ctx.cfg)
@@ -264,7 +280,7 @@ class ShadersPage(Gtk.Box):
                     self.ctx.toast(_("Error: {message}").format(message=exc))
                 while self.nav.get_visible_page().get_tag() != "root":
                     self.nav.pop()
-            else:
+            elif edited:
                 self.ctx.undo()
                 self.ctx.changed()
             self.window.refresh_all()

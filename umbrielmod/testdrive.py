@@ -323,6 +323,7 @@ class Build:
     finished: str = ""
     status: str = "building"  # one of STATUSES
     pid: int = 0  # of the `nix build` process while building
+    preparing: int = 0  # PID of the UmbrielMod that prepares it, until the build process starts
     store_path: str = ""  # what the out-link points to
     log: str = "build.log"  # relative to the build directory
     # autostart entries of the config copy started in the test session (all others are not)
@@ -419,7 +420,7 @@ class Build:
             if key in ("autostart", "autostart_keys"):
                 ok = isinstance(value, list) and all(isinstance(v, str) for v in value)
             else:
-                ok = isinstance(value, int if key == "pid" else str) and not isinstance(value, bool)
+                ok = isinstance(value, int if key in ("pid", "preparing") else str) and not isinstance(value, bool)
             if key == "backend":
                 ok = value in BACKENDS
             if not ok:
@@ -447,9 +448,17 @@ class Build:
         started by an earlier UmbrielMod: it goes on when the app is closed)."""
         if self.status != "building":
             return False
+        if self.preparing and not self.pid:
+            return self.is_preparing()
         if self.backend == "source":
             return _script_alive(self.pid, self.build_script)
         return _nix_build_alive(self.pid, self.sha)
+
+    def is_preparing(self) -> bool:
+        """An UmbrielMod still fetches its source and copies the configuration."""
+        if self.preparing <= 0 or self.pid:  # with a build process it is past that
+            return False
+        return self.path in _PREPARING if self.preparing == os.getpid() else _umbrielmod_alive(self.preparing)
 
     def refresh(self) -> bool:
         """Settle the status of a build whose process is gone (it finished while
@@ -467,7 +476,7 @@ class Build:
         built = self.built()
         self.status = "cancelled" if cancelled and not built else ("ok" if returncode == 0 and built else "failed")
         self.store_path = (_store_path(self.result) or "") if self.backend == "nix" else ""
-        self.pid = 0
+        self.pid = self.preparing = 0
         self.finished = now()
         self.save()
         if self.status == "ok" and self.write_start_script():
@@ -570,7 +579,8 @@ class Build:
         return NIXOS_SNIPPET.format(
             sha=self.sha, name=name, input=_NIX_NAME_UNSAFE.sub("-", f"umbriel-{self.id}"),
             label=_nix_indented(self.label()), state=_nix_indented(str(self.path / "state")),
-            cache=_nix_indented(str(self.path / "cache")), config=_nix_indented(str(self.config)))
+            cache=_nix_indented(str(self.path / "cache")), config=_nix_indented(str(self.session_config)),
+            env=SESSION_ENV, build=_nix_indented(str(self.path)))
 
 
 def _nix_indented(text: str) -> str:
@@ -593,7 +603,7 @@ let
     [Desktop Entry]
     Name=Umbriel Test Drive: {label}
     Comment=Umbriel {sha}
-    Exec=${{pkgs.coreutils}}/bin/env XDG_STATE_HOME={state} XDG_CACHE_HOME={cache} ${{pkgs.dbus}}/bin/dbus-run-session ${{build}}/bin/umbriel -c {config}
+    Exec=${{pkgs.coreutils}}/bin/env {env}={build} XDG_STATE_HOME={state} XDG_CACHE_HOME={cache} ${{pkgs.dbus}}/bin/dbus-run-session ${{build}}/bin/umbriel -c {config}
     Type=Application
     DesktopNames=Umbriel
   '';
@@ -628,6 +638,18 @@ def _tree_size(root: Path) -> int:
             except OSError:
                 pass
     return total
+
+
+_PREPARING: set[Path] = set()  # builds a thread of this process prepares (see Build.is_preparing)
+
+
+def _umbrielmod_alive(pid: int) -> bool:
+    """``pid`` is an UmbrielMod of this user (not a recycled PID of something else)."""
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as fh:
+            return b"umbrielmod" in fh.read().lower() and os.stat(f"/proc/{pid}").st_uid == os.getuid()
+    except OSError:
+        return False
 
 
 def _nix_build_alive(pid: int, sha: str) -> bool:
@@ -687,9 +709,10 @@ def get_build(build_id_: str) -> Build | None:
     return load_build(builds_dir() / build_id_) if build_id_ and "/" not in build_id_ else None
 
 
-def new_build(ref: Ref, sha: str, meta: Meta, backend: str = "nix") -> Build:
-    """build.json for a build that is about to start. Raises TestDriveError
-    when this commit is already built or being built."""
+def new_build(ref: Ref, sha: str, meta: Meta, backend: str = "nix", *, preparing: bool = False) -> Build:
+    """build.json for a build that is about to start (``preparing``: once its
+    preparation is done). Raises TestDriveError when this commit is already
+    built or being built."""
     build = Build(id=build_id(ref, sha), kind=ref.kind, ref=ref.name, sha=sha, title=meta.title,
                   author=meta.author, state=meta.state, base=meta.base, url=meta.url, diff_url=meta.diff_url,
                   created=now(), backend=backend)
@@ -704,6 +727,9 @@ def new_build(ref: Ref, sha: str, meta: Meta, backend: str = "nix") -> Build:
     elif build.path.exists() or build.path.is_symlink():
         _remove_tree(build.path)  # a leftover without a readable build.json
     build.path.mkdir(parents=True)
+    if preparing:
+        build.preparing = os.getpid()
+        _PREPARING.add(build.path)
     build.save()
     return build
 
@@ -746,7 +772,7 @@ def prepare_build(ref: Ref, sha: str, meta: Meta, config_path: Path, backend: st
     from .config import Config  # tomlkit only; keeps this module light to import
 
     say = progress or (lambda _text: None)
-    build = new_build(ref, sha, meta, backend)
+    build = new_build(ref, sha, meta, backend, preparing=True)
     try:
         if backend == "source":
             # git fetches the source: without it there is nothing to read the other dependencies from
@@ -761,9 +787,10 @@ def prepare_build(ref: Ref, sha: str, meta: Meta, config_path: Path, backend: st
         say(_("Copying your configuration for {build}").format(build=build.label()))
         copy_config(build, Config(config_path))
     except BaseException:
+        _PREPARING.discard(build.path)
         _remove_tree(build.path)
         raise
-    return build
+    return build  # counts as being prepared until BuildProcess.start
 
 
 def source_repo() -> Path:
@@ -1230,6 +1257,12 @@ class BuildProcess:
         self.cancelled = False
 
     def start(self) -> None:
+        try:
+            self._start()
+        finally:
+            _PREPARING.discard(self.build.path)
+
+    def _start(self) -> None:
         b = self.build
         b.path.mkdir(parents=True, exist_ok=True)
         with b.log_path.open("ab") as log:
@@ -1245,7 +1278,7 @@ class BuildProcess:
                 if b.backend == "source":
                     raise TestDriveError(_("Could not start the build: {error}").format(error=exc)) from exc
                 raise TestDriveError(_("Could not start nix: {error}").format(error=exc)) from exc
-        b.status, b.pid = "building", self.proc.pid
+        b.status, b.pid, b.preparing = "building", self.proc.pid, 0
         b.save()
 
     def poll(self) -> str | None:
@@ -1270,17 +1303,22 @@ class BuildProcess:
     def cancel(self, grace: float = 10.0) -> None:
         """Interrupt the build (SIGINT to its process group, as Ctrl+C does), and
         kill the group when it has not stopped after ``grace`` seconds."""
+        if self.build.is_preparing():
+            return  # nothing runs yet that could be interrupted
+        if self.proc is None and not self.build.running():  # over already, the page just had not noticed
+            self.build.refresh()
+            return
         self.cancelled = True
         if self.proc is not None:
             cancel_pid(self.proc.pid, grace, proc=self.proc)
-        elif self.build.running():  # started by an earlier UmbrielMod
+        else:  # started by an earlier UmbrielMod
             cancel_pid(self.build.pid, grace)
         with self.build.log_path.open("ab") as log:
             log.write(("\n" + _("Cancelled.") + "\n").encode())
         if self.proc is not None:
             self.poll()
         elif self.build.status == "building":
-            self.build._finish(1, cancelled=True)
+            self.build._finish(0 if self.build.built() else 1, cancelled=True)
 
 
 def cancel_pid(pid: int, grace: float = 10.0, *, proc: subprocess.Popen | None = None) -> None:

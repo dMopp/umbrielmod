@@ -142,14 +142,21 @@ class PreviewSession:
             # switching back would leave the compositor on the edited file
             return False, _("The live preview only works for the configuration Umbriel is running ({path}).").format(
                 path=active_config(self.cfg))
-        try:
-            return self._load()
-        except Exception as exc:  # unwritable config dir, broken effect files
-            preview_path(self.cfg).unlink(missing_ok=True)
-            return False, str(exc)
-
-    def _load(self) -> tuple[bool, str]:
         target = preview_path(self.cfg)
+        # Umbriel already runs on the file when a shown preview is loaded again
+        previous = target.read_text(encoding="utf-8") if self.replaced and target.is_file() else None
+        try:
+            ok, msg = self._load(target)
+        except Exception as exc:  # unwritable config dir, broken effect files
+            ok, msg = False, str(exc)
+        if not ok:
+            if previous is None:
+                target.unlink(missing_ok=True)
+            else:  # keep what it runs on, so stop() and recover() can still switch back
+                _write_private(target, previous, self.cfg.main.real_path)
+        return ok, msg
+
+    def _load(self, target: Path) -> tuple[bool, str]:
         original = self.cfg.main.real_path
         _write_private(target, original.read_text(encoding="utf-8"), original)
         tmp = cfgmod.TomlFile(target)
@@ -182,11 +189,9 @@ class PreviewSession:
         _write_private(target, tmp.as_string(), original)
         ok, msg = umbriel.validate(str(target))
         if not ok:
-            target.unlink(missing_ok=True)
             return False, msg
         ok, msg = umbriel.config_replace(str(target))
         if not ok:
-            target.unlink(missing_ok=True)
             return False, msg
         self.replaced = True
         return True, ""

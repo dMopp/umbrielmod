@@ -195,7 +195,7 @@ def test_start_command_and_snippet():
     assert "start-umbriel" not in cmd  # it would start the installed Umbriel's systemd unit
     snippet = build.nixos_snippet()
     assert f"github:noctalia-dev/umbriel/{SHA}" in snippet and "providedSessions" in snippet
-    assert str(build.config) in snippet
+    assert str(build.session_config) in snippet
 
 
 def _nix_eval(expr: str):
@@ -1240,3 +1240,74 @@ def test_prune_home_links_removes_only_links_to_builds_that_are_gone(tmp_path):
     assert testdrive.prune_home_links() == [gone.home_link]
     assert not os.path.lexists(gone.home_link) and kept.home_link.is_symlink()
     assert other.read_text() == "x\n" and foreign.is_symlink() and outside.is_symlink()
+
+
+def test_a_build_being_prepared_is_not_failed_nor_removed(tmp_path, monkeypatch, fake_nix):
+    cdir = _config_with_data_inside(tmp_path, monkeypatch)
+    seen = []
+
+    def progress(_text: str) -> None:  # the Test Drive page lists the builds meanwhile
+        build, = testdrive.list_builds()
+        seen.append(build.status)
+        with pytest.raises(TestDriveError, match="being built"):
+            testdrive.remove_build(build)
+        testdrive.attach(build).cancel()
+        assert testdrive.get_build(build.id).status == "building"
+
+    build = testdrive.prepare_build(Ref("pr", "947"), SHA, Meta(title="t"), cdir / "config.toml", progress=progress)
+    assert seen == ["building"] and testdrive.get_build(build.id).running()
+    proc = testdrive.BuildProcess(build, nix=fake_nix)
+    proc.start()
+    proc.wait(20)
+    assert build.preparing == 0 and not build.running() and build.status != "building"
+
+
+def test_a_build_whose_preparation_was_interrupted_counts_as_failed():
+    build = testdrive.new_build(Ref("pr", "1"), SHA, Meta(title="t"))
+    for pid in (os.getpid(), 2 ** 22 + 1):  # this process prepares nothing; no such process
+        build.status, build.preparing = "building", pid
+        build.save()
+        assert testdrive.list_builds()[0].status == "failed"
+
+
+def test_cancelling_a_build_that_is_over_keeps_its_result(monkeypatch):
+    build = testdrive.new_build(Ref("pr", "1"), SHA, Meta(title="t"))
+    monkeypatch.setattr(Build, "built", lambda self: True)
+    monkeypatch.setattr(Build, "write_start_script", lambda self: False)
+    testdrive.attach(build).cancel()
+    assert build.status == "ok"
+
+
+def test_the_nixos_entry_starts_the_session_configuration():
+    build = Build(id="pr-753-0123456", kind="pr", ref="753", sha=SHA)
+    line = next(x for x in build.nixos_snippet().splitlines() if x.strip().startswith("Exec="))
+    assert f"/bin/env UMBRIELMOD_TEST_BUILD={build.path} " in line and line.endswith(f"-c {build.session_config}")
+
+
+@pytest.mark.gtk
+def test_saving_keeps_autostart_entries_switched_off(tmp_path):
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+
+    build = testdrive.new_build(Ref("pr", "1"), SHA, Meta(title="t"))
+    build.config_dir.mkdir(exist_ok=True)
+    build.config.write_text('[general]\nautostart = ["kitty", "foot"]\n')
+    testdrive.set_autostart_keys(build, ["general.autostart"])
+    testdrive.set_autostart(build, ["kitty", "foot"])
+    ctx = AppContext(Config(build.config), None, None)
+    ctx.build = testdrive.get_build(build.id)
+    testdrive.set_autostart(testdrive.get_build(build.id), ["foot"])  # the page has an object of its own
+    ctx.saved(None)
+    session = build.session_config.read_text()
+    assert "foot" in session and "kitty" not in session
+
+
+def test_a_build_that_ends_while_it_is_cancelled_keeps_its_result(monkeypatch):
+    build = testdrive.new_build(Ref("pr", "1"), SHA, Meta(title="t"))
+    done: list[int] = []
+    monkeypatch.setattr(Build, "running", lambda self: not done)
+    monkeypatch.setattr(Build, "built", lambda self: bool(done))
+    monkeypatch.setattr(Build, "write_start_script", lambda self: False)
+    monkeypatch.setattr(testdrive, "cancel_pid", lambda pid, grace: done.append(pid))
+    testdrive.attach(build).cancel()
+    assert build.status == "ok"

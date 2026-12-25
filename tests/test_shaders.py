@@ -214,3 +214,125 @@ def test_update_backs_up_an_effect_installed_before_originals_were_kept(env: Pat
     installed.write_text(tuned)
     shaders.install_files(eff)
     assert installed.with_name("effect.toml.local").read_text() == tuned
+
+
+def shaders_page(monkeypatch, answers: list[bool]):
+    """The page's install logic with a window whose saves succeed as ``answers`` say."""
+    from types import SimpleNamespace
+
+    from umbrielmod import umbriel
+    from umbrielmod.context import AppContext
+    from umbrielmod.pages.shaders import ShadersPage
+
+    monkeypatch.setattr(umbriel, "check", lambda path: umbriel.Validation())
+    ctx = AppContext(cfgmod.Config(cfgmod.default_config_path()), None, None)
+    ctx.toast = lambda text: None
+
+    def save(done) -> None:
+        done(answers.pop(0) and ctx.cfg.save(accept_warnings=True).ok)
+
+    page = SimpleNamespace(ctx=ctx, window=SimpleNamespace(save=save, refresh_all=lambda: None),
+                           nav=SimpleNamespace(get_visible_page=lambda: SimpleNamespace(get_tag=lambda: "root")))
+    page._install_files = lambda *args: ShadersPage._install_files(page, *args)
+    return page, lambda effect: ShadersPage._install(page, effect, False)
+
+
+@pytest.mark.gtk
+def test_a_cancelled_update_keeps_other_unsaved_edits(env: Path, monkeypatch):
+    page, install = shaders_page(monkeypatch, [True, False])
+    vine = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    install(vine)
+    cfg = page.ctx.cfg
+    page.ctx.set(cfg.main, ("general", "xwayland"), False)
+    install(vine)  # an update: nothing in the configuration changes; saving is cancelled
+    assert cfg.main.get(("general", "xwayland")) is False and shaders.is_installed(vine, cfg)
+
+
+@pytest.mark.gtk
+def test_an_update_wins_over_unsaved_shader_text_and_keeps_it(env: Path, monkeypatch):
+    page, install = shaders_page(monkeypatch, [True, True, True])
+    vine = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    install(vine)
+    cfg = page.ctx.cfg
+    glsl = shaders.installed_dir(vine, cfg) / "shader.glsl"
+    mine = GLSL.replace("0.75", "2.5")
+    cfg.set_raw(glsl, mine)
+    newer = GLSL.replace("PETALS = 5", "PETALS = 7")
+    (vine.dir / "shader.glsl").write_text(newer)
+    install(vine)
+    assert glsl.read_text() == newer and not cfg.dirty
+    assert glsl.with_name("shader.glsl.local").read_text() == mine
+
+
+@pytest.mark.gtk
+def test_an_update_wins_over_unsaved_text_of_a_companion(env: Path, monkeypatch):
+    page, install = shaders_page(monkeypatch, [True, True, True])
+    vine = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    install(vine)
+    cfg = page.ctx.cfg
+    glsl = shaders.install_root(cfg) / "window" / "vine-overlay" / "shader.glsl"
+    cfg.set_raw(glsl, "void main() { /* mine */ }\n")
+    (env / "window" / "vine-overlay" / "shader.glsl").write_text("void main() { /* newer */ }\n")
+    install(vine)
+    assert "newer" in glsl.read_text() and not cfg.dirty
+    assert "mine" in glsl.with_name("shader.glsl.local").read_text()
+
+
+@pytest.mark.gtk
+def test_an_update_takes_unsaved_preset_settings_over(env: Path, monkeypatch):
+    page, install = shaders_page(monkeypatch, [True, True, True])
+    vine = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    install(vine)
+    cfg = page.ctx.cfg
+    toml = shaders.installed_dir(vine, cfg) / "effect.toml"
+    cfg.file_for(toml).set(("effects", "preset", "vine", "padding"), 20)
+    source = vine.dir / "effect.toml"
+    source.write_text(source.read_text() + "speed = 2.0\n")
+    install(vine)
+    assert "padding = 20" in toml.read_text() and "speed = 2.0" in toml.read_text() and not cfg.dirty
+
+
+def answer_uninstall(page, monkeypatch, effect) -> None:
+    from umbrielmod.pages import shaders as module
+
+    class Dialog:
+        def __init__(self, **_kw):
+            self.callback = None
+
+        def connect(self, _signal, callback):
+            self.callback = callback
+
+        def present(self, _parent):
+            self.callback(self, "remove")
+
+        def __getattr__(self, _name):
+            return lambda *_args: None
+
+    with monkeypatch.context() as m:
+        m.setattr(module.Adw, "AlertDialog", Dialog)
+        module.ShadersPage.uninstall(page, effect)
+
+
+@pytest.mark.gtk
+def test_a_cancelled_uninstall_keeps_other_unsaved_edits(env: Path, monkeypatch):
+    page, _install = shaders_page(monkeypatch, [False])
+    vine = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    cfg = page.ctx.cfg
+    shaders.install_files(vine, cfg)  # installed, but the configuration does not mention it
+    page.ctx.set(cfg.main, ("general", "xwayland"), False)
+    answer_uninstall(page, monkeypatch, vine)
+    assert cfg.main.get(("general", "xwayland")) is False and shaders.is_installed(vine, cfg)
+
+
+@pytest.mark.gtk
+def test_reinstalling_does_not_bring_back_edits_of_the_removed_files(env: Path, monkeypatch):
+    page, install = shaders_page(monkeypatch, [True, True, True, True])
+    vine = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    install(vine)
+    cfg = page.ctx.cfg
+    toml = shaders.installed_dir(vine, cfg) / "effect.toml"
+    cfg.file_for(toml).set(("effects", "preset", "vine", "padding"), 20)
+    answer_uninstall(page, monkeypatch, vine)
+    assert not shaders.is_installed(vine, cfg)
+    install(vine)
+    assert cfg.file_for(toml).get(("effects", "preset", "vine", "padding")) == 8 and not cfg.dirty
