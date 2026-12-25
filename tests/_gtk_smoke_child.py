@@ -2244,7 +2244,7 @@ def check_test_drive(work: Path) -> None:
     win.error_dialog = lambda heading, body, **kw: errors.append((heading, body))
     real_prepare = testdrive.prepare_build
 
-    def too_large(*args):
+    def too_large(*args, **_kw):
         raise testdrive.TestDriveError("/home/x holds more than a configuration")
     testdrive.prepare_build = too_large
     page.build_btn.emit("clicked")
@@ -2361,7 +2361,7 @@ def check_test_drive_source(work: Path) -> None:
     testdrive.resolve = lambda ref, **kw: TD_SHA2
     testdrive.metadata = lambda ref, sha, **kw: testdrive.Meta(title="Faster blur", author="carol", state="open")
 
-    def fetch(repo, sha, dest, log, *, pr=""):
+    def fetch(repo, sha, dest, log, *, pr="", **_kw):
         dest.mkdir(parents=True)
         (dest / "meson.build").write_text("project('umbriel', 'cpp')\ndependency('wlroots-0.20', version: '>=0.20.1')\n")
         log.write(b"$ git archive\n")
@@ -3653,6 +3653,30 @@ def check_test_drive_again(work: Path) -> None:
     assert asked == ["Build Pull request #753?"] * 2 and started == [(ok.ref_obj, TD_SHA)], (asked, started)
     page.confirm_build()
     assert len(asked) == 2 and not testdrive.risk_accepted(testdrive.Ref("pr", "9"))
+
+    # a build is cancelled while its source is still being fetched
+    from umbrielmod.pages.testdrive import TestDrivePage
+
+    del page.start_build
+    stops: list = []
+
+    def prepare(*_a, stop):
+        stops.append(stop)
+        while not stop.stopped:
+            time.sleep(0.02)
+        raise testdrive.source.Stopped("Build cancelled")
+
+    testdrive.prepare_build = prepare
+    toasts: list[str] = []
+    ctx.toast = toasts.append
+    TestDrivePage.start_build(page, ok.ref_obj, TD_SHA, testdrive.Meta(), "source")
+    spin()
+    assert page.progress.get_visible() and page.cancel_btn.get_sensitive()
+    page.cancel_btn.emit("clicked")
+    assert not page.cancel_btn.get_sensitive()
+    wait_for(lambda: not page._preparing)
+    spin()
+    assert stops[0].stopped and toasts == ["Build cancelled"] and not page.progress.get_visible(), toasts
 
 
 def review_body(dlg) -> str:

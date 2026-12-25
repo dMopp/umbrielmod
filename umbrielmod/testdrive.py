@@ -762,16 +762,17 @@ def missing_dependencies(problems: list[source.Problem]) -> MissingDependencies:
 
 
 def prepare_build(ref: Ref, sha: str, meta: Meta, config_path: Path, backend: str = "nix",
-                  progress: Callable[[str], None] | None = None) -> Build:
+                  progress: Callable[[str], None] | None = None, stop: source.Stopper | None = None) -> Build:
     """``new_build`` with a copy of the configuration at ``config_path``: all
     that comes before ``nix build`` or ``build.sh`` (it may take a moment: run
     it in a thread). A source build fetches its commit first and checks the
     build dependencies; when some are missing it raises MissingDependencies
     before anything is compiled. ``progress`` gets a line for people at each
-    step. On failure nothing of the build is left behind."""
+    step, ``stop`` ends it (source.Stopped). On failure nothing of the build is left behind."""
     from .config import Config  # tomlkit only; keeps this module light to import
 
     say = progress or (lambda _text: None)
+    stop = stop or source.Stopper()
     build = new_build(ref, sha, meta, backend, preparing=True)
     try:
         if backend == "source":
@@ -779,13 +780,14 @@ def prepare_build(ref: Ref, sha: str, meta: Meta, config_path: Path, backend: st
             if missing := [p for p in source.check(source.TOOLS) if p.requirement.name == "git"]:
                 raise missing_dependencies(missing)
             say(_("Fetching the source of {build}").format(build=build.label()))
-            prepare_source(build)
+            prepare_source(build, stop)
             say(_("Checking the build dependencies"))
             problems = source.check([*source.TOOLS, *source.meson_requirements(build.source_dir)])
             if problems:
                 raise missing_dependencies(problems)
         say(_("Copying your configuration for {build}").format(build=build.label()))
         copy_config(build, Config(config_path))
+        stop.check()
     except BaseException:
         _PREPARING.discard(build.path)
         _remove_tree(build.path)
@@ -798,13 +800,15 @@ def source_repo() -> Path:
     return builds_dir() / "src"
 
 
-def prepare_source(build: Build) -> None:
+def prepare_source(build: Build, stop: source.Stopper | None = None) -> None:
     """Unpack the build's commit into ``source/`` and write ``build.sh``.
-    Raises TestDriveError."""
+    Raises TestDriveError, or source.Stopped after ``stop``."""
     with build.log_path.open("ab") as log:
         try:
             source.fetch_tree(source_repo(), build.sha, build.source_dir, log,
-                              pr=build.ref if build.kind == "pr" else "")
+                              pr=build.ref if build.kind == "pr" else "", stop=stop)
+        except source.Stopped:
+            raise
         except source.SourceError as exc:  # the build directory goes: show the end of its log here
             tail = build.log_path.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-15:]
             raise TestDriveError("\n\n".join([str(exc), "\n".join(tail)]).strip()) from exc

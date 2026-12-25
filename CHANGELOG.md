@@ -79,6 +79,27 @@ that section into the next version.
   settings are taken over, shader text is kept as `shader.glsl.local`.
 - Effect preview: when loading a shown preview again fails, its file stays, so
   Umbriel can be switched back to your configuration.
+- Saving keeps the line ends (`\r\n`) and the byte order mark of a file, and a
+  file with a byte order mark can be edited. New files get the usual
+  permissions instead of being readable by you only.
+- A file that another program saved in an encoding other than UTF-8 is reported
+  as changed before it is overwritten.
+- Profiles: a profile brings back an optional include that is missing, and one
+  that cannot be read is listed as broken instead of causing an error.
+- Updating: the update goes to the installation that is running, also when
+  `XDG_DATA_HOME` has changed; one that fails puts the installed version back; a
+  release refused for its signature can be installed once it is corrected.
+- `install.sh` says when it cannot reach the server instead of ending silently.
+- While the changes are shown before saving, undo, redo and reload no longer
+  change what "Save" writes.
+- "Discard" when switching to a test build that cannot be read keeps the edits
+  instead of showing values that are gone.
+- Values of a wrong type in the configuration (a number as a colour, say) no
+  longer break a page; they are shown as they are written.
+- Test Drive: fetching the source can be cancelled; news about a pull request
+  stay shown; "Build again" leaves the source you looked up alone.
+- Uninstalling an effect names the installed effects that need it.
+- A second UmbrielMod, or changing the language, no longer ends a live preview.
 
 ## [1.0.1] - 2026-12-24
 

@@ -73,6 +73,7 @@ class TestDrivePage(Adw.PreferencesPage):
         self._watched: BuildProcess | None = None
         self._log_offset = 0
         self._timer = 0
+        self._stop: source.Stopper | None = None  # ends the preparation of a build
         self._preparing = 0  # timer pulsing while the configuration is copied (0: not preparing)
         self._build_rows: list[Gtk.Widget] = []
         self._news: dict[str, object] = {}  # build id -> what upstream says (None: asked, no answer yet)
@@ -551,6 +552,9 @@ class TestDrivePage(Adw.PreferencesPage):
         self._busy(_("Fetching the source of {ref}").format(ref=ref.label()) if backend == "source" else
                    _("Copying your configuration for {ref}").format(ref=ref.label()))
 
+        stop = self._stop = source.Stopper()
+        self.cancel_btn.set_sensitive(True)
+
         def show(text: str) -> bool:
             if self._preparing:  # still preparing this build
                 self.bar.set_text(text)
@@ -560,9 +564,11 @@ class TestDrivePage(Adw.PreferencesPage):
             GLib.idle_add(show, text)
 
         def work():
-            build = testdrive.prepare_build(ref, sha, meta, config_path, backend, progress)
+            build = testdrive.prepare_build(ref, sha, meta, config_path, backend, progress, stop=stop)
             proc = BuildProcess(build)
             proc.start()
+            if stop.stopped:  # cancelled at the last moment
+                proc.cancel()
             return proc
 
         _in_thread(work, lambda result: self._build_started(result, (ref, sha, meta, backend)))
@@ -579,7 +585,7 @@ class TestDrivePage(Adw.PreferencesPage):
     def _idle(self) -> None:
         if self._preparing:
             GLib.source_remove(self._preparing)
-        self._preparing = 0
+        self._preparing, self._stop = 0, None
         self._update_build_btn()
         self.progress.set_visible(self._watched is not None)
 
@@ -587,7 +593,9 @@ class TestDrivePage(Adw.PreferencesPage):
         self._idle()
         if isinstance(result, Exception):
             self.refresh()
-            if isinstance(result, MissingDependencies) and request is not None and self.get_root() is not None:
+            if isinstance(result, source.Stopped):
+                self.ctx.toast(str(result))
+            elif isinstance(result, MissingDependencies) and request is not None and self.get_root() is not None:
                 self.missing_dependencies(result, request)
             elif self.get_root() is not None:
                 self.window.error_dialog(_("Cannot build"), str(result))
@@ -719,6 +727,10 @@ class TestDrivePage(Adw.PreferencesPage):
         GLib.idle_add(lambda: adj.set_value(adj.get_upper()) or False)
 
     def cancel_build(self, build: Build | None = None) -> None:
+        if self._stop is not None and (build is None or build.is_preparing()):
+            self.cancel_btn.set_sensitive(False)
+            self._stop.stop()
+            return
         proc = self._watched if build is None else RUNNING.get(build.id) or testdrive.attach(build)
         if proc is None:
             return

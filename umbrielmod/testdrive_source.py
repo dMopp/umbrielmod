@@ -28,8 +28,10 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import tarfile
+import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,6 +52,39 @@ _GIT_ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
 
 class SourceError(RuntimeError):
     """Fetching, checking or installing failed (message for people)."""
+
+
+class Stopped(SourceError):
+    """The user cancelled before there was a build."""
+
+
+class Stopper:
+    """Lets another thread end the preparation of a build, with the git command that runs."""
+
+    def __init__(self) -> None:
+        self.stopped = False
+        self._proc: subprocess.Popen | None = None
+        self._lock = threading.Lock()
+
+    def check(self) -> None:
+        if self.stopped:
+            raise Stopped(_("Build cancelled"))
+
+    def popen(self, args: list[str], **kwargs) -> subprocess.Popen:
+        """Start ``args`` in a process group of its own: git's helpers end with it."""
+        with self._lock:
+            self.check()
+            self._proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, start_new_session=True, **kwargs)
+            return self._proc
+
+    def stop(self) -> None:
+        with self._lock:
+            self.stopped = True
+            if self._proc is not None and self._proc.poll() is None:
+                try:
+                    os.killpg(self._proc.pid, signal.SIGTERM)  # git removes a clone it has not finished
+                except ProcessLookupError:
+                    pass
 
 
 # --------------------------------------------------------------------------- distribution
@@ -721,53 +756,58 @@ def install(distro: Distro, pkgs: list[str], *, run: Run | None = None) -> str:
 # --------------------------------------------------------------------------- the source tree
 
 
-def _git(args: list[str], log, *, cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess:
+def _git(args: list[str], log, stop: Stopper, *, check: bool = True) -> int:
+    """Run git; its exit code. Raises SourceError when it fails (with ``check``), Stopped after ``stop``."""
     log.write(f"$ git {shlex.join(args)}\n".encode())
     log.flush()
     try:
-        proc = subprocess.run(["git", *args], cwd=cwd, stdin=subprocess.DEVNULL, stdout=log,
-                              stderr=subprocess.STDOUT, env=_GIT_ENV)
+        code = stop.popen(["git", *args], stdout=log, stderr=subprocess.STDOUT, env=_GIT_ENV).wait()
     except OSError as exc:
         raise SourceError(_("Could not run git: {error}").format(error=exc)) from exc
-    if check and proc.returncode != 0:
+    stop.check()
+    if check and code != 0:
         raise SourceError(_("git {command} failed.").format(command=args[0]))
-    return proc
+    return code
 
 
-def fetch_tree(repo: Path, sha: str, dest: Path, log, *, pr: str = "") -> None:
+def fetch_tree(repo: Path, sha: str, dest: Path, log, *, pr: str = "", stop: Stopper | None = None) -> None:
     """Unpack the tree of commit ``sha`` into ``dest``. ``repo`` is the shared
     clone without file contents, made on first use; the commit is fetched into
     it when it is not there yet (``pr``: the pull request number, whose head
-    ref is fetched when the commit alone cannot be)."""
+    ref is fetched when the commit alone cannot be). ``stop`` ends it (Stopped)."""
+    stop = stop or Stopper()
     if not (repo / "HEAD").is_file():  # first use, or a clone that broke off
         if repo.is_symlink() or repo.is_file():
             repo.unlink()
         elif repo.exists():
             shutil.rmtree(repo)
         repo.parent.mkdir(parents=True, exist_ok=True)
-        _git(["clone", "--bare", "--quiet", "--filter=blob:none", REPO_URL, str(repo)], log)
-    have = subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{sha}^{{commit}}"],
-                          capture_output=True, env=_GIT_ENV).returncode == 0
+        _git(["clone", "--bare", "--quiet", "--filter=blob:none", REPO_URL, str(repo)], log, stop)
+    have = stop.popen(["git", "-C", str(repo), "cat-file", "-e", f"{sha}^{{commit}}"], stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL, env=_GIT_ENV).wait() == 0  # may ask the server, too
     if not have:
-        got = _git(["-C", str(repo), "fetch", "--quiet", "--filter=blob:none", "origin", sha], log, check=not pr)
-        if got.returncode != 0:
-            _git(["-C", str(repo), "fetch", "--quiet", "--filter=blob:none", "origin", f"refs/pull/{pr}/head"], log)
+        fetch = ["-C", str(repo), "fetch", "--quiet", "--filter=blob:none", "origin"]
+        if _git([*fetch, sha], log, stop, check=not pr) != 0:
+            _git([*fetch, f"refs/pull/{pr}/head"], log, stop)
     dest.mkdir(parents=True)
     log.write(f"$ git -C {shlex.quote(str(repo))} archive {sha} | tar -x -C {shlex.quote(str(dest))}\n".encode())
     log.flush()
-    proc = subprocess.Popen(["git", "-C", str(repo), "archive", "--format=tar", sha], stdout=subprocess.PIPE,
-                            stderr=log, stdin=subprocess.DEVNULL, env=_GIT_ENV)
+    proc = stop.popen(["git", "-C", str(repo), "archive", "--format=tar", sha], stdout=subprocess.PIPE,
+                      stderr=log, env=_GIT_ENV)  # fetches the file contents
     try:
         with tarfile.open(fileobj=proc.stdout, mode="r|") as tar:
             tar.extractall(dest, filter="data")  # an untrusted archive: nothing outside dest
     except (tarfile.TarError, OSError) as exc:
         proc.kill()
         proc.wait()
+        stop.check()
         raise SourceError(_("Could not unpack commit {sha}: {error}").format(sha=sha[:12], error=exc)) from exc
     finally:
         if proc.stdout:
             proc.stdout.close()
-    if proc.wait() != 0:
+    code = proc.wait()
+    stop.check()
+    if code != 0:
         raise SourceError(_("git archive failed."))
 
 

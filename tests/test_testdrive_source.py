@@ -7,8 +7,12 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
+import socket
 import subprocess
 import textwrap
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -559,7 +563,7 @@ def fake_meson(tmp_path, monkeypatch):
 
 def source_build(tmp_path, monkeypatch, *, problems=(), name="753") -> testdrive.Build:
     """prepare_build of a source build with a local tree instead of GitHub."""
-    def fetch(repo, sha, dest, log, *, pr=""):
+    def fetch(repo, sha, dest, log, *, pr="", **_kw):
         dest.mkdir(parents=True)
         (dest / "meson.build").write_text("project('umbriel', 'cpp')\ndependency('wlroots-0.20')\n")
         (dest / "meson_options.txt").write_text("option('tests', type: 'feature')\n")
@@ -798,3 +802,47 @@ def test_orphaned_entries(tmp_path, monkeypatch, fake_meson, sessions):
     testdrive.remove_orphaned_entries([orphan])
     assert not orphan.exists() and other.exists() and testdrive.has_session_entry(kept)
     assert testdrive.orphaned_entries() == []
+
+
+def test_a_hanging_fetch_can_be_stopped(tmp_path, monkeypatch):
+    """The server accepts the connection and never answers."""
+    clone = tmp_path / "builds" / "src"
+    with socket.create_server(("127.0.0.1", 0)) as server, (tmp_path / "log").open("wb") as log:
+        monkeypatch.setattr(source, "REPO_URL", f"git://127.0.0.1:{server.getsockname()[1]}/umbriel")
+        stop = source.Stopper()
+        threading.Timer(0.5, stop.stop).start()
+        began = time.monotonic()
+        with pytest.raises(source.Stopped):
+            source.fetch_tree(clone, SHA, tmp_path / "a", log, stop=stop)
+        assert 0.4 < time.monotonic() - began < 10
+        with pytest.raises(source.Stopped):  # stopped before the next command starts
+            source.fetch_tree(clone, SHA, tmp_path / "a", log, stop=stop)
+    assert not (clone / "HEAD").exists()  # no half a clone that the next build takes for a whole one
+
+
+def test_stopping_while_the_source_is_unpacked(tmp_path, monkeypatch, upstream):
+    _repo, first, _second = upstream
+    clone = tmp_path / "builds" / "src"
+    with (tmp_path / "log").open("wb") as log:
+        source.fetch_tree(clone, first, tmp_path / "a", log)
+        real = shutil.which("git")
+        slow = tmp_path / "slow" / "git"
+        slow.parent.mkdir()
+        slow.write_text(f'#!/bin/sh\ncase "$*" in *archive*) sleep 60;; esac\nexec {real} "$@"\n')
+        slow.chmod(0o755)
+        monkeypatch.setitem(source._GIT_ENV, "PATH", f"{slow.parent}:{os.environ['PATH']}")
+        monkeypatch.setenv("PATH", f"{slow.parent}:{os.environ['PATH']}")
+        stop = source.Stopper()
+        threading.Timer(0.5, stop.stop).start()
+        began = time.monotonic()
+        with pytest.raises(source.Stopped):
+            source.fetch_tree(clone, first, tmp_path / "b", log, stop=stop)
+        assert time.monotonic() - began < 10
+
+
+def test_a_stopped_preparation_leaves_nothing(tmp_path, monkeypatch):
+    stop = source.Stopper()
+    monkeypatch.setattr(testdrive, "copy_config", lambda *_a: stop.stop())
+    with pytest.raises(source.Stopped):
+        testdrive.prepare_build(Ref("pr", "753"), SHA, Meta(), tmp_path / "config.toml", "nix", stop=stop)
+    assert testdrive.list_builds() == []
