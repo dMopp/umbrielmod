@@ -562,7 +562,10 @@ def remove_files(effect: Effect, cfg: cfgmod.Config | None = None) -> None:
     other effects may share them)."""
     d = installed_dir(effect, cfg)
     if d.exists() and install_root(cfg).resolve() in d.resolve().parents:
+        real = d.resolve()
         shutil.rmtree(d)
+        if cfg is not None:  # unsaved edits of files that are gone must not come back with a new install
+            cfg.detached = [f for f in cfg.detached if real not in f.real_path.parents]
         parent = d.parent
         if parent.exists() and not any(parent.iterdir()):
             parent.rmdir()

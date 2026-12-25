@@ -75,8 +75,8 @@ that section into the next version.
 - Test Drive: saving no longer switches autostart programs back on that were
   switched off on the page.
 - Effects: cancelling an update keeps other unsaved changes. An update while a
-  shader has unsaved changes is no longer undone by them; your text is kept as
-  `shader.glsl.local`.
+  shader or preset has unsaved changes is no longer undone by them: preset
+  settings are taken over, shader text is kept as `shader.glsl.local`.
 - Effect preview: when loading a shown preview again fails, its file stays, so
   Umbriel can be switched back to your configuration.
 

@@ -1300,3 +1300,14 @@ def test_saving_keeps_autostart_entries_switched_off(tmp_path):
     ctx.saved(None)
     session = build.session_config.read_text()
     assert "foot" in session and "kitty" not in session
+
+
+def test_a_build_that_ends_while_it_is_cancelled_keeps_its_result(monkeypatch):
+    build = testdrive.new_build(Ref("pr", "1"), SHA, Meta(title="t"))
+    done: list[int] = []
+    monkeypatch.setattr(Build, "running", lambda self: not done)
+    monkeypatch.setattr(Build, "built", lambda self: bool(done))
+    monkeypatch.setattr(Build, "write_start_script", lambda self: False)
+    monkeypatch.setattr(testdrive, "cancel_pid", lambda pid, grace: done.append(pid))
+    testdrive.attach(build).cancel()
+    assert build.status == "ok"

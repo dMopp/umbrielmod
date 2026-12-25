@@ -1318,7 +1318,7 @@ class BuildProcess:
         if self.proc is not None:
             self.poll()
         elif self.build.status == "building":
-            self.build._finish(1, cancelled=True)
+            self.build._finish(0 if self.build.built() else 1, cancelled=True)
 
 
 def cancel_pid(pid: int, grace: float = 10.0, *, proc: subprocess.Popen | None = None) -> None:
