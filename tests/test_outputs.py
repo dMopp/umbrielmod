@@ -29,8 +29,8 @@ def test_json_outputs_match_the_text_of_the_same_moment():
         True, (0, 0), "normal")
     assert out.scale == pytest.approx(old.scale, abs=1e-6)
     assert out.modes == old.modes and len(out.modes) == 24
-    assert out.current_mode.config_string() == "5120x2160@165"
-    assert [m.config_string() for m in out.modes if m.preferred] == ["3440x1440@85"]
+    assert out.current_mode.config_string() == "5120x2160@165.058"
+    assert [m.config_string() for m in out.modes if m.preferred] == ["3440x1440@84.964"]
 
 
 def test_json_outputs_take_the_ipc_reply_and_odd_entries():
@@ -306,3 +306,13 @@ def test_saved_listeners():
     ctx.off_changed(print)  # not registered: nothing happens
     ctx.changed()
     assert changed == [1]
+
+
+def test_the_written_mode_is_the_one_that_was_picked():
+    """Umbriel takes the closest refresh rate: a rounded one would name the 60 Hz mode."""
+    modes = [umbriel.Mode(1920, 1080, hz) for hz in (60.0, 59.94, 50.0)] + [umbriel.Mode(1280, 720, 60.0)]
+    assert [m.config_string() for m in modes[:3]] == ["1920x1080@60", "1920x1080@59.94", "1920x1080@50"]
+    assert all(umbriel.configured_mode(modes, m.config_string()) is m for m in modes)
+    assert umbriel.configured_mode(modes[1:], "1920x1080@60") is modes[1]  # written by an earlier version
+    for text in ("1920x1080@75", "1920x1080", "highest_refresh", "1024x768@60"):
+        assert umbriel.configured_mode(modes, text) is None

@@ -427,6 +427,92 @@ def check_outputs_profile(work: Path) -> None:
     assert cfg_path.read_text() == now, cfg_path.read_text()
 
 
+def _rows(widget: Gtk.Widget, title: str) -> list:
+    """Rows below ``widget`` with this title."""
+    out = [widget] if isinstance(widget, Adw.PreferencesRow) and widget.get_title() == title else []
+    child = widget.get_first_child()
+    while child is not None:
+        out += _rows(child, title)
+        child = child.get_next_sibling()
+    return out
+
+
+def check_keybind_values(work: Path) -> None:
+    """Recording keeps the submap and knows mod_key; a bind that only acts on release can be edited."""
+    from umbrielmod.pages.keybinds import KeybindDialog
+
+    win, ctx, _cfg_path, _answer = _display_window(work)
+    main = ctx.cfg.main
+    ctx.set(main, ("general", "mod_key"), "Alt")
+    ctx.set(main, ("keybinds", "submap[resize],Mod+H"), {"release": "submap reset"})
+    dlg = KeybindDialog(ctx, "submap[resize],Mod+H", lambda: None)
+    dlg.present(win)
+    spin()
+    rec = dlg.recorder
+    mask = Gdk.ModifierType
+
+    def press(key: int, state) -> str:
+        rec.button.set_active(True)
+        rec.on_key(None, key, 0, state)
+        rec.on_key_released(None, key, 0, state)
+        spin()
+        return dlg.combo.get_text()
+
+    assert press(Gdk.KEY_j, mask.ALT_MASK | mask.SHIFT_MASK) == "submap[resize],Mod+Shift+J"
+    assert press(Gdk.KEY_j, mask.SUPER_MASK) == "submap[resize],Super+J"
+    assert press(Gdk.KEY_Alt_L, mask(0)) == "submap[resize],Mod"
+    assert press(Gdk.KEY_k, mask.ALT_MASK) == "submap[resize],Mod+K"
+    dlg.locked.set_active(True)
+    dlg._save()
+    assert main.get(("keybinds",)) == {
+        "submap[resize],Mod+K": {"release": "submap reset", "allow_when_locked": True}}, main.as_string()
+
+
+def check_option_values(work: Path) -> None:
+    """The option picked is the one added, a list starts from its default, a mode written with a
+    rounded rate is recognised, and refusals show their reason instead of failing."""
+    from umbrielmod import umbriel, widgets
+    from umbrielmod.pages.outputs import OutputsPage
+    from umbrielmod.pages.schema_page import MapGroup
+    from umbrielmod.schema import Option
+
+    win, ctx, _cfg_path, _answer = _display_window(work)
+    main = ctx.cfg.main
+    toasts: list[str] = []
+    ctx.toast = toasts.append
+
+    picked: list[str] = []
+    options = [Option(path=f"window_rule[].{name}", type="string") for name in ("home_output", "output")]
+    button = widgets.add_option_button(ctx, options, lambda o: picked.append(o.path))
+    button._on_pick("output")
+    assert picked == ["window_rule[].output"], picked
+
+    opt = Option(path="general.umbrielmod_list", type="string_array", default=["close", "maximize"], has_default=True)
+    row = widgets.option_row(ctx, opt, ("general", "umbrielmod_list"))
+    assert "close, maximize" in row.get_subtitle(), row.get_subtitle()
+    _rows(row, "Add entry")[0].emit("activated")
+    assert main.get(("general", "umbrielmod_list")) == ["close", "maximize", ""]
+
+    out = umbriel.Output("HDMI-A-1", modes=[umbriel.Mode(1920, 1080, 59.94), umbriel.Mode(1920, 1080, 50.0)])
+    umbriel.outputs = lambda: [out]
+    ctx.set(main, ("output", "HDMI-A-1", "mode"), "1920x1080@60")
+    page = OutputsPage(ctx)
+    modes = page._mode_row(out, "HDMI-A-1")
+    assert "59.940" in modes.get_selected_item().get_string(), modes.get_selected_item().get_string()
+    ctx.cfg.winner = lambda path: main
+    ctx.delete(main, ("output", "HDMI-A-1", "mode"))
+    modes.set_selected(0)
+    assert toasts and toasts[-1].startswith("Set in "), toasts
+
+    group = MapGroup(ctx, "environment", ("environment",))
+    button = group._add_button()
+    box = button.get_popover().get_child()
+    entry = box.get_first_child()
+    entry.set_text("1 not valid")
+    entry.emit("activate")
+    assert entry.has_css_class("error") and entry.get_tooltip_text()
+
+
 def check_outputs_confirm(work: Path) -> None:
     """5f: symbolic modes in the mode menu; saved display settings are kept only when confirmed."""
     if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary

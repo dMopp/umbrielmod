@@ -162,7 +162,7 @@ class MapGroup(Adw.PreferencesGroup):
         box.append(ok)
         pop.set_child(box)
 
-        def create(*_):
+        def create(*_args):  # not *_: that would hide the gettext _
             name = entry.get_text().strip()
             if not name:
                 return

@@ -21,9 +21,17 @@ def test_conflicts_respect_submap():
         "Mod+Shift+Q": "a",
         "Shift+Mod+Q": "b",
         "Mod+Q": "c",
-        "mod+q": {"action": "d", "submap": "resize"},
+        "submap[resize],Mod+Q": "d",
+        "submap[resize]mod+q": "e",
+        "submap[other],Mod+Q": "f",
+        "Mod+R": "g",
+        "mod+r": {"action": "h", "submap": "resize"},  # the submap to go to, not the one it applies in
     }
-    assert set(find_conflicts(binds)) == {"Mod+Shift+Q", "Shift+Mod+Q"}
+    assert find_conflicts(binds) == {
+        "Mod+Shift+Q": ["Shift+Mod+Q"], "Shift+Mod+Q": ["Mod+Shift+Q"],
+        "submap[resize],Mod+Q": ["submap[resize]mod+q"], "submap[resize]mod+q": ["submap[resize],Mod+Q"],
+        "Mod+R": ["mod+r"], "mod+r": ["Mod+R"],
+    }
 
 
 @pytest.mark.gtk
@@ -32,6 +40,15 @@ def test_compose_roundtrip():
     value = compose_bind("spawn:kitty", {"repeat": False, "cooldown_ms": 0})
     assert value == {"action": "spawn:kitty", "repeat": False}
     assert parse_bind(value) == ("spawn:kitty", {"repeat": False})
+    release = {"release": "submap reset"}
+    assert compose_bind(*parse_bind(release)) == release
+
+
+@pytest.mark.gtk
+def test_mod_is_the_configured_modifier():
+    assert normalize_combo("Mod+Q", "Alt") == normalize_combo("Alt+Q", "Alt")
+    assert normalize_combo("Mod+Q", "Alt") != normalize_combo("Super+Q", "Alt")
+    assert normalize_combo("Mod+Q", "Win") == normalize_combo("Super+Q", "Win")
 
 
 def test_split_action():

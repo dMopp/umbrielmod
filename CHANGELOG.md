@@ -45,6 +45,20 @@ that section into the next version.
   window, after loading a profile, and after an undo made on another page.
   Closing the window without an answer restores the previous settings. An open
   effect preview ends first, as Umbriel does not use the saved settings during it.
+- Output modes are written with their exact refresh rate (`1920x1080@59.94`).
+  The rounded `@60` made Umbriel choose the 60 Hz mode if the output has both.
+- Key bindings: recording keeps the submap a binding applies in, and records
+  the modifier set as `general.mod_key` (not always Super) as `Mod`.
+- Key bindings: a binding that only acts on release can be edited without
+  giving it another action.
+- Key bindings: conflicts are looked for within the submap a binding applies in
+  (`submap[resize],Mod+H`), not by the submap it switches to.
+- "Add option" adds the option that was picked: choosing `output` for a rule
+  added `home_output`.
+- Lists that are not set show their default, and adding an entry extends it
+  instead of replacing it.
+- Two messages failed with an error instead of being shown: an invalid name of
+  an environment variable, and an output mode set in a locked file.
 
 ## [1.0.1] - 2026-12-24
 

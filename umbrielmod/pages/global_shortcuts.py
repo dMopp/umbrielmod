@@ -24,14 +24,9 @@ from ..widgets import (
     mark_entry,
     update_diagnostics,
 )
-from .keybinds import KeyRecorder, keycaps
+from .keybinds import KeyRecorder, keycaps, mod_key
 
 SECTION = shortcuts.SECTION
-
-
-def _mod_key(ctx: AppContext) -> str:
-    value = ctx.cfg.effective(("general", "mod_key"))
-    return value if isinstance(value, str) and value else "Super"
 
 
 def _keybinds(ctx: AppContext) -> dict:
@@ -161,7 +156,7 @@ class GlobalShortcutsPage(Gtk.Box):
         if entry.override is not None:
             row.add_suffix(a11y.icon("document-edit-symbolic", _("Set in the configuration"), valign=Gtk.Align.CENTER))
         clashes = shortcuts.clashes(entry.override or "", entry.application, entry.id, keybinds=_keybinds(self.ctx),
-                                    configured=self.configured(), reported=self.reported, mod_key=_mod_key(self.ctx))
+                                    configured=self.configured(), reported=self.reported, mod_key=mod_key(self.ctx))
         if clashes:
             icon = a11y.icon("dialog-warning-symbolic", "\n".join(shortcuts.clash_text(c) for c in clashes),
                              valign=Gtk.Align.CENTER, css_classes=["error" if any(c.wins for c in clashes) else "warning"])
@@ -226,7 +221,7 @@ class ShortcutDialog(Adw.Dialog):
             current = reported.trigger or reported.candidate or ""
         self.chord = Adw.EntryRow(title=_("Key combination"), text=current)
         self.chord.connect("changed", lambda *_a: self._check())
-        self.recorder = KeyRecorder(self, self.chord, modifier_only=False)
+        self.recorder = KeyRecorder(self, self.chord, mod_key(ctx), modifier_only=False)
         g.add(self.chord)
         self.disable = Adw.SwitchRow(title=_("Disable this shortcut"),
                                      subtitle=_("Umbriel gives it no chord, whatever the application asks for"),
@@ -271,7 +266,7 @@ class ShortcutDialog(Adw.Dialog):
             lines.append((_("Enter a chord, or disable the shortcut"), True))
         else:
             for c in shortcuts.clashes(value, app, sid, keybinds=_keybinds(self.ctx), configured=self.page.configured(),
-                                       reported=self.page.reported, mod_key=_mod_key(self.ctx)):
+                                       reported=self.page.reported, mod_key=mod_key(self.ctx)):
                 lines.append((shortcuts.clash_text(c), c.wins))
         for text, bad in lines:
             row = Adw.ActionRow(title=esc(text), css_classes=["error" if bad else "warning"])

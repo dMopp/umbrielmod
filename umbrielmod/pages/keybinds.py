@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 
 from gi.repository import Adw, Gdk, GLib, Gtk
@@ -41,11 +42,28 @@ def split_combo(combo: str) -> tuple[list[str], str]:
     return mods, parts[-1]
 
 
-def normalize_combo(combo: str) -> str:
-    """Canonical form for conflict detection (modifier order/case-insensitive)."""
-    mods, key = split_combo(combo)
-    mods = sorted(set(mods), key=lambda m: (MOD_ORDER.index(m) if m in MOD_ORDER else 99, m))
-    return "+".join(mods + [key.lower()])
+def split_submap(combo: str) -> tuple[str, str]:
+    """("submap[resize],Mod+H") -> ("resize", "Mod+H"): the submap the bind applies in, "" for none.
+    The comma is optional (Umbriel's keybind_parse.cpp)."""
+    m = re.match(r"\s*submap\[([^\]]+)\],?\s*", combo)
+    return (m[1], combo[m.end():]) if m else ("", combo)
+
+
+def normalize_combo(combo: str, mod_key: str = "mod") -> str:
+    """Canonical form for conflict detection (modifier order/case-insensitive).
+    ``mod_key``: the modifier ``Mod`` stands for (``general.mod_key``)."""
+    submap, chord = split_submap(combo)
+    mods, key = split_combo(chord)
+    mod = MOD_ALIASES.get(mod_key.lower(), mod_key.lower())
+    mods = sorted({mod if m == "mod" else m for m in mods},
+                  key=lambda m: (MOD_ORDER.index(m) if m in MOD_ORDER else 99, m))
+    return (f"submap[{submap}]," if submap else "") + "+".join(mods + [key.lower()])
+
+
+def mod_key(ctx: AppContext) -> str:
+    """The modifier ``Mod`` stands for."""
+    value = ctx.cfg.effective(("general", "mod_key"))
+    return value if isinstance(value, str) and value else "super"
 
 
 def parse_bind(value) -> tuple[str, dict]:
@@ -57,6 +75,8 @@ def parse_bind(value) -> tuple[str, dict]:
 
 def compose_bind(action: str, opts: dict):
     extra = {k: v for k, v in opts.items() if OPTION_DEFAULTS.get(k, object()) != v}
+    if extra and not action:  # only on release, say
+        return extra
     if not extra:
         return action
     return {"action": action, **extra}
@@ -75,18 +95,16 @@ BindRef = tuple[str, str]  # (file label, key combination as written)
 
 
 def find_conflicts_in(sources: list[tuple[str, dict]],
-                      overridden: dict[BindRef, str] | None = None) -> dict[BindRef, list[BindRef]]:
+                      overridden: dict[BindRef, str] | None = None, mod: str = "mod") -> dict[BindRef, list[BindRef]]:
     """Conflicting binds across several files (``[(label, binds), ...]``, main file first).
 
     Binds in ``overridden`` (see ``overridden_binds``) do not apply, so they conflict with nothing."""
     overridden = overridden or {}
-    seen: dict[tuple, list[BindRef]] = defaultdict(list)
+    seen: dict[str, list[BindRef]] = defaultdict(list)
     for label, binds in sources:
-        for key, value in binds.items():
-            if (label, key) in overridden:
-                continue
-            _action, opts = parse_bind(value)
-            seen[(normalize_combo(key), opts.get("submap", ""))].append((label, key))
+        for key in binds:
+            if (label, key) not in overridden:
+                seen[normalize_combo(key, mod)].append((label, key))
     out = {}
     for refs in seen.values():
         if len(refs) > 1:
@@ -138,8 +156,9 @@ def overridden_binds(cfg) -> dict[BindRef, str]:
 
 def keycaps(combo: str) -> Gtk.Widget:
     box = Gtk.Box(spacing=3, valign=Gtk.Align.CENTER)
+    submap, combo = split_submap(combo)
     mods, key = split_combo(combo)
-    for part in [MOD_DISPLAY.get(m, m) for m in mods] + ([key] if key else []):
+    for part in ([submap] if submap else []) + [MOD_DISPLAY.get(m, m) for m in mods] + ([key] if key else []):
         lbl = Gtk.Label(label=part)
         lbl.add_css_class("keycap")
         box.append(lbl)
@@ -180,7 +199,7 @@ class KeybindsPage(Gtk.Box):
         files = {_label(cfg, f): f for f in cfg.files}
         sources = bind_sources(cfg)
         overridden = overridden_binds(cfg)
-        all_conflicts = find_conflicts_in(sources, overridden)
+        all_conflicts = find_conflicts_in(sources, overridden, mod_key(self.ctx))
         groups_of = {a.name: a.group for a in self.ctx.actions}
         desc_of = {a.name: a.description for a in self.ctx.actions}
         q = self.search.get_text().lower().strip()
@@ -311,11 +330,14 @@ class KeybindsPage(Gtk.Box):
 
 class KeyRecorder:
     """The record button of a key combination field: the next key combination pressed
-    in ``dialog`` is written into ``entry``. With ``modifier_only`` a lone Super press
-    records ``Mod`` (a modifier-only keybind); global shortcuts cannot use that."""
+    in ``dialog`` is written into ``entry``, after the submap it is for. The modifier ``mod``
+    (``general.mod_key``) is recorded as ``Mod``. With ``modifier_only`` pressing it alone
+    counts, too (a modifier-only keybind); global shortcuts cannot use that."""
 
-    def __init__(self, dialog: Adw.Dialog, entry: Adw.EntryRow, *, modifier_only: bool = True):
+    def __init__(self, dialog: Adw.Dialog, entry: Adw.EntryRow, mod: str = "super", *, modifier_only: bool = True):
         self.dialog, self.entry, self.modifier_only = dialog, entry, modifier_only
+        self.mod = MOD_ALIASES.get(mod.lower(), mod.lower())
+        self._prefix = ""
         self.title = entry.get_title()
         self.capturing = False
         self._lone_mod: str | None = None
@@ -341,7 +363,9 @@ class KeyRecorder:
             self.stop()
             return
         self.capturing = True
-        self.entry.set_text("")
+        submap, _chord = split_submap(self.entry.get_text())
+        self._prefix = f"submap[{submap}]," if submap else ""
+        self.entry.set_text(self._prefix)
         self.entry.set_title(_("Press the key combination…"))
         if (surface := self._surface()) is not None:
             surface.inhibit_system_shortcuts(None)
@@ -355,18 +379,11 @@ class KeyRecorder:
         if (surface := self._surface()) is not None:
             surface.restore_system_shortcuts()
 
-    @staticmethod
-    def mods(state) -> list[str]:
-        mods = []
-        if state & Gdk.ModifierType.SUPER_MASK:
-            mods.append("Mod")
-        if state & Gdk.ModifierType.CONTROL_MASK:
-            mods.append("Ctrl")
-        if state & Gdk.ModifierType.ALT_MASK:
-            mods.append("Alt")
-        if state & Gdk.ModifierType.SHIFT_MASK:
-            mods.append("Shift")
-        return mods
+    def mods(self, state) -> list[str]:
+        held = [name for name, mask in (("super", Gdk.ModifierType.SUPER_MASK), ("ctrl", Gdk.ModifierType.CONTROL_MASK),
+                                        ("alt", Gdk.ModifierType.ALT_MASK), ("shift", Gdk.ModifierType.SHIFT_MASK))
+                if state & mask]
+        return [MOD_DISPLAY[m] for m in sorted(("mod" if m == self.mod else m for m in held), key=MOD_ORDER.index)]
 
     def on_key(self, _ctl, keyval, _code, state):
         if not self.capturing:
@@ -380,14 +397,15 @@ class KeyRecorder:
             name = name.upper()
         else:
             name = name[:1].upper() + name[1:]
-        self.entry.set_text("+".join(self.mods(state) + [name]))
+        self.entry.set_text(self._prefix + "+".join(self.mods(state) + [name]))
         GLib.idle_add(lambda: self.stop() and False)
         return True
 
     def on_key_released(self, _ctl, keyval, _code, _state):
         if self.capturing and self._lone_mod and Gdk.keyval_name(keyval) == self._lone_mod:
-            if self.modifier_only and self._lone_mod.startswith("Super"):
-                self.entry.set_text("Mod")
+            name = self._lone_mod.rpartition("_")[0].lower()
+            if self.modifier_only and MOD_ALIASES.get(name, name) == self.mod:
+                self.entry.set_text(self._prefix + "Mod")
                 GLib.idle_add(lambda: self.stop() and False)
             self._lone_mod = None
         return False
@@ -424,7 +442,7 @@ class KeybindDialog(Adw.Dialog):
         g.set_header_suffix(doc_button(ctx, section_url("keybinds", "Special keys"), _("Key")))
         self.combo = Adw.EntryRow(title=_("Key combination"), text=key or "")
         self.combo.connect("changed", lambda *_: self._check_conflict())
-        self.recorder = KeyRecorder(self, self.combo)
+        self.recorder = KeyRecorder(self, self.combo, mod_key(ctx))
         self.record = self.recorder.button
         g.add(self.combo)
         if len(ctx.cfg.editable_files()) > 1:
@@ -443,10 +461,13 @@ class KeybindDialog(Adw.Dialog):
             from ..umbriel import Action
 
             self.actions.append(Action(name, "<arg>" if arg else "", OTHER, _("unknown action")))
-        labels = [f"{a.name}  —  {a.description}" for a in self.actions]
+        self.no_action = key is not None and not name  # only a release action or a submap: may stay so
+        if self.no_action:
+            self.actions.insert(0, None)
+        labels = [f"{a.name}  —  {a.description}" if a is not None else _("No action") for a in self.actions]
         self.action_row = Adw.ComboRow(title=_("Action"), model=Gtk.StringList.new(labels), enable_search=True)
         self.action_row.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
-        idx = next((i for i, a in enumerate(self.actions) if a.name == name), 0)
+        idx = next((i for i, a in enumerate(self.actions) if a is not None and a.name == name), 0)
         self.action_row.set_selected(idx)
         self.action_row.connect("notify::selected", lambda *_: self._sync_arg())
         g.add(self.action_row)
@@ -502,14 +523,15 @@ class KeybindDialog(Adw.Dialog):
 
     def _check_conflict(self):
         combo = self.combo.get_text().strip()
-        norm = normalize_combo(combo) if combo else ""
+        mod = mod_key(self.ctx)
+        norm = normalize_combo(combo, mod) if combo else ""
         cfg = self.ctx.cfg
         sources = bind_sources(cfg)
         target = self.tf or cfg.write_file(("keybinds", combo))
         here = _label(cfg, target)
         overridden = overridden_binds(cfg)
         others = [((label, k), v) for label, binds in sources for k, v in binds.items()
-                  if norm and normalize_combo(k) == norm and not (label == here and k == self.key)
+                  if norm and normalize_combo(k, mod) == norm and not (label == here and k == self.key)
                   and (label, k) not in overridden]
         if others:
             ref, value = others[0]
@@ -524,14 +546,14 @@ class KeybindDialog(Adw.Dialog):
     def _save(self):
         combo = self.combo.get_text().strip()
         a = self._current_action()
-        if not combo or a is None:
+        if not split_submap(combo)[1] or (a is None and not self.no_action):
             self.ctx.toast(_("Enter a key and an action"))
             return
-        arg = self.arg_row.get_text().strip() if a.takes_arg else ""
-        if a.arg_required and not arg:
+        arg = self.arg_row.get_text().strip() if a is not None and a.takes_arg else ""
+        if a is not None and a.arg_required and not arg:
             self.ctx.toast(_("The action {action} needs an argument {spec}").format(action=a.name, spec=a.arg))
             return
-        action = f"{a.name} {arg}" if arg else a.name
+        action = "" if a is None else f"{a.name} {arg}" if arg else a.name
         opts = {
             "repeat": self.repeat.get_active(),
             "allow_when_locked": self.locked.get_active(),
