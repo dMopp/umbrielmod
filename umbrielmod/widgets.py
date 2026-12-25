@@ -1165,7 +1165,7 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
 
 def _string_list_row(ctx: AppContext, b: OptionBinding, title: str, refresh) -> Adw.PreferencesRow:
     row = Adw.ExpanderRow(title=esc(title))
-    values = list(b.value([]) or [])
+    values = list(b.value() or [])  # the default while not set: the first edit starts from it
     on_override = (lambda: (override_in_main(ctx, b), refresh())) if b.foreign is not None else None
     hints = row_hints(ctx, b, on_override)
     first_line = [esc(", ".join(values)) if values else (esc(ctx.docs.describe(b.opt.path)) or _("empty"))]
@@ -1260,16 +1260,14 @@ def zero_value(opt: Option):
 
 def add_option_button(ctx: AppContext, options: list[Option], on_pick: Callable[[Option], None],
                       label: str | None = None) -> Gtk.MenuButton:
-    by_path = {o.path: o for o in options}
+    by_name = {o.path.split("[].", 1)[-1].split("<name>.", 1)[-1]: o for o in options}
 
     def items():
-        return [(o.path.split("[].", 1)[-1].split("<name>.", 1)[-1], ctx.docs.describe(o.path)) for o in options]
+        return [(name, ctx.docs.describe(o.path)) for name, o in by_name.items()]
 
     def pick(display: str):
-        for p, o in by_path.items():
-            if p.endswith(display):
-                on_pick(o)
-                return
+        if display in by_name:
+            on_pick(by_name[display])
 
     btn = SuggestButton(items, pick)
     btn.set_icon_name("")

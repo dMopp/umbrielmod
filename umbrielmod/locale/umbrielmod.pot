@@ -270,8 +270,8 @@ msgid "Split into files"
 msgstr ""
 
 #: umbrielmod/files_dialog.py:106
-#: umbrielmod/pages/global_shortcuts.py:196
-#: umbrielmod/pages/keybinds.py:410
+#: umbrielmod/pages/global_shortcuts.py:191
+#: umbrielmod/pages/keybinds.py:428
 #: umbrielmod/pages/permissions.py:147
 #: umbrielmod/pages/raw.py:301
 #: umbrielmod/pages/rules.py:64
@@ -422,139 +422,139 @@ msgstr ""
 msgid "({count}, Umbriel commit {commit})"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:59
+#: umbrielmod/pages/global_shortcuts.py:54
 msgid "Set the chord of a shortcut by application and shortcut ID"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:91
+#: umbrielmod/pages/global_shortcuts.py:86
 msgid "This Umbriel cannot list the shortcuts applications registered; the overrides in the configuration are shown."
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:51
+#: umbrielmod/pages/global_shortcuts.py:46
 #: umbrielmod/pages/permissions.py:31
 msgid "Ask Umbriel again"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:52
+#: umbrielmod/pages/global_shortcuts.py:47
 msgid "Application editor…"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:53
+#: umbrielmod/pages/global_shortcuts.py:48
 msgid "Open the portal's editor for approved shortcuts (umbriel global-shortcuts-configure)"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:62
+#: umbrielmod/pages/global_shortcuts.py:57
 #: umbrielmod/pages/permissions.py:74
 #: umbrielmod/window.py:75
 msgid "Global shortcuts"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:93
+#: umbrielmod/pages/global_shortcuts.py:88
 msgid "Umbriel did not say which shortcuts applications registered ({error}); the overrides in the configuration are shown."
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:129
+#: umbrielmod/pages/global_shortcuts.py:124
 msgid "Running"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:129
+#: umbrielmod/pages/global_shortcuts.py:124
 msgid "Not running – approval remembered"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:130
+#: umbrielmod/pages/global_shortcuts.py:125
 msgid "Not reported by Umbriel – only in the configuration"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:198
-#: umbrielmod/pages/keybinds.py:412
+#: umbrielmod/pages/global_shortcuts.py:193
+#: umbrielmod/pages/keybinds.py:430
 #: umbrielmod/pages/raw.py:303
 #: umbrielmod/pages/raw.py:45
 #: umbrielmod/pages/shaders.py:526
 msgid "Apply"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:207
+#: umbrielmod/pages/global_shortcuts.py:202
 msgid "Shortcut"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:208
+#: umbrielmod/pages/global_shortcuts.py:203
 msgid "Application ID"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:209
+#: umbrielmod/pages/global_shortcuts.py:204
 msgid "Shortcut ID"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:220
-#: umbrielmod/pages/global_shortcuts.py:223
+#: umbrielmod/pages/global_shortcuts.py:215
+#: umbrielmod/pages/global_shortcuts.py:218
 msgid "Chord"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:221
+#: umbrielmod/pages/global_shortcuts.py:216
 msgid "Same format as keybinds, e.g. Mod+Shift+M. Mouse buttons, the wheel, modifiers alone and submaps cannot be used."
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:227
-#: umbrielmod/pages/keybinds.py:425
+#: umbrielmod/pages/global_shortcuts.py:222
+#: umbrielmod/pages/keybinds.py:443
 msgid "Key combination"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:231
+#: umbrielmod/pages/global_shortcuts.py:226
 msgid "Disable this shortcut"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:232
+#: umbrielmod/pages/global_shortcuts.py:227
 msgid "Umbriel gives it no chord, whatever the application asks for"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:244
+#: umbrielmod/pages/global_shortcuts.py:239
 msgid "The application's own chord applies again"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:49
+#: umbrielmod/pages/global_shortcuts.py:44
 msgid "Chords for the shortcuts applications register through Umbriel."
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:58
-#: umbrielmod/pages/keybinds.py:162
+#: umbrielmod/pages/global_shortcuts.py:53
+#: umbrielmod/pages/keybinds.py:181
 #: umbrielmod/pages/schema_page.py:317
 msgid "New"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:150
+#: umbrielmod/pages/global_shortcuts.py:145
 msgid "Disabled"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:162
+#: umbrielmod/pages/global_shortcuts.py:157
 msgid "Set in the configuration"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:188
+#: umbrielmod/pages/global_shortcuts.py:183
 msgid "Global shortcut"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:188
+#: umbrielmod/pages/global_shortcuts.py:183
 msgid "New global shortcut"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:242
+#: umbrielmod/pages/global_shortcuts.py:237
 msgid "Remove override"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:131
+#: umbrielmod/pages/global_shortcuts.py:126
 #: umbrielmod/pages/permissions.py:92
 msgid "(no application ID)"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:180
+#: umbrielmod/pages/global_shortcuts.py:175
 msgid "The editor did not open: {error}"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:271
+#: umbrielmod/pages/global_shortcuts.py:266
 msgid "Enter a chord, or disable the shortcut"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:278
+#: umbrielmod/pages/global_shortcuts.py:273
 #: umbrielmod/pages/raw.py:448
 #: umbrielmod/pages/raw.py:368
 #: umbrielmod/widgets.py:785
@@ -562,8 +562,8 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:278
-#: umbrielmod/pages/keybinds.py:210
+#: umbrielmod/pages/global_shortcuts.py:273
+#: umbrielmod/pages/keybinds.py:229
 #: umbrielmod/pages/raw.py:448
 #: umbrielmod/pages/shaders.py:485
 #: umbrielmod/widgets.py:785
@@ -571,245 +571,249 @@ msgstr ""
 msgid "Warning"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:113
+#: umbrielmod/pages/global_shortcuts.py:108
 msgid "No global shortcuts yet"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:114
+#: umbrielmod/pages/global_shortcuts.py:109
 msgid "Applications register them when they start; approve them in Umbriel's prompt. With “New” a chord can be set for a shortcut ID in advance."
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:144
+#: umbrielmod/pages/global_shortcuts.py:139
 msgid "set in {file}"
 msgstr ""
 
-#: umbrielmod/pages/global_shortcuts.py:216
+#: umbrielmod/pages/global_shortcuts.py:211
 msgid "No chord yet"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:28
+#: umbrielmod/pages/keybinds.py:29
 msgid "Other"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:30
+#: umbrielmod/pages/keybinds.py:31
 msgid "Apps"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:30
+#: umbrielmod/pages/keybinds.py:31
 msgid "Screencasting"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:30
+#: umbrielmod/pages/keybinds.py:31
 msgid "Focus"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:30
+#: umbrielmod/pages/keybinds.py:31
 msgid "Move & size"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:30
+#: umbrielmod/pages/keybinds.py:31
 msgid "Windows"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:30
+#: umbrielmod/pages/keybinds.py:31
 #: umbrielmod/pages/shaders.py:43
 msgid "Scratchpad"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:30
+#: umbrielmod/pages/keybinds.py:31
 #: umbrielmod/pages/schema_page.py:42
 #: umbrielmod/window.py:78
 msgid "Workspaces"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:30
+#: umbrielmod/pages/keybinds.py:31
 #: umbrielmod/pages/schema_page.py:44
 #: umbrielmod/pages/shaders.py:42
 msgid "Overview"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:30
+#: umbrielmod/pages/keybinds.py:31
 msgid "System"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:158
+#: umbrielmod/pages/keybinds.py:177
 msgid "Show conflicts only"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:323
+#: umbrielmod/pages/keybinds.py:345
 msgid "Record the next key combination"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:345
+#: umbrielmod/pages/keybinds.py:369
 msgid "Press the key combination…"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:464
+#: umbrielmod/pages/keybinds.py:485
 msgid "Cooldown (ms)"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:154
+#: umbrielmod/pages/keybinds.py:173
 msgid "Search keys or actions…"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:165
+#: umbrielmod/pages/keybinds.py:184
 #: umbrielmod/window.py:73
 msgid "Keybinds"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:281
+#: umbrielmod/pages/keybinds.py:300
 msgid "no repeat"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:283
+#: umbrielmod/pages/keybinds.py:302
 msgid "also when locked"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:285
+#: umbrielmod/pages/keybinds.py:304
 msgid "despite inhibit"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:422
-#: umbrielmod/pages/keybinds.py:424
+#: umbrielmod/pages/keybinds.py:440
+#: umbrielmod/pages/keybinds.py:442
 msgid "Key"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:423
+#: umbrielmod/pages/keybinds.py:441
 msgid "Same format as the config, e.g. Mod+Shift+Q, XF86AudioMute, Mod+WheelDown."
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:439
-#: umbrielmod/pages/keybinds.py:440
-#: umbrielmod/pages/keybinds.py:447
+#: umbrielmod/pages/keybinds.py:457
+#: umbrielmod/pages/keybinds.py:458
+#: umbrielmod/pages/keybinds.py:468
 msgid "Action"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:453
+#: umbrielmod/pages/keybinds.py:467
+msgid "No action"
+msgstr ""
+
+#: umbrielmod/pages/keybinds.py:474
 msgid "Argument"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:458
+#: umbrielmod/pages/keybinds.py:479
 msgid "Options"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:459
+#: umbrielmod/pages/keybinds.py:480
 msgid "Repeat while held"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:460
+#: umbrielmod/pages/keybinds.py:481
 msgid "Also on the lock screen"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:461
+#: umbrielmod/pages/keybinds.py:482
 msgid "Also while shortcuts are inhibited"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:466
+#: umbrielmod/pages/keybinds.py:487
 msgid "Submap"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:520
+#: umbrielmod/pages/keybinds.py:542
 msgid "Replaces {key} → {action}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:520
+#: umbrielmod/pages/keybinds.py:542
 msgid "Already used: {key} → {action}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:528
+#: umbrielmod/pages/keybinds.py:550
 msgid "Enter a key and an action"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:276
+#: umbrielmod/pages/keybinds.py:295
 msgid "Run: {command}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:399
+#: umbrielmod/pages/keybinds.py:417
 msgid "Edit keybind"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:399
+#: umbrielmod/pages/keybinds.py:417
 msgid "New keybind"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:445
+#: umbrielmod/pages/keybinds.py:463
 msgid "unknown action"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:476
+#: umbrielmod/pages/keybinds.py:497
 msgid "Delete keybind"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:208
+#: umbrielmod/pages/keybinds.py:227
 msgid "Same key with the same modifiers (order and spelling do not matter), also across included files."
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:260
+#: umbrielmod/pages/keybinds.py:279
 msgid "No keybinds found"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:287
+#: umbrielmod/pages/keybinds.py:306
 msgid "cooldown {ms} ms"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:289
+#: umbrielmod/pages/keybinds.py:308
 msgid "submap {name}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:291
+#: umbrielmod/pages/keybinds.py:310
 msgid "on release: {action}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:296
-#: umbrielmod/pages/keybinds.py:240
+#: umbrielmod/pages/keybinds.py:315
+#: umbrielmod/pages/keybinds.py:259
 #: umbrielmod/widgets.py:415
 msgid "Overridden by {file}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:303
-#: umbrielmod/pages/keybinds.py:242
+#: umbrielmod/pages/keybinds.py:322
+#: umbrielmod/pages/keybinds.py:261
 msgid "Conflicts with: {keys}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:432
+#: umbrielmod/pages/keybinds.py:450
 msgid "Saved in"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:532
+#: umbrielmod/pages/keybinds.py:554
 msgid "The action {action} needs an argument {spec}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:546
+#: umbrielmod/pages/keybinds.py:568
 msgid "{key} already exists – edit it there or delete it first"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:550
+#: umbrielmod/pages/keybinds.py:572
 msgid "{key} is already set in {file}, which Umbriel applies later"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:207
+#: umbrielmod/pages/keybinds.py:226
 msgid "{n} key combinations conflict"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:244
+#: umbrielmod/pages/keybinds.py:263
 msgid "Conflict"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:250
-#: umbrielmod/pages/keybinds.py:251
+#: umbrielmod/pages/keybinds.py:269
+#: umbrielmod/pages/keybinds.py:270
 #: umbrielmod/pages/schema_page.py:118
 msgid "Read-only"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:500
+#: umbrielmod/pages/keybinds.py:521
 msgid "Argument {spec}"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:501
+#: umbrielmod/pages/keybinds.py:522
 msgid "(optional)"
 msgstr ""
 
-#: umbrielmod/pages/keybinds.py:249
+#: umbrielmod/pages/keybinds.py:268
 msgid "From {file}"
 msgstr ""
 
@@ -829,15 +833,15 @@ msgstr ""
 msgid "No output selected. Tab selects an output, the arrow keys move it."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:405
+#: umbrielmod/pages/outputs.py:407
 msgid "Positions updated – not saved yet"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:479
+#: umbrielmod/pages/outputs.py:481
 msgid "Revert"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:480
+#: umbrielmod/pages/outputs.py:482
 msgid "Keep changes"
 msgstr ""
 
@@ -845,11 +849,11 @@ msgstr ""
 msgid "Arrangement"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:478
+#: umbrielmod/pages/outputs.py:480
 msgid "Keep these display settings?"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:524
+#: umbrielmod/pages/outputs.py:526
 msgid "Display settings kept"
 msgstr ""
 
@@ -865,23 +869,23 @@ msgstr ""
 msgid "Not connected – settings are kept."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:371
+#: umbrielmod/pages/outputs.py:373
 msgid "Automatic (preferred mode)"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:376
+#: umbrielmod/pages/outputs.py:378
 msgid "Mode"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:377
+#: umbrielmod/pages/outputs.py:379
 msgid "Resolution and refresh rate"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:552
+#: umbrielmod/pages/outputs.py:554
 msgid "Previous display settings restored"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:553
+#: umbrielmod/pages/outputs.py:555
 msgid "Previous display settings restored, but not saved"
 msgstr ""
 
@@ -893,11 +897,11 @@ msgstr ""
 msgid "Drag to move; edges snap together. Positions are logical pixels (after scaling)."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:375
+#: umbrielmod/pages/outputs.py:377
 msgid "{mode} (from config)"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:493
+#: umbrielmod/pages/outputs.py:495
 msgid "Umbriel applied the new display settings. If the screen does not look right, just wait: the previous settings return in {seconds} s."
 msgstr ""
 
@@ -905,7 +909,7 @@ msgstr ""
 msgid "With the keyboard: Tab selects an output, the arrow keys move it by {step} pixels (with Shift by {big})."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:389
+#: umbrielmod/pages/outputs.py:391
 #: umbrielmod/pages/shaders.py:673
 #: umbrielmod/widgets.py:411
 msgid "Set in {file}"
@@ -3384,8 +3388,8 @@ msgstr ""
 msgid "Reset to default (removes the key)"
 msgstr ""
 
-#: umbrielmod/widgets.py:1277
-#: umbrielmod/widgets.py:1276
+#: umbrielmod/widgets.py:1275
+#: umbrielmod/widgets.py:1274
 msgid "Add option"
 msgstr ""
 

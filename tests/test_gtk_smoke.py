@@ -71,7 +71,7 @@ def broadway(tmp_path_factory):
 
 
 @pytest.mark.parametrize("check", ["raw_pending", "raw_file_switch", "raw_discard", "main_window", "broken_start",
-                                   "restart_hint", "outputs_confirm", "outputs_close", "outputs_undo",
+                                   "restart_hint", "outputs_confirm", "outputs_close", "keybind_values", "option_values", "outputs_undo",
                                    "outputs_profile", "rules_from_open", "update_hint",
                                    "diagnostics", "rowless_diagnostics", "raw_sourceview", "raw_fallback",
                                    "runtime_overrides", "diff_dialog", "global_search", "test_drive", "test_drive_source",

@@ -323,8 +323,8 @@ class Mode:
     current: bool = False
 
     def config_string(self) -> str:
-        hz = round(self.refresh)
-        return f"{self.width}x{self.height}@{hz}"
+        # exact: Umbriel takes the closest mode, so "@60" for 59.94 Hz would pick another one
+        return f"{self.width}x{self.height}@{f'{self.refresh:.3f}'.rstrip('0').rstrip('.')}"
 
     def label(self) -> str:
         from .i18n import _
@@ -332,6 +332,17 @@ class Mode:
         tags = [t for t, on in ((_("current"), self.current), (_("preferred"), self.preferred)) if on]
         extra = f"  ({', '.join(tags)})" if tags else ""
         return f"{self.width}×{self.height} @ {self.refresh:.3f} Hz{extra}"
+
+
+def configured_mode(modes: list[Mode], text: str) -> Mode | None:
+    """The mode Umbriel uses for ``mode = "1920x1080@60"``: the closest refresh rate of that size.
+    None when none is within 1 Hz, or without a refresh rate."""
+    m = re.fullmatch(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)", text.strip())
+    if m is None:
+        return None
+    width, height, hz = int(m[1]), int(m[2]), float(m[3])
+    same = [mode for mode in modes if (mode.width, mode.height) == (width, height) and abs(mode.refresh - hz) < 1]
+    return min(same, key=lambda mode: abs(mode.refresh - hz), default=None)
 
 
 @dataclass

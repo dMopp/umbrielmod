@@ -366,6 +366,8 @@ class OutputsPage(Adw.PreferencesPage):
     def _mode_row(self, out: umbriel.Output, key: str) -> Adw.ComboRow:
         path = ("output", key, "mode")
         current = self.ctx.cfg.effective(path)
+        if isinstance(current, str) and (mode := umbriel.configured_mode(out.modes, current)) is not None:
+            current = mode.config_string()  # "@60" in the file may mean the 59.94 Hz mode
         keywords = list(umbriel.mode_keywords()) if out.modes else []  # nothing to pick from without modes
         values = [None] + keywords + [m.config_string() for m in out.modes]
         labels = ([_("Automatic (preferred mode)")] + [mode_keyword_label(w) for w in keywords]
@@ -379,7 +381,7 @@ class OutputsPage(Adw.PreferencesPage):
         row.set_subtitle_lines(2)
         row.set_selected(values.index(current) if current in values else 0)
 
-        def changed(*_):
+        def changed(*_args):  # not *_: that would hide the gettext _
             v = values[row.get_selected()]
             tf = self.ctx.cfg.write_file(path)
             if v is None:
