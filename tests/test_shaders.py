@@ -150,3 +150,67 @@ def test_sync_repo_returns_git_errors(tmp_path, monkeypatch):
     monkeypatch.setattr(shaders, "REPO_URL", f"file://{tmp_path}/missing")
     ok, msg = shaders.sync_repo(tmp_path / "cache" / "repo", lambda f: None)
     assert not ok and "missing" in msg and not (tmp_path / "cache" / "repo").exists()
+
+
+def test_a_test_build_has_its_own_effects(env: Path, tmp_path):
+    """"Edit for this build": its configuration is a copy; the effects of the real one stay as they are."""
+    eff = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    shaders.install_files(eff)
+    real = shaders.install_root() / "border/vine/shader.glsl"
+    real.write_text("// tuned\n")
+    copy = tmp_path / "builds" / "pr-1" / "config" / "config.toml"
+    copy.parent.mkdir(parents=True)
+    copy.write_text("[general]\n")
+    cfg = cfgmod.Config(copy, test_build=True)
+    assert not shaders.is_installed(eff, cfg) and shaders.installed(cfg) == []
+
+    shaders.install_files(eff, cfg)
+    shaders.add_include(cfg, eff)
+    assert cfg.main.get(("include", "files")) == ["shaders/community/border/vine/effect.toml"]
+    assert shaders.is_included(cfg, eff) and shaders.is_installed(eff, cfg)
+    assert (copy.parent / "shaders/community/border/vine/shader.glsl").read_text() == GLSL
+
+    shaders.remove_include(cfg, eff)
+    shaders.remove_files(eff, cfg)
+    assert not (copy.parent / "shaders/community/border").exists()
+    assert real.read_text() == "// tuned\n"
+
+
+def test_update_keeps_changed_preset_settings(env: Path):
+    eff = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    installed = shaders.install_files(eff)[0] / "effect.toml"
+    tf = cfgmod.TomlFile(installed)
+    tf.set(("effects", "preset", "vine", "padding"), 20)
+    tf.set(("effects", "preset", "vine", "light"), {"spread": 40})
+    installed.write_text(tf.as_string())
+    source = env / "border/vine/effect.toml"
+    source.write_text(source.read_text() + "speed = 2.0\n")  # the new version
+
+    shaders.install_files(eff)
+    preset = cfgmod.TomlFile(installed).get(("effects", "preset", "vine"))
+    assert preset["padding"] == 20 and preset["light"] == {"spread": 40}  # the user's
+    assert preset["speed"] == 2.0  # the update's
+
+    shaders.install_files(eff)  # and again
+    assert cfgmod.TomlFile(installed).get(("effects", "preset", "vine", "padding")) == 20
+
+
+def test_update_takes_new_values_the_user_did_not_change(env: Path):
+    eff = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    installed = shaders.install_files(eff)[0] / "effect.toml"
+    source = env / "border/vine/effect.toml"
+    source.write_text(source.read_text().replace("padding = 8", "padding = 12"))
+    shaders.install_files(eff)
+    assert installed.read_text() == source.read_text()
+    assert not installed.with_name("effect.toml.local").exists()
+
+
+def test_update_backs_up_an_effect_installed_before_originals_were_kept(env: Path):
+    """Without the original nobody can tell the user's values from old upstream ones."""
+    eff = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    installed = shaders.install_files(eff)[0] / "effect.toml"
+    installed.with_name("effect.toml.orig").unlink(missing_ok=True)
+    tuned = installed.read_text().replace("padding = 8", "padding = 20")
+    installed.write_text(tuned)
+    shaders.install_files(eff)
+    assert installed.with_name("effect.toml.local").read_text() == tuned

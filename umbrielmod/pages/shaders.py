@@ -141,7 +141,7 @@ class ShadersPage(Gtk.Box):
         self.stack.set_vexpand(True)
         self._root = box
         self.nav.add(Adw.NavigationPage(title=_("Effects & shaders"), tag="root", child=box))
-        if not shaders.installed():
+        if not shaders.installed(ctx.cfg):
             self.stack.set_visible_child_name("catalog")
         self._update_problems()
 
@@ -199,13 +199,13 @@ class ShadersPage(Gtk.Box):
         self._confirm_unsaved(lambda: self._install(effect, activate))
 
     def _install(self, effect: shaders.Effect, activate: bool):
-        was_installed = shaders.is_installed(effect)
+        was_installed = shaders.is_installed(effect, self.ctx.cfg)
         try:
-            shaders.install_files(effect)
+            shaders.install_files(effect, self.ctx.cfg)
         except OSError as exc:
             self.window.error_dialog(_("Installation failed"), str(exc))
             return
-        installed = shaders.load_effect(shaders.install_root(), shaders.installed_dir(effect))
+        installed = shaders.installed_effect(effect, self.ctx.cfg)
         files = [self.ctx.cfg.main]
         if activate:
             files += [self.ctx.cfg.write_file(path) for path, _value in shaders.activation_changes(effect)]
@@ -226,7 +226,7 @@ class ShadersPage(Gtk.Box):
                 self.ctx.changed()
                 if not was_installed:  # nothing refers to the files: do not leave them behind
                     try:
-                        shaders.remove_files(installed)
+                        shaders.remove_files(installed, self.ctx.cfg)
                     except OSError:
                         pass
             self.window.refresh_all()
@@ -234,10 +234,10 @@ class ShadersPage(Gtk.Box):
         self.window.save(saved)
 
     def uninstall(self, effect: shaders.Effect):
-        installed = shaders.load_effect(shaders.install_root(), shaders.installed_dir(effect))
+        installed = shaders.installed_effect(effect, self.ctx.cfg)
         names = set(installed.presets)
         refs = shaders.references(self.ctx.cfg, names)
-        body = _("The files in {dir} will be deleted.").format(dir=shaders.installed_dir(effect))
+        body = _("The files in {dir} will be deleted.").format(dir=shaders.installed_dir(effect, self.ctx.cfg))
         if refs:
             body += "\n\n" + _("These selections will be removed:") + "\n" + "\n".join("• " + ".".join(map(str, r)) for r in refs)
         if self.ctx.cfg.dirty:
@@ -258,7 +258,7 @@ class ShadersPage(Gtk.Box):
         def saved(ok: bool) -> None:  # after any question saving asks
             if ok:
                 try:
-                    shaders.remove_files(installed)
+                    shaders.remove_files(installed, self.ctx.cfg)
                     self.ctx.toast(_("{name} removed").format(name=effect.title))
                 except OSError as exc:
                     self.ctx.toast(_("Error: {message}").format(message=exc))
@@ -339,7 +339,7 @@ class CatalogView(Gtk.Box):
         top = Gtk.Box(spacing=6)
         title = Gtk.Label(label=eff.title, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, css_classes=["heading"])
         top.append(title)
-        if shaders.is_installed(eff):
+        if shaders.is_installed(eff, self.page.ctx.cfg):
             top.append(a11y.icon("emblem-ok-symbolic", _("Installed")))
         box.append(top)
         badge = Gtk.Label(label=kind_label(eff.kind), xalign=0, halign=Gtk.Align.START,
@@ -404,8 +404,8 @@ class DetailPage(Adw.NavigationPage):
 
     def _preview_effect(self) -> shaders.Effect:
         """Prefer the installed copy (it may be tuned), else the catalogue files."""
-        if shaders.is_installed(self.effect):
-            return shaders.load_effect(shaders.install_root(), shaders.installed_dir(self.effect))
+        if shaders.is_installed(self.effect, self.page.ctx.cfg):
+            return shaders.installed_effect(self.effect, self.page.ctx.cfg)
         return self.effect
 
     def refresh(self):
@@ -445,7 +445,7 @@ class DetailPage(Adw.NavigationPage):
         self._push(head)
 
         info = Adw.PreferencesGroup(title=esc(eff.title), description=esc(eff.summary))
-        installed = shaders.is_installed(eff)
+        installed = shaders.is_installed(eff, ctx.cfg)
         btns = self._action_box
         if installed:
             upd = Gtk.Button(label=_("Update"), css_classes=["pill"])
@@ -474,7 +474,7 @@ class DetailPage(Adw.NavigationPage):
         row(_("Preset names"), ", ".join(eff.presets) or "—")
         if eff.companions():
             row(_("Companion effects (installed too)"), ", ".join(str(Path(c).name) for c in eff.companions()))
-        row(_("Install location"), str(shaders.installed_dir(eff)))
+        row(_("Install location"), str(shaders.installed_dir(eff, ctx.cfg)))
         lic = [p.name for p in eff.license_files]
         if lic:
             row(_("Licence"), ", ".join(lic))
@@ -491,7 +491,7 @@ class DetailPage(Adw.NavigationPage):
             for name in eff.presets:
                 cfg_row = Adw.ActionRow(title=esc(_("Configure preset “{name}”").format(name=name)), activatable=True)
                 cfg_row.add_suffix(a11y.icon("go-next-symbolic"))
-                inst_eff = shaders.load_effect(shaders.install_root(), shaders.installed_dir(eff))
+                inst_eff = shaders.installed_effect(eff, ctx.cfg)
                 tf = ctx.cfg.file_for(inst_eff.effect_toml)
                 if tf is None:
                     cfg_row.set_sensitive(False)
@@ -548,7 +548,7 @@ class InstalledView(Adw.PreferencesPage):
             self.remove(g)
         self._groups = []
         ctx = self.page.ctx
-        installed = shaders.installed()
+        installed = shaders.installed(ctx.cfg)
         catalog = {str(e.rel): e for e in shaders.catalog()}
         by_kind: dict[str, list] = {}
         for eff in installed:

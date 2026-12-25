@@ -309,6 +309,25 @@ def test_installer_verifies_the_tag_before_switching(release, signed):
         assert sgit("rev-parse", "HEAD", cwd=app) == before
 
 
+def test_installing_over_a_data_directory_keeps_what_the_user_made(release):
+    """Profiles and test builds of a packaged UmbrielMod lie where the installer puts its checkout."""
+    data = release.tmp / "data-home"
+    app = data / "umbrielmod"
+    kept = [app / "profiles" / "mine" / "profile.toml", app / "builds" / "pr-1" / "build.json", app / "locale" / "de.po"]
+    for f in kept:
+        f.parent.mkdir(parents=True)
+        f.write_text("mine")
+    (app / "left-over").write_text("of an installation that failed")
+    env = dict(os.environ, **CLEAN_GIT, HOME=str(release.tmp / "home"), XDG_DATA_HOME=str(data),
+               UMBRIELMOD_REPO=f"file://{release.remote}")
+    proc = subprocess.run(["bash", str(Path(updater.ROOT) / "install.sh"), "--install", "--skip-deps",
+                           "--version", "0.1.0"], env=env, capture_output=True, text=True, timeout=120)
+    assert "Cloned to" in proc.stdout, proc.stdout + proc.stderr
+    assert [f.read_text() for f in kept] == ["mine"] * 3
+    assert (app / ".git").is_dir() and (app / "install.sh").is_file()
+    assert not (app / "left-over").exists() and not (data / "umbrielmod.new").exists()
+
+
 @pytest.mark.gtk
 def test_banner_names_the_version_like_the_installed_summary(tmp_path):
     """"Update v0.6.2 available" and "updated (v0.6.2)" use the same spelling."""

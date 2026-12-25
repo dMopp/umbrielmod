@@ -10,6 +10,31 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Security
+
+- Community effects whose `effect.toml` UmbrielMod cannot read are refused.
+  Before, such a file passed the check for settings an effect must not have
+  (autostart, key bindings), although Umbriel may still read it, for example
+  when it starts with a byte order mark.
+
+### Fixed
+
+- `install.sh`: uninstalling, and installing over the data directory of a
+  packaged UmbrielMod, deleted the saved profiles and the builds of the Test
+  Drive. Both are kept now, like your own translations.
+- Display settings: when nobody answers "Keep these display settings?", the
+  previous settings are saved without showing the changes first. That dialog is
+  on by default and waited for an answer on a screen that may be black.
+- Installing, updating or uninstalling a community effect while editing for a
+  test build changed the effects of the real configuration. A test build has its
+  own now, next to its copy of the configuration.
+- Updating a community effect keeps the preset settings you changed (padding,
+  speed, palette, light …). An edited `effect.toml` is also kept as
+  `effect.toml.local`.
+- Renaming a key binding or environment variable removed it, and adding one
+  failed, when the table is split over the file (`[keybinds]`, another section,
+  then `[keybinds."Mod+P"]`) or written as `environment.NAME` at the top level.
+
 ## [1.0.1] - 2026-12-24
 
 ### Fixed

@@ -94,7 +94,7 @@ class App(Adw.Application):
         except umbriel.UmbrielError as exc:
             self._fatal(_("Could not read the Umbriel schema:\n{error}\n\nIs `umbriel` installed and on PATH?").format(error=exc))
             return
-        cfg = Config(config_path)
+        cfg = Config(config_path, test_build=build is not None)
         ctx = AppContext(cfg, schema, Docs.load(schema.revision))
         if build is not None:
             ctx.build = build

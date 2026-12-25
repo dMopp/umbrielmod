@@ -89,13 +89,19 @@ ask() {
 
 # ----------------------------------------------------------------------------- uninstall
 
+# UmbrielMod keeps what you made next to the program: your translations
+# (locale), saved profiles and the builds of the Test Drive. Removes the rest
+# of $APP_DIR; what is yours never moves, so nothing can go wrong with it.
+remove_program() {
+  [[ -d "$APP_DIR" ]] || return 0
+  find "$APP_DIR/" -mindepth 1 -maxdepth 1 ! -name locale ! -name profiles ! -name builds -exec rm -rf {} +
+}
+
 uninstall() {
   step "Removing UmbrielMod"
-  if [[ -d "$APP_DIR/locale" ]]; then # your own translations
-    find "$APP_DIR" -mindepth 1 -maxdepth 1 ! -name locale -exec rm -rf {} +
-    info "Kept your translations in $APP_DIR/locale"
-  else
-    rm -rf "$APP_DIR"
+  remove_program
+  if [[ -d "$APP_DIR" ]] && ! rmdir "$APP_DIR" 2>/dev/null; then
+    info "Kept your profiles, test builds and translations in $APP_DIR (delete it if you do not need them)"
   fi
   rm -f "$BIN_DIR/umbrielmod" "$DESKTOP_DIR/io.github.umbrielmod.desktop" "$ICON_DIR/io.github.umbrielmod.svg" \
     "$PREFIX/metainfo/io.github.umbrielmod.metainfo.xml"
@@ -311,14 +317,15 @@ if [[ -d "$APP_DIR/.git" ]]; then
   fi
   success "Updated $APP_DIR"
 else
-  # Clone next to it: a failed download leaves what is there, and only your
-  # own translations (see the README) survive from an earlier directory.
+  # Clone next to it: a failed download leaves what is there, and only what
+  # you made (see remove_program) survives from an earlier directory.
   mkdir -p "$(dirname "$APP_DIR")"
   rm -rf "$APP_DIR.new"
   git clone --depth 1 --branch "$REF" "$REPO_URL" "$APP_DIR.new"
-  if [[ -d "$APP_DIR/locale" ]]; then mv "$APP_DIR/locale" "$APP_DIR.new/locale"; fi
-  rm -rf "$APP_DIR"
-  mv "$APP_DIR.new" "$APP_DIR"
+  remove_program
+  mkdir -p "$APP_DIR"
+  find "$APP_DIR.new" -mindepth 1 -maxdepth 1 -exec mv -t "$APP_DIR" {} +
+  rmdir "$APP_DIR.new"
   success "Cloned to $APP_DIR"
 fi
 

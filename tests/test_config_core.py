@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -568,3 +569,57 @@ def test_new_key_can_be_deleted_before_saving(tmp_path):
     tf.set(("keybinds", "Mod+Z"), "b")
     tf.delete(("keybinds", "Mod+Z"))
     assert tf.get(("keybinds",)) == {"Mod+Y": "a"}
+
+
+SPLIT_BINDS = """\
+[keybinds]
+"Mod+Return" = "spawn kitty" # terminal
+"Mod+Q" = "window-close"
+
+[layout]
+gap = 4
+
+[keybinds."Mod+P"]
+action = "x"
+"""
+
+
+def load_text(tmp_path, text):
+    p = tmp_path / "config.toml"
+    p.write_text(text)
+    return config.TomlFile(p)
+
+
+@pytest.mark.parametrize("old, new", [("Mod+Return", "Mod+T"), ("Mod+P", "Mod+O")])
+def test_rename_in_a_table_split_over_the_file(tmp_path, old, new):
+    f = load_text(tmp_path, SPLIT_BINDS)
+    before = dict(f.get(("keybinds",)))
+    f.rename(("keybinds", old), new)
+    after = tomllib.loads(f.as_string())
+    assert after["keybinds"] == {new if k == old else k: v for k, v in before.items()}
+    assert after["layout"] == {"gap": 4}
+    assert ("# terminal" in f.as_string()) and "gap = 4" in f.as_string()
+
+
+def test_rename_with_a_new_value_in_a_split_table(tmp_path):
+    f = load_text(tmp_path, SPLIT_BINDS)
+    f.rename(("keybinds", "Mod+Return"), "Mod+T", {"action": "spawn foot", "repeat": False})
+    f.rename(("keybinds", "Mod+P"), "Mod+O", "y")
+    assert tomllib.loads(f.as_string())["keybinds"] == {
+        "Mod+T": {"action": "spawn foot", "repeat": False}, "Mod+Q": "window-close", "Mod+O": "y"}
+
+
+def test_new_key_in_a_split_table(tmp_path, capsys):
+    f = load_text(tmp_path, SPLIT_BINDS)
+    f.set(("keybinds", "Mod+N"), "new")
+    f.set(("keybinds", "Mod+M"), {"action": "table"})
+    binds = tomllib.loads(f.as_string())["keybinds"]
+    assert binds["Mod+N"] == "new" and binds["Mod+M"] == {"action": "table"} and len(binds) == 5
+    assert capsys.readouterr().err == ""  # nothing is missing in tomlkit
+
+
+def test_dotted_keys_at_the_top_level(tmp_path):
+    f = load_text(tmp_path, 'environment.A = "1" # keep\nenvironment.B = "2"\n\n[layout]\ngap = 4\n')
+    f.set(("environment", "C"), "3")
+    f.rename(("environment", "A"), "Z")
+    assert tomllib.loads(f.as_string()) == {"environment": {"B": "2", "C": "3", "Z": "1"}, "layout": {"gap": 4}}

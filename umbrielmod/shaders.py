@@ -64,8 +64,12 @@ def cache_repo_dir() -> Path:
     return paths.cache_home() / "umbrielmod" / "community-umbriel-shaders"
 
 
-def install_root() -> Path:
-    return cfgmod.config_dir() / "shaders" / "community"
+def install_root(cfg: cfgmod.Config | None = None) -> Path:
+    """Where community effects are installed: in the user's config directory, but
+    for a test build next to its copy of the configuration (``cfg``), which has
+    its own copy of them; the user's own are not touched while editing it."""
+    base = cfg.dir if cfg is not None and cfg.test_build else cfgmod.config_dir()
+    return base / "shaders" / "community"
 
 
 # --------------------------------------------------------------------------- repository
@@ -396,7 +400,11 @@ def unsafe_reason(effect: Effect, _seen: set[Path] | None = None) -> str:
         return "effect.toml is outside the collection"
     if effect.dir.is_symlink() or effect.effect_toml.is_symlink() or not effect.dir.resolve().is_relative_to(root):
         return "effect directory or effect.toml is a symlink"
-    extra = set(_read_toml(effect.effect_toml)) - EFFECT_TABLES
+    try:
+        tables = tomlkit.parse(effect.effect_toml.read_text(encoding="utf-8"))
+    except Exception as exc:  # Umbriel may still read it (a BOM, say): not checked is not safe
+        return f"effect.toml cannot be read: {exc}"
+    extra = set(tables) - EFFECT_TABLES
     if extra:
         return f"effect.toml sets {', '.join(sorted(extra))}"
     base = effect.dir.resolve()
@@ -447,26 +455,32 @@ def catalog() -> list[Effect]:
     return effects
 
 
-def installed() -> list[Effect]:
-    return scan(install_root())
+def installed(cfg: cfgmod.Config | None = None) -> list[Effect]:
+    return scan(install_root(cfg))
 
 
-def installed_dir(effect: Effect) -> Path:
-    return install_root() / effect.rel
+def installed_dir(effect: Effect, cfg: cfgmod.Config | None = None) -> Path:
+    return install_root(cfg) / effect.rel
 
 
-def is_installed(effect: Effect) -> bool:
-    return (installed_dir(effect) / "effect.toml").exists()
+def installed_effect(effect: Effect, cfg: cfgmod.Config | None = None) -> Effect:
+    """The installed copy of ``effect``."""
+    return load_effect(install_root(cfg), installed_dir(effect, cfg))
+
+
+def is_installed(effect: Effect, cfg: cfgmod.Config | None = None) -> bool:
+    return (installed_dir(effect, cfg) / "effect.toml").exists()
 
 
 # --------------------------------------------------------------------------- install
 
 
-def install_files(effect: Effect) -> list[Path]:
+def install_files(effect: Effect, cfg: cfgmod.Config | None = None) -> list[Path]:
     """Copy an effect plus its companion overlays into the install root.
 
-    Shaders already installed and edited locally are kept as ``.local`` copies
-    so updating never silently discards tuning. Returns the installed dirs.
+    Files already installed and edited locally are kept as ``.local`` copies
+    and changed preset settings are taken over, so updating never silently
+    discards tuning. Returns the installed dirs.
     """
     # check everything (companions included) before the first file is copied
     reason = unsafe_reason(effect)
@@ -481,7 +495,7 @@ def install_files(effect: Effect) -> list[Path]:
             rel = src.relative_to(repo_root)
         except ValueError:
             continue
-        dst = install_root() / rel
+        dst = install_root(cfg) / rel
         if any(d == dst for _e, d in plan):
             continue
         eff = load_effect(repo_root, src)
@@ -501,23 +515,53 @@ def _copy_effect(eff: Effect, dst: Path) -> Path:
     for f in eff.dir.iterdir():
         if f.is_file() and not f.is_symlink() and f.suffix in (".toml", ".glsl", ".md") and f.name != "config.toml":
             target = dst / f.name
+            orig = dst / (f.name + ".orig")
+            merged = None
             if f.suffix == ".glsl" and target.exists():
-                orig = dst / (f.name + ".orig")
                 if orig.exists() and orig.read_bytes() != target.read_bytes():
                     shutil.copy2(target, dst / (f.name + ".local"))
-            shutil.copy2(f, target)
-            if f.suffix == ".glsl":
-                shutil.copy2(f, dst / (f.name + ".orig"))
+            elif f.name == "effect.toml" and target.exists():
+                # installed by a version that kept no original: compare with the new file
+                if (orig if orig.exists() else f).read_bytes() != target.read_bytes():
+                    shutil.copy2(target, dst / (f.name + ".local"))
+                    merged = _with_own_settings(f, orig, target)
+            if merged is None:
+                shutil.copy2(f, target)
+            else:
+                cfgmod.atomic_write(target, merged)
+            if f.suffix == ".glsl" or f.name == "effect.toml":
+                shutil.copy2(f, orig)
     for lic in eff.license_files:
         shutil.copy2(lic, dst / lic.name)
     return dst
 
 
-def remove_files(effect: Effect) -> None:
+def _with_own_settings(new: Path, orig: Path, installed: Path) -> str | None:
+    """The text of ``new`` with the preset settings the user changed in ``installed``
+    since ``orig``; None if there are none or nobody can tell."""
+    before, mine = _presets_of(_read_toml(orig)), _presets_of(_read_toml(installed))
+    out = cfgmod.TomlFile(new)
+    if not before or out.error:
+        return None
+    changed = False
+    for name in mine.keys() & before.keys() & _presets_of(_read_toml(new)).keys():
+        for key in (*PRESET_DEFAULTS, "light"):
+            if mine[name].get(key) == before[name].get(key):
+                continue
+            path = ("effects", "preset", name, key)
+            if key in mine[name]:
+                out.set(path, mine[name][key])
+            else:
+                out.delete(path, prune=False)
+            changed = True
+    return out.as_string() if changed else None
+
+
+def remove_files(effect: Effect, cfg: cfgmod.Config | None = None) -> None:
     """Delete an installed effect directory (companions are kept because
     other effects may share them)."""
-    d = installed_dir(effect)
-    if d.exists() and install_root().resolve() in d.resolve().parents:
+    d = installed_dir(effect, cfg)
+    if d.exists() and install_root(cfg).resolve() in d.resolve().parents:
         shutil.rmtree(d)
         parent = d.parent
         if parent.exists() and not any(parent.iterdir()):
@@ -530,7 +574,7 @@ def remove_files(effect: Effect) -> None:
 def include_entry(cfg: cfgmod.Config, effect: Effect) -> str:
     """Include path as written in the main config: relative to the config's
     own directory (where Umbriel resolves it, also with ``-c``), else absolute."""
-    target = installed_dir(effect) / "effect.toml"
+    target = installed_dir(effect, cfg) / "effect.toml"
     for base in (cfg.dir, Path(os.path.realpath(cfg.dir))):
         if target.is_relative_to(base):
             return str(target.relative_to(base))
@@ -538,7 +582,7 @@ def include_entry(cfg: cfgmod.Config, effect: Effect) -> str:
 
 
 def is_included(cfg: cfgmod.Config, effect: Effect) -> bool:
-    real = (installed_dir(effect) / "effect.toml").resolve()
+    real = (installed_dir(effect, cfg) / "effect.toml").resolve()
     return any(f.real_path == real for f in cfg.includes())
 
 
@@ -552,7 +596,7 @@ def add_include(cfg: cfgmod.Config, effect: Effect) -> None:
 
 
 def remove_include(cfg: cfgmod.Config, effect: Effect) -> None:
-    real = (installed_dir(effect) / "effect.toml").resolve()
+    real = (installed_dir(effect, cfg) / "effect.toml").resolve()
     for key in (("include", "files"), ("include", "optional", "files")):
         entries = cfg.main.get(key)
         if not entries:

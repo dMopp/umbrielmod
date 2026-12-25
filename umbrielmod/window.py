@@ -733,12 +733,14 @@ class MainWindow(Adw.ApplicationWindow):
         if self.ctx.redo():
             self.refresh_all()
 
-    def save(self, on_done: Callable[[bool], None] | None = None, *, accept_warnings: bool = False) -> bool:
+    def save(self, on_done: Callable[[bool], None] | None = None, *, accept_warnings: bool = False,
+             reviewed: bool = False) -> bool:
         """Validate and save. Returns True when it saved right away. When a
         question comes first (files changed on disk, warnings, a read-only
         link) it returns False and saves after the answer. ``on_done(saved)``
         is called exactly once, whatever happens. ``accept_warnings`` saves
-        despite warnings without asking (errors and conflicts still stop it)."""
+        despite warnings without asking (errors and conflicts still stop it),
+        ``reviewed`` without showing the changes first."""
         done = on_done or (lambda saved: None)
         if self._review_dialog is not None:  # Ctrl+S while the changes are shown: that dialog decides
             done(False)
@@ -754,7 +756,7 @@ class MainWindow(Adw.ApplicationWindow):
             self._update_state()
             done(True)
             return True
-        return self._save(done, accept_warnings=accept_warnings, overwrite=False)
+        return self._save(done, accept_warnings=accept_warnings, overwrite=False, reviewed=reviewed)
 
     def _save(self, done: Callable[[bool], None], *, accept_warnings: bool, overwrite: bool,
               reviewed: bool = False) -> bool:
@@ -1278,7 +1280,8 @@ class MainWindow(Adw.ApplicationWindow):
         _preview_window.PreviewWindow.close_open()  # a preview of the system Umbriel ends with the switch
         from .config import Config
 
-        ctx = AppContext(Config(build.config if build is not None else self.ctx.system_config), schema,
+        ctx = AppContext(Config(build.config if build is not None else self.ctx.system_config,
+                                test_build=build is not None), schema,
                          docsmod.Docs.load(schema.revision))
         ctx.system_config = self.ctx.system_config
         ctx.build = build

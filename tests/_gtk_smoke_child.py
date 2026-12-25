@@ -429,6 +429,15 @@ def check_outputs_confirm(work: Path) -> None:
     assert cfg_path.read_text() == kept, cfg_path.read_text()
     assert toasts[-1] == "Previous display settings restored" and not ctx.cfg.dirty
     assert len(saves) == 4  # the change and its revert; the revert asks nothing more
+    # nor does it show the changes first (as is the default): nobody may see the screen
+    from umbrielmod import diff_dialog, settings
+    ctx.set(ctx.cfg.main, ("output", "HDMI-A-1", "scale"), 2.0)
+    save()
+    settings.set(diff_dialog.SETTING, True)
+    page._countdown.deadline = 0
+    spin(600)
+    settings.set(diff_dialog.SETTING, False)
+    assert win.get_visible_dialog() is None and cfg_path.read_text() == kept, cfg_path.read_text()
     # undo brings the reverted value back as an unsaved edit
     win.undo()
     assert ctx.cfg.main.get(("output", "HDMI-A-1", "scale")) == 2.0 and ctx.cfg.dirty
