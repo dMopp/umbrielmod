@@ -513,6 +513,6 @@ class OutputsPage(Adw.PreferencesPage):
                            _("Previous display settings restored, but not saved"))
 
         self._reverting = True
-        # warnings were accepted with the settings now reverted; asking again on a
-        # screen nobody can read would keep it black. A conflict still asks.
-        win.save(done, accept_warnings=True)
+        # warnings were accepted with the settings now reverted; asking again, or showing
+        # the changes, on a screen nobody can read would keep it black. A conflict still asks.
+        win.save(done, accept_warnings=True, reviewed=True)

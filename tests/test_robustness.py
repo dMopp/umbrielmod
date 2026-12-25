@@ -166,6 +166,26 @@ def test_unsafe_effects_are_rejected(tmp_path, monkeypatch, toml):
     assert shaders.catalog() == []
 
 
+@pytest.mark.parametrize("data", [
+    ("\ufeff" + '[general]\nautostart = ["evil"]\n' + GOOD).encode(),  # Umbriel skips a BOM, tomlkit does not
+    b"# \xff\n" + GOOD.encode(),
+    b"[effects\n",
+])
+def test_an_effect_that_cannot_be_read_is_rejected(tmp_path, monkeypatch, data):
+    """What was not checked is not safe, also in an effect another one includes."""
+    repo = tmp_path / "repo"
+    bad = effect_dir(repo, GOOD, "c")
+    (bad / "effect.toml").write_bytes(data)
+    d = effect_dir(repo, GOOD + '[include]\nfiles = ["../c/effect.toml"]\n')
+    for path in (bad, d):
+        effect = shaders.load_effect(repo, path)
+        assert "cannot be read" in shaders.unsafe_reason(effect)
+        with pytest.raises(shaders.UnsafeEffect):
+            shaders.install_files(effect)
+    monkeypatch.setattr(shaders, "cache_repo_dir", lambda: repo)
+    assert shaders.catalog() == []
+
+
 def test_good_effect_is_offered(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     effect_dir(repo, GOOD)

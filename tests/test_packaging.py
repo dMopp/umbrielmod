@@ -162,6 +162,28 @@ def test_install_command_needs_no_version_and_no_shell_variable():
 # ------------------------------------------------------------------ install.sh
 
 
+def user_data(app: Path) -> list[Path]:
+    """What the user keeps in the directory the installer also puts the program in."""
+    files = [app / "locale" / "de.po", app / "profiles" / "mine" / "profile.toml", app / "builds" / "pr-1" / "build.json"]
+    for f in files:
+        f.parent.mkdir(parents=True)
+        f.write_text("mine")
+    return files
+
+
+def test_uninstall_keeps_what_the_user_made(tmp_path):
+    app = tmp_path / "data" / "umbrielmod"
+    kept = user_data(app)
+    (app / "umbrielmod").mkdir()
+    (app / "install.sh").write_text("x")
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path / "home"), "XDG_DATA_HOME": str(tmp_path / "data")}
+    proc = subprocess.run(["bash", str(ROOT / "install.sh"), "--uninstall"], env=env, check=True,
+                          capture_output=True, text=True)
+    assert [f.read_text() for f in kept] == ["mine"] * 3
+    assert sorted(f.name for f in app.iterdir()) == ["builds", "locale", "profiles"]
+    assert str(app) in proc.stdout  # says where they are
+
+
 def test_uninstall_removes_the_metainfo(tmp_path):
     data = tmp_path / "data"
     meta = data / "metainfo" / METAINFO.name

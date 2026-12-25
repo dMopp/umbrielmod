@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 import tomlkit
-from tomlkit.container import Container
+from tomlkit.container import Container, OutOfOrderTableProxy
 from tomlkit.items import AoT, Array, InlineTable, Item, String, StringType, Table, Whitespace
 
 from . import paths, settings, umbriel
@@ -98,6 +98,13 @@ def _private_api(container, name: str):
     return method
 
 
+def _is_split(container) -> bool:
+    """``container`` is a table whose parts are not next to each other in the file
+    (``[a]``, ``[b]``, ``[a.c]``, or ``a.x`` and ``a.y`` at the top level). tomlkit
+    gives a proxy for it that has no body of its own."""
+    return isinstance(container, OutOfOrderTableProxy)
+
+
 def _insert_index(container, is_table: bool) -> int | None:
     """Body index right after the last key/value pair (for a sub-table: after
     the last key of any kind), so new keys are not appended after a comment
@@ -113,6 +120,9 @@ def _insert_index(container, is_table: bool) -> int | None:
 def _insert(container, key: str, value) -> None:
     """Insert a new key at a sensible position inside ``container``."""
     if isinstance(container, InlineTable):
+        container[key] = value
+        return
+    if _is_split(container):  # its parts are apart in the file: tomlkit picks the place
         container[key] = value
         return
     is_table = isinstance(value, (Table, AoT))
@@ -526,7 +536,7 @@ class TomlFile:
         if new_key == old_key:
             parent[old_key] = new
             return
-        replace = _private_api(parent, _REPLACE)
+        replace = None if _is_split(parent) else _private_api(parent, _REPLACE)
         if replace is None:
             del parent[old_key]
             _insert(parent, new_key, new)
@@ -538,10 +548,7 @@ class TomlFile:
             _sync_table(old, value)
         if new_key == old_key:
             return
-        try:
-            body = _body(parent).body
-        except AttributeError:  # a table split over several places has no single body
-            body = []
+        body = [] if _is_split(parent) else _body(parent).body
         idx = next((i for i, (k, item) in enumerate(body) if k is not None and k.key == old_key and item is old), None)
         moved = Table(old.value, old.trivia, old.is_aot_element(), is_super_table=old.is_super_table(), name=new_key)
         del parent[old_key]  # leaves a placeholder at idx, so the index stays valid
@@ -649,8 +656,9 @@ def merge_files(layers: list[dict]) -> dict:
 class Config:
     """The main config file plus everything it includes."""
 
-    def __init__(self, path: Path | None = None):
+    def __init__(self, path: Path | None = None, *, test_build: bool = False):
         path = Path(path or default_config_path())
+        self.test_build = test_build  # a Test Drive build's copy, with its own community effects
         self.main = TomlFile(path, seed=packaged_config() if path == default_config_path() else None)
         self.files: list[TomlFile] = []
         self.pending_raw: dict[Path, str] = {}  # non-TOML files (shaders) to write on save
