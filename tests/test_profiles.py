@@ -247,16 +247,16 @@ def test_a_failed_write_puts_back_what_was_written(tmp_path, monkeypatch):
     p = Profile("P", [ProfileFile("config.toml", MAIN + "\n# x\n", True), ProfileFile("keybinds.toml", "# y\n"),
                       ProfileFile("new.toml", "# z\n")])
     plan = profiles.plan(cfg, p)
-    real = cfgmod.atomic_write
+    real = cfgmod.write_with_backup
     calls = []
 
-    def flaky(path, data):
+    def flaky(path, data, *rest):
         calls.append(path)
         if len(calls) == 3:  # the main file, after both includes
             raise OSError("disk full")
-        real(path, data)
+        return real(path, data, *rest)
 
-    monkeypatch.setattr(profiles, "atomic_write", flaky)
+    monkeypatch.setattr(profiles, "write_with_backup", flaky)
     result = profiles.apply(cfg, plan)
     assert result.reason == "error" and "disk full" in result.message
     assert text(cfg.main.path) == MAIN and text(by_name(cfg, "keybinds.toml").path) == BINDS

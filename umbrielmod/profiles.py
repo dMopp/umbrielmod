@@ -39,7 +39,18 @@ from pathlib import Path, PurePosixPath
 import tomlkit
 
 from . import __version__, paths
-from .config import Config, SaveResult, _below, _writable, atomic_write, backup_file, backup_stamp, read_text
+from .config import (
+    Config,
+    SaveResult,
+    _below,
+    _bytes_of,
+    _writable,
+    atomic_write,
+    backup_stamp,
+    read_text,
+    remove_with_backup,
+    write_with_backup,
+)
 from .i18n import _
 
 FORMAT = 1
@@ -680,7 +691,8 @@ def apply(cfg: Config, the_plan: Plan, *, accept_warnings: bool = False) -> Save
     ``own_copy`` lists the main file when it is a link that can become a file
     of its own). Before writing, the state on disk is stored as an automatic
     profile and every file is backed up; a failure while writing puts back
-    what was written. The configuration is reloaded afterwards (undo starts afresh)."""
+    what was written, except files another program has changed since. The
+    configuration is reloaded afterwards (undo starts afresh)."""
     if cfg.dirty:
         return SaveResult(False, _("The configuration has unsaved changes."), "dirty")
     if the_plan.empty:
@@ -720,23 +732,28 @@ def apply(cfg: Config, the_plan: Plan, *, accept_warnings: bool = False) -> Save
         return SaveResult(False, _("The current state could not be kept as a profile: {error}").format(error=exc),
                           "error", validation)
     stamp = backup_stamp()
-    done: list[Write] = []
+    done: list[tuple[Write, bytes]] = []
     try:
         for w in the_plan.writes:
-            backup_file(w.real, stamp)
-            atomic_write(w.real, w.new)
-            done.append(w)
+            done.append((w, write_with_backup(w.real, w.new, stamp)))
     except OSError as exc:
-        for w in reversed(done):  # put back what was written
+        message, theirs = str(exc), []
+        for w, ours in reversed(done):  # put back what was written
+            if _bytes_of(w.real) != ours:
+                theirs.append(str(w.dest))
+                continue
             try:
                 if w.old is None:
-                    w.real.unlink(missing_ok=True)
+                    remove_with_backup(w.real, ours, stamp)
                 else:
-                    atomic_write(w.real, w.old)
-            except OSError:
-                pass
+                    write_with_backup(w.real, w.old, stamp, ours)
+            except OSError as failed:
+                message += f"\n{failed}"
+        if theirs:
+            message += "\n\n" + _("Changed by another program meanwhile and left as they are:\n{files}").format(
+                files="\n".join(theirs))
         cfg.reload()
-        return SaveResult(False, str(exc), "error", validation)
+        return SaveResult(False, message, "error", validation)
     cfg.reload()
     for w in the_plan.writes:  # a file the profile created is edited here, so the next profile keeps it
         tf = cfg.file_for(w.real) if w.old is None else None

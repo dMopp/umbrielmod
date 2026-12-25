@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 import pytest
-from test_overrides import fake_umbriel, isolated_umbriel  # noqa: F401  (fixtures)
+from test_overrides import fake_umbriel  # noqa: F401  (a fixture)
 
 from umbrielmod import shortcuts
 from umbrielmod.config import Config, TomlFile

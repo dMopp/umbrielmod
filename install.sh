@@ -300,11 +300,43 @@ else
   fi
 fi
 
-# An update that fails after the switch puts the installed version back.
+# The Python environment of the checkout in the current directory.
+prepare_environment() {
+  # Reuse a working environment (updates run while UmbrielMod is open);
+  # rebuild it only when it is missing or broken.
+  if ! .venv/bin/python -c "import sys" >/dev/null 2>&1; then
+    rm -rf .venv
+    if have uv; then
+      uv venv --quiet --system-site-packages --python "$(command -v python3)" .venv
+    else
+      python3 -m venv --system-site-packages .venv
+    fi
+  fi
+  if have uv; then
+    uv sync --quiet --no-dev --locked
+  else
+    # A venv made by uv has no pip. The dependencies come pinned with their
+    # hashes from uv.lock; the checkout itself is put on the path instead of
+    # being built (that would fetch the build backend unverified), and stays a
+    # checkout because the self-update needs it.
+    .venv/bin/python -m pip --version >/dev/null 2>&1 || .venv/bin/python -m ensurepip --upgrade
+    reqs="$(mktemp)"
+    .venv/bin/python tools/locked_requirements.py uv.lock > "$reqs"
+    .venv/bin/python -m pip install --quiet --require-hashes --no-deps -r "$reqs" || return 1
+    rm -f "$reqs"
+    site="$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+    printf '%s\n' "$APP_DIR" > "$site/umbrielmod.pth"
+  fi
+}
+
+# An update that fails after the switch puts the installed version back, with its dependencies.
 PREVIOUS=""
 restore_previous() {
   if [[ -n "$PREVIOUS" ]] && git -C "$APP_DIR" reset -q --hard "$PREVIOUS"; then
     error "The update failed; the version installed before stays installed."
+    if ! (cd "$APP_DIR" && prepare_environment) >/dev/null 2>&1; then
+      error "Its Python environment could not be restored; if it does not start, run install.sh again."
+    fi
   fi
 }
 trap restore_previous EXIT
@@ -363,31 +395,7 @@ fi
 
 step "Preparing the Python environment"
 cd "$APP_DIR"
-# Reuse a working environment (updates run while UmbrielMod is open);
-# rebuild it only when it is missing or broken.
-if ! .venv/bin/python -c "import sys" >/dev/null 2>&1; then
-  rm -rf .venv
-  if have uv; then
-    uv venv --quiet --system-site-packages --python "$(command -v python3)" .venv
-  else
-    python3 -m venv --system-site-packages .venv
-  fi
-fi
-if have uv; then
-  uv sync --quiet --no-dev --locked
-else
-  # A venv made by uv has no pip. The dependencies come pinned with their
-  # hashes from uv.lock; the checkout itself is put on the path instead of
-  # being built (that would fetch the build backend unverified), and stays a
-  # checkout because the self-update needs it.
-  .venv/bin/python -m pip --version >/dev/null 2>&1 || .venv/bin/python -m ensurepip --upgrade
-  reqs="$(mktemp)"
-  .venv/bin/python tools/locked_requirements.py uv.lock > "$reqs"
-  .venv/bin/python -m pip install --quiet --require-hashes --no-deps -r "$reqs"
-  rm -f "$reqs"
-  site="$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
-  printf '%s\n' "$APP_DIR" > "$site/umbrielmod.pth"
-fi
+prepare_environment
 # from outside the checkout, or this would find the sources instead of the install
 (cd / && "$APP_DIR/.venv/bin/python" -c "import umbrielmod, tomlkit") || { error "Environment check failed"; exit 1; }
 PREVIOUS=""  # the new version runs

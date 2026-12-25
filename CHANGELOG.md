@@ -10,6 +10,21 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Fixed
+
+- A text that another program saves in the moment between the backup and the
+  replacement of a file is backed up too. (File systems that cannot exchange two
+  files keep the gap.)
+- Saving only a shader no longer rewrites the main file, and no longer asks
+  whether to overwrite it when another program has changed it. It works with a
+  read-only main file, too, such as a link to the Nix store.
+- Profiles: when loading one fails halfway, files that another program has
+  changed since are left as they are and named, not overwritten or deleted.
+- A backup just made is no longer deleted when 50 others carry a later time
+  because the clock was set back.
+- An update that fails after the new dependencies were installed puts back those
+  of the installed version, too.
+
 ## [1.0.2] - 2026-12-25
 
 ### Security
