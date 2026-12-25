@@ -336,3 +336,68 @@ def test_reinstalling_does_not_bring_back_edits_of_the_removed_files(env: Path, 
     assert not shaders.is_installed(vine, cfg)
     install(vine)
     assert cfg.file_for(toml).get(("effects", "preset", "vine", "padding")) == 8 and not cfg.dirty
+
+
+def test_effects_that_need_another_one_are_known(env: Path):
+    vine, overlay = (next(e for e in shaders.scan(env) if e.rel.name == n) for n in ("vine", "vine-overlay"))
+    shaders.install_files(vine)
+    assert [e.name for e in shaders.needed_by(overlay)] == ["vine"]
+    assert shaders.needed_by(vine) == []
+
+
+@pytest.mark.gtk
+def test_uninstalling_a_companion_names_the_effect_that_needs_it(env: Path, monkeypatch):
+    from umbrielmod.pages import shaders as module
+
+    page, install = shaders_page(monkeypatch, [True, True])
+    install(next(e for e in shaders.scan(env) if e.rel.name == "vine"))
+    bodies = []
+
+    class Dialog:
+        def __init__(self, **kw):
+            bodies.append(kw["body"])
+
+        def __getattr__(self, _name):
+            return lambda *_args: None
+
+    monkeypatch.setattr(module.Adw, "AlertDialog", Dialog)
+    module.ShadersPage.uninstall(page, next(e for e in shaders.scan(env) if e.rel.name == "vine-overlay"))
+    assert "• Vine" in bodies[0]
+
+
+@pytest.mark.parametrize("text", [
+    'effects = 5\nanimation = "x"\nwindow_rule = 3\noutput = [1]\n',
+    '[effects]\nborder = ["vine"]\npool = "x"\n[animation]\nwindow_open = { effect = ["vine"] }\n',
+    'window_rule = [1, "x", { border_effect = ["vine"] }]\n[output]\n"DP-1" = { screen_effect = { a = 1 } }\n',
+    '[effects.pool.a]\nchoose = "vine"\n[effects.pool.b]\nchoose = [["vine"], 1]\n',
+    '[effects]\npreset = [1]\n',
+    '[effects.preset.vine]\nkind = ["border"]\n',
+])
+def test_values_of_a_wrong_type_select_nothing(env: Path, text):
+    path = env.parent / "cfg" / "umbriel" / "config.toml"
+    path.write_text(text)
+    cfg = cfgmod.Config()
+    assert cfg.main.error is None
+    assert shaders.references(cfg, {"vine"}) == [] and shaders.clear_references(cfg, {"vine"}) == 0
+    shaders.suggestions_for(cfg, "border")
+    assert cfg.main.as_string() == text
+
+
+@pytest.mark.parametrize("files, kept", [('"a.toml"', ["a.toml"]), ("[1]", [1]), ("5", [])])
+def test_includes_of_a_wrong_type(env: Path, files, kept):
+    path = env.parent / "cfg" / "umbriel" / "config.toml"
+    path.write_text(f"[include]\nfiles = {files}\n")
+    eff = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    shaders.install_files(eff)
+    cfg = cfgmod.Config()
+    shaders.remove_include(cfg, eff)
+    assert not cfg.dirty
+    shaders.add_include(cfg, eff)
+    assert cfg.main.get(("include", "files")) == [*kept, "shaders/community/border/vine/effect.toml"]
+    shaders.remove_include(cfg, eff)
+    assert (cfg.main.get(("include", "files")) or []) == kept
+
+
+def test_a_preset_of_a_wrong_kind_does_not_break_the_catalogue(env: Path):
+    (env / "border" / "vine" / "effect.toml").write_text('[effects.preset.vine]\nkind = ["border"]\nshader = 5\n')
+    assert "vine" in {e.name for e in shaders.scan(env)}

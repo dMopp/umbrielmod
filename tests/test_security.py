@@ -168,6 +168,30 @@ def test_recover_reports_a_failed_switch_back_and_keeps_the_file(tmp_path, monke
     assert preview.recover(cfg) is None
 
 
+def test_a_running_preview_is_no_leftover(tmp_path, monkeypatch):
+    """A second UmbrielMod, or the window rebuilt for another language, must not end it."""
+    cfg = _running_config(tmp_path, 0o600)
+    replaced = []
+    monkeypatch.setattr(umbriel, "config_replace", lambda path: (replaced.append(Path(path).name), (True, ""))[1])
+    repo = tmp_path / "repo"
+    effect = shaders.load_effect(repo, effect_dir(repo))
+    session, second = preview.PreviewSession(cfg, effect), preview.PreviewSession(cfg, effect)
+    assert session.start([]) == (True, "")
+    assert preview.recover(Config(cfg.main.path)) is None and preview.preview_path(cfg).exists()
+    ok, message = second.start([])
+    assert not ok and "live preview" in message and preview.preview_path(cfg).exists()
+    assert second.stop() == (True, "")
+    assert session.start() == (True, "")  # shown again with another palette
+    assert session.stop() == (True, "")
+    assert second.closed and replaced == [preview.PREVIEW_NAME, preview.PREVIEW_NAME, "config.toml"]
+    third = preview.PreviewSession(cfg, effect)
+    assert third.start([]) == (True, "")
+    monkeypatch.setattr(umbriel, "config_replace", lambda path: (False, "gone"))
+    assert third.stop() == (False, "gone")
+    monkeypatch.setattr(umbriel, "config_replace", lambda path: (True, ""))
+    assert preview.recover(cfg) == (True, "")  # nobody shows it any more
+
+
 # ------------------------------------------------------------------ S9 / S4: installer
 
 

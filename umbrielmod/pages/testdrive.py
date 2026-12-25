@@ -75,7 +75,8 @@ class TestDrivePage(Adw.PreferencesPage):
         self._timer = 0
         self._preparing = 0  # timer pulsing while the configuration is copied (0: not preparing)
         self._build_rows: list[Gtk.Widget] = []
-        self._news_asked: set[str] = set()
+        self._news: dict[str, object] = {}  # build id -> what upstream says (None: asked, no answer yet)
+        self._news_rows: dict[str, Adw.ActionRow] = {}  # the rows for it; each refresh makes new ones
         self._syncing = False
         self._orphans_row: Gtk.Widget | None = None
         self.backends = testdrive.backends()
@@ -372,9 +373,13 @@ class TestDrivePage(Adw.PreferencesPage):
         if build.status != "building":
             remove = self._button_row(row, _("Remove"), "user-trash-symbolic", lambda: self.remove(build))
             remove.add_css_class("destructive-action")
-        if build.status == "ok" and build.kind != "commit" and build.id not in self._news_asked:
-            self._news_asked.add(build.id)
-            _in_thread(lambda: testdrive.news(build), lambda found: self._show_news(news, build, found))
+        if build.status == "ok" and build.kind != "commit":
+            self._news_rows[build.id] = news
+            if build.id in self._news:
+                self._show_news(news, build, self._news[build.id])
+            else:
+                self._news[build.id] = None
+                _in_thread(lambda: testdrive.news(build), lambda found: self._got_news(build, found))
         return row
 
     def _autostart_rows(self, row: Adw.ExpanderRow, build: Build) -> None:
@@ -407,6 +412,10 @@ class TestDrivePage(Adw.PreferencesPage):
         button.connect("activated", lambda *_a: action())
         row.add_row(button)
         return button
+
+    def _got_news(self, build: Build, found) -> None:
+        self._news[build.id] = found
+        self._show_news(self._news_rows[build.id], build, found)
 
     def _show_news(self, row: Adw.ActionRow, build: Build, found) -> None:
         """What changed upstream, with what can be built of it: the new head of
@@ -498,10 +507,13 @@ class TestDrivePage(Adw.PreferencesPage):
     def confirm_build(self) -> None:
         if self._looked_up is None:
             return
-        ref, sha, meta = self._looked_up
         if not self._risk_ok():  # the button is locked; this is for every other way in
             self.ctx.toast(_("Tick “I understand the risk” first."))
             return
+        self._ask_build(*self._looked_up)
+
+    def _ask_build(self, ref: Ref, sha: str, meta: Meta) -> None:
+        """Ask to build a source whose risk was accepted, whatever is looked up meanwhile."""
         if self._preparing or any(p.poll() is None for p in RUNNING.values()):
             self.ctx.toast(_("A build is running already – wait for it or cancel it."))
             return
@@ -520,15 +532,14 @@ class TestDrivePage(Adw.PreferencesPage):
 
     def _confirmed(self, ref: Ref, sha: str, meta: Meta, backend: str) -> None:
         testdrive.accept_risk(ref)  # its first build: not asked again for this source
-        self.risk_row.set_visible(False)
+        if self._looked_up is not None and self._looked_up[0] == ref:
+            self.risk_row.set_visible(False)
         self.start_build(ref, sha, meta, backend)
 
     def rebuild(self, build: Build) -> None:
         meta = Meta(title=build.title, author=build.author, state=build.state, base=build.base, url=build.url,
                     diff_url=build.diff_url)
-        self._looked_up = (build.ref_obj, build.sha, meta)
-        self.risk_row.set_visible(False)  # this source has a build: its risk was accepted then
-        self.confirm_build()
+        self._ask_build(build.ref_obj, build.sha, meta)  # it has a build: its risk was accepted then
 
     def start_build(self, ref: Ref, sha: str, meta: Meta, backend: str = "nix") -> None:
         """Copy the configuration (a source build: fetch and check its

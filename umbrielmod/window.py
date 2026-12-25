@@ -750,12 +750,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._live.schedule()  # validate once the edits pause
 
     def undo(self):
-        if self.ctx.undo():
+        if self._review_dialog is None and self.ctx.undo():  # "Save" writes what that dialog shows
             self.ctx.changed()
             self.refresh_all()
 
     def redo(self):
-        if self.ctx.redo():
+        if self._review_dialog is None and self.ctx.redo():
             self.ctx.changed()
             self.refresh_all()
 
@@ -950,6 +950,8 @@ class MainWindow(Adw.ApplicationWindow):
             dlg.present(self)
 
     def reload(self, force: bool):
+        if self._review_dialog is not None:  # "Save" writes what that dialog shows
+            return
         if self._dirty() and not force:
             dlg = Adw.AlertDialog(heading=_("Discard unsaved changes?"),
                                   body=_("The configuration will be reloaded from disk."))
@@ -1279,8 +1281,7 @@ class MainWindow(Adw.ApplicationWindow):
             return
         if self._dirty():
             def answered(response: str) -> None:
-                if response == "discard":
-                    self.ctx.cfg.reload()
+                if response == "discard":  # they go with this window; a switch that fails keeps both
                     self._switch_to(build)
                 elif response == "save":
                     self.save(lambda saved: saved and self._switch_to(build))

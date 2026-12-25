@@ -592,7 +592,8 @@ def is_included(cfg: cfgmod.Config, effect: Effect) -> bool:
 def add_include(cfg: cfgmod.Config, effect: Effect) -> None:
     if is_included(cfg, effect):
         return
-    files = list(cfg.main.get(("include", "files"), []) or [])
+    files = cfg.main.get(("include", "files"))
+    files = list(files) if isinstance(files, list) else [files] if isinstance(files, str) else []
     files.append(include_entry(cfg, effect))
     cfg.main.set(("include", "files"), cfgmod.toml_array(files))
     cfg.resolve_includes()
@@ -602,10 +603,13 @@ def remove_include(cfg: cfgmod.Config, effect: Effect) -> None:
     real = (installed_dir(effect, cfg) / "effect.toml").resolve()
     for key in (("include", "files"), ("include", "optional", "files")):
         entries = cfg.main.get(key)
-        if not entries:
+        if not isinstance(entries, list):
             continue
         keep = []
         for e in entries:
+            if not isinstance(e, str):
+                keep.append(e)
+                continue
             p = Path(os.path.expanduser(e))
             p = p if p.is_absolute() else cfg.dir / p
             if p.resolve() != real:
@@ -618,6 +622,16 @@ def remove_include(cfg: cfgmod.Config, effect: Effect) -> None:
     cfg.resolve_includes()
 
 
+def needed_by(effect: Effect, cfg: cfgmod.Config | None = None) -> list[Effect]:
+    """The other installed effects that include this one."""
+    own = installed_dir(effect, cfg).resolve()
+    return [e for e in installed(cfg) if e.dir.resolve() != own and own in e.companions()]
+
+
+def _selects(value, names: set[str]) -> bool:
+    return isinstance(value, str) and value in names
+
+
 def references(cfg: cfgmod.Config, names: set[str]) -> list[tuple]:
     """Paths that select one of ``names`` in the files that can be edited (the main file
     and unlocked includes), each once."""
@@ -626,21 +640,24 @@ def references(cfg: cfgmod.Config, names: set[str]) -> list[tuple]:
 
 def _file_references(m: cfgmod.TomlFile, names: set[str]) -> list[tuple]:
     out: list[tuple] = []
+    effects = _table(m.doc, "effects")  # what is there may have any type
     for slot in SLOT_KINDS:
-        if m.get(("effects", slot)) in names:
+        if _selects(effects.get(slot), names):
             out.append(("effects", slot))
-    for event, table in (m.get(("animation",)) or {}).items():
-        if isinstance(table, dict) and table.get("effect") in names:
+    for event, table in _table(m.doc, "animation").items():
+        if isinstance(table, dict) and _selects(table.get("effect"), names):
             out.append(("animation", event, "effect"))
-    for i, rule in enumerate(m.get(("window_rule",)) or []):
+    rules = m.doc.get("window_rule")
+    for i, rule in enumerate(rules if isinstance(rules, list) else []):
         for key in ("border_effect", "window_effect"):
-            if rule.get(key) in names:
+            if isinstance(rule, dict) and _selects(rule.get(key), names):
                 out.append(("window_rule", i, key))
-    for name, out_cfg in (m.get(("output",)) or {}).items():
-        if isinstance(out_cfg, dict) and out_cfg.get("screen_effect") in names:
+    for name, out_cfg in _table(m.doc, "output").items():
+        if isinstance(out_cfg, dict) and _selects(out_cfg.get("screen_effect"), names):
             out.append(("output", name, "screen_effect"))
-    for pool, pcfg in (m.get(("effects", "pool")) or {}).items():
-        if isinstance(pcfg, dict) and any(c in names for c in pcfg.get("choose", [])):
+    for pool, pcfg in _table(effects, "pool").items():
+        choose = pcfg.get("choose") if isinstance(pcfg, dict) else None
+        if isinstance(choose, list) and any(_selects(c, names) for c in choose):
             out.append(("effects", "pool", pool, "choose"))
     return out
 
@@ -650,7 +667,7 @@ def clear_references(cfg: cfgmod.Config, names: set[str]) -> int:
     for tf in cfg.editable_files():
         for path in reversed(_file_references(tf, names)):
             if path[-1] == "choose":
-                tf.set(path, [c for c in tf.get(path) if c not in names])
+                tf.set(path, [c for c in tf.get(path) if not _selects(c, names)])
             else:
                 tf.delete(path, prune=True)
             count += 1

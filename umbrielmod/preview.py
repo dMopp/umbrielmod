@@ -14,6 +14,7 @@ applied globally on request and reset when the preview closes.
 
 from __future__ import annotations
 
+import fcntl
 import os
 import re
 import stat
@@ -53,8 +54,22 @@ def _back_to(cfg: cfgmod.Config) -> Path:
     return active_config(cfg) if umbriel.in_test_session() else cfg.main.abs_path
 
 
+def _lock(cfg: cfgmod.Config) -> int | None:
+    """Claim the preview file: a descriptor to close afterwards, None while a preview runs, in this
+    or another UmbrielMod. The directory is locked, as the file itself is replaced; a crash releases it."""
+    fd = os.open(cfg.dir, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        return None
+    except OSError:
+        pass  # a file system without locks: as if nobody else were there
+    return fd
+
+
 def recover(cfg: cfgmod.Config) -> tuple[bool, str] | None:
-    """Undo a preview left behind by a crash.
+    """Undo a preview left behind by a crash, not one that is still shown.
 
     Returns None when there was none, else (ok, message). If Umbriel cannot
     switch back, the preview file stays (Umbriel may still be using it) and
@@ -62,15 +77,20 @@ def recover(cfg: cfgmod.Config) -> tuple[bool, str] | None:
     path = preview_path(cfg)
     if not path.exists() and not path.is_symlink():
         return None
-    # back to what the compositor was started with – not to the edited file,
-    # which may be another config (`umbrielmod -c other.toml`)
-    ok, msg = umbriel.config_replace(str(active_config(cfg)))
-    if not ok:
-        return False, msg
+    lock = _lock(cfg)
+    if lock is None:
+        return None
     try:
+        # back to what the compositor was started with – not to the edited file,
+        # which may be another config (`umbrielmod -c other.toml`)
+        ok, msg = umbriel.config_replace(str(active_config(cfg)))
+        if not ok:
+            return False, msg
         path.unlink(missing_ok=True)
     except OSError as exc:
         return False, str(exc)
+    finally:
+        os.close(lock)
     return True, ""
 
 
@@ -110,6 +130,7 @@ class PreviewSession:
         self.windows: list[tuple[str, int, int]] = []
         self.replaced = False
         self.applied: list[tuple[str, ...]] = []  # reset actions to run on stop
+        self._locked: int | None = None  # see _lock
         self.closed = False  # after stop(): late timers must not switch anything on again
 
     @property
@@ -142,6 +163,10 @@ class PreviewSession:
             # switching back would leave the compositor on the edited file
             return False, _("The live preview only works for the configuration Umbriel is running ({path}).").format(
                 path=active_config(self.cfg))
+        if self._locked is None:
+            self._locked = _lock(self.cfg)
+            if self._locked is None:
+                return False, _("Another live preview is still open.")
         target = preview_path(self.cfg)
         # Umbriel already runs on the file when a shown preview is loaded again
         previous = target.read_text(encoding="utf-8") if self.replaced and target.is_file() else None
@@ -152,9 +177,15 @@ class PreviewSession:
         if not ok:
             if previous is None:
                 target.unlink(missing_ok=True)
+                self._unlock()
             else:  # keep what it runs on, so stop() and recover() can still switch back
                 _write_private(target, previous, self.cfg.main.real_path)
         return ok, msg
+
+    def _unlock(self) -> None:
+        if self._locked is not None:
+            os.close(self._locked)
+            self._locked = None
 
     def _load(self, target: Path) -> tuple[bool, str]:
         original = self.cfg.main.real_path
@@ -228,17 +259,20 @@ class PreviewSession:
         for action in self.applied:
             umbriel.msg(*action)
         self.applied.clear()
-        if not self.replaced:
-            return True, ""
-        ok, msg = umbriel.config_replace(str(_back_to(self.cfg)))
-        if not ok:
-            return False, msg
-        self.replaced = False
         try:
-            preview_path(self.cfg).unlink(missing_ok=True)
-        except OSError:
-            pass  # recover() tries again on the next start
-        return True, ""
+            if not self.replaced:
+                return True, ""
+            ok, msg = umbriel.config_replace(str(_back_to(self.cfg)))
+            if not ok:
+                return False, msg
+            self.replaced = False
+            try:
+                preview_path(self.cfg).unlink(missing_ok=True)
+            except OSError:
+                pass  # recover() tries again on the next start
+            return True, ""
+        finally:
+            self._unlock()
 
 
 def _resolve(base: Path, entry: str) -> Path:
