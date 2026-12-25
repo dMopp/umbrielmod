@@ -214,3 +214,50 @@ def test_update_backs_up_an_effect_installed_before_originals_were_kept(env: Pat
     installed.write_text(tuned)
     shaders.install_files(eff)
     assert installed.with_name("effect.toml.local").read_text() == tuned
+
+
+def shaders_page(monkeypatch, answers: list[bool]):
+    """The page's install logic with a window whose saves succeed as ``answers`` say."""
+    from types import SimpleNamespace
+
+    from umbrielmod import umbriel
+    from umbrielmod.context import AppContext
+    from umbrielmod.pages.shaders import ShadersPage
+
+    monkeypatch.setattr(umbriel, "check", lambda path: umbriel.Validation())
+    ctx = AppContext(cfgmod.Config(cfgmod.default_config_path()), None, None)
+    ctx.toast = lambda text: None
+
+    def save(done) -> None:
+        done(answers.pop(0) and ctx.cfg.save(accept_warnings=True).ok)
+
+    page = SimpleNamespace(ctx=ctx, window=SimpleNamespace(save=save, refresh_all=lambda: None))
+    page._install_files = lambda *args: ShadersPage._install_files(page, *args)
+    return page, lambda effect: ShadersPage._install(page, effect, False)
+
+
+@pytest.mark.gtk
+def test_a_cancelled_update_keeps_other_unsaved_edits(env: Path, monkeypatch):
+    page, install = shaders_page(monkeypatch, [True, False])
+    vine = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    install(vine)
+    cfg = page.ctx.cfg
+    page.ctx.set(cfg.main, ("general", "xwayland"), False)
+    install(vine)  # an update: nothing in the configuration changes; saving is cancelled
+    assert cfg.main.get(("general", "xwayland")) is False and shaders.is_installed(vine, cfg)
+
+
+@pytest.mark.gtk
+def test_an_update_wins_over_unsaved_shader_text_and_keeps_it(env: Path, monkeypatch):
+    page, install = shaders_page(monkeypatch, [True, True, True])
+    vine = next(e for e in shaders.scan(env) if e.rel.name == "vine")
+    install(vine)
+    cfg = page.ctx.cfg
+    glsl = shaders.installed_dir(vine, cfg) / "shader.glsl"
+    mine = GLSL.replace("0.75", "2.5")
+    cfg.set_raw(glsl, mine)
+    newer = GLSL.replace("PETALS = 5", "PETALS = 7")
+    (vine.dir / "shader.glsl").write_text(newer)
+    install(vine)
+    assert glsl.read_text() == newer and not cfg.dirty
+    assert glsl.with_name("shader.glsl.local").read_text() == mine

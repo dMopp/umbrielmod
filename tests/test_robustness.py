@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -557,3 +558,52 @@ def test_installer_option_without_value(args):
     root = Path(__file__).resolve().parent.parent
     proc = subprocess.run(["bash", str(root / "install.sh"), *args], capture_output=True, text=True, timeout=30)
     assert proc.returncode == 2 and "needs a value" in proc.stderr
+
+
+@pytest.mark.parametrize("step", ["validate", "config_replace", "_palette_copy"])
+def test_a_failed_reload_keeps_the_preview_umbriel_runs_on(tmp_path, monkeypatch, step):
+    session, _sent = preview_session(tmp_path, monkeypatch, "border")
+    monkeypatch.setattr(umbriel, "config_replace", lambda path: (True, ""))
+    assert session.start([]) == (True, "")
+    target = preview.preview_path(session.cfg)
+    shown = target.read_text()
+    with monkeypatch.context() as m:
+        if step == "_palette_copy":
+            m.setattr(preview, step, lambda *_args: (_ for _ in ()).throw(OSError("disk full")))
+        else:
+            m.setattr(umbriel, step, lambda path: (False, "no"))
+        session.palette = True
+        assert not session.start([])[0]
+    assert target.read_text() == shown and session.replaced
+    assert session.stop() == (True, "") and not target.exists()
+
+
+def test_refreshing_the_docs_uses_examples_and_drops_old_pages(tmp_path, monkeypatch):
+    src = tmp_path / "umbriel"
+    write(src / "docs" / "user" / "old.md", "# Old\n\nGone soon.\n")
+    write(src / "examples" / "config.toml", "[general]\n# How wide gaps are.\ngaps = 4\n")
+
+    def git(*args: str) -> str:
+        cmd = ["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@example.org",
+               "-c", "commit.gpgsign=false", *args]
+        return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q")
+    git("config", "uploadpack.allowFilter", "true")
+    git("add", ".")
+    git("commit", "-qm", "one")
+    first = git("rev-parse", "HEAD")
+    (src / "docs" / "user" / "old.md").unlink()
+    write(src / "docs" / "user" / "new.md", "# New\n\nHere now.\n")
+    git("add", "-A")
+    git("commit", "-qm", "two")
+    second = git("rev-parse", "HEAD")
+    git("rm", "-rq", "examples")
+    git("commit", "-qm", "three")
+    monkeypatch.setattr(docs, "REPO_URL", src.as_uri())
+    for sha, pages, described in ((first, {"old"}, True), (second, {"new"}, True),
+                                  (git("rev-parse", "HEAD"), {"new"}, False)):
+        ok, message = docs.refresh(sha, ["general.gaps"])
+        assert ok, message
+        found = docs.Docs.load(sha)
+        assert set(found.pages) == pages and bool(found.describe("general.gaps")) is described

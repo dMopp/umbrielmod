@@ -442,3 +442,41 @@ def test_import_from_a_folder_refuses_links(tmp_path):
     os.symlink(tmp_path / "conf" / "keybinds.toml", copy / "files" / "keybinds.toml")
     with pytest.raises(ProfileError, match="link"):
         profiles.read_source(copy)
+
+
+def test_the_way_back_works_when_the_profile_includes_other_files(tmp_path):
+    cfg = make(tmp_path)
+    lone = Profile("Lone", [ProfileFile("config.toml", "[layout]\ngap = 1\n", True)])
+    assert profiles.apply(cfg, profiles.plan(cfg, lone)).ok
+    assert not cfg.includes()
+    write(cfg.dir / "keybinds.toml", "# changed meanwhile\n")
+    back = next(p for p in profiles.list_profiles()[0] if p.automatic)
+    assert profiles.apply(cfg, profiles.plan(cfg, back)).ok
+    assert text(cfg.main.path) == MAIN and text(cfg.dir / "keybinds.toml") == BINDS
+
+
+def test_a_profile_that_cannot_be_loaded_is_not_stored(tmp_path):
+    cfg = make(tmp_path)
+    profiles.save_current(cfg, "Good")
+    write(by_name(cfg, "keybinds.toml").path, "x = 1\n#" + "x" * profiles.MAX_FILE_BYTES)
+    cfg.reload()
+    for name in ("Good", "New"):
+        with pytest.raises(ProfileError):
+            profiles.save_current(cfg, name, overwrite=True)
+    found, broken = profiles.list_profiles()
+    assert [p.name for p in found] == ["Good"] and broken == [] and found[0].files[1].text == BINDS
+    assert [p.name for p in profiles.profiles_dir().iterdir()] == ["good"]  # nothing half-written left
+    # switching still works: the automatic profile holds what can be loaded, the rest is backed up
+    assert profiles.apply(cfg, profiles.plan(cfg, found[0])).ok
+    found, broken = profiles.list_profiles()
+    assert broken == [] and len([p for p in found if p.automatic]) == 1
+
+
+def test_a_profile_repairs_a_broken_main_file(tmp_path):
+    cfg = make(tmp_path)
+    good = profiles.save_current(cfg, "Good")
+    write(cfg.main.path, "not toml [")
+    cfg.reload()
+    assert profiles.apply(cfg, profiles.plan(cfg, good)).ok and text(cfg.main.path) == MAIN
+    assert profiles.list_profiles()[1] == []
+    assert any(orig.name == "config.toml" for _when, _f, orig in cfgmod.list_backups())

@@ -84,7 +84,8 @@ class AppContext:
 
     def saved(self, result) -> None:
         if self.build is not None:  # its session file takes the copy's autostart list as it is now
-            testdrive.write_session_config(self.build)
+            # as stored now: the Test Drive page switches autostart entries on objects of its own
+            testdrive.write_session_config(testdrive.load_build(self.build.path) or self.build)
         for cb in list(self._saved_listeners):
             cb(result)
 

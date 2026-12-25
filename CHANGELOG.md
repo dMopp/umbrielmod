@@ -59,6 +59,26 @@ that section into the next version.
   instead of replacing it.
 - Two messages failed with an error instead of being shown: an invalid name of
   an environment variable, and an output mode set in a locked file.
+- Profiles: going back works when the profile loaded in between includes other
+  files.
+- Profiles: one that could not be loaded again (a file over 1 MiB or with a
+  name not ending in `.toml`) is refused when saving, instead of replacing a
+  good one.
+- Updating the documentation keeps the descriptions that come from Umbriel's
+  example configuration, and drops pages a version no longer has.
+- Test Drive: a build whose source is still being fetched is no longer shown as
+  failed, and cannot be removed meanwhile.
+- Test Drive: "Cancel build" no longer marks a build that has just finished as
+  failed.
+- Test Drive: the session entry for NixOS starts only the chosen autostart
+  programs, and UmbrielMod in that session edits the test build's configuration.
+- Test Drive: saving no longer switches autostart programs back on that were
+  switched off on the page.
+- Effects: cancelling an update keeps other unsaved changes. An update while a
+  shader has unsaved changes is no longer undone by them; your text is kept as
+  `shader.glsl.local`.
+- Effect preview: when loading a shown preview again fails, its file stays, so
+  Umbriel can be switched back to your configuration.
 
 ## [1.0.1] - 2026-12-24
 

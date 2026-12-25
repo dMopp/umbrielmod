@@ -614,7 +614,7 @@ class MainWindow(Adw.ApplicationWindow):
         ``before``: the merged configuration until then."""
         self.reload(force=True)
         if self.ctx.build is not None:
-            testdrive.write_session_config(self.ctx.build)
+            testdrive.write_session_config(testdrive.load_build(self.ctx.build.path) or self.ctx.build)
         changes = outputs_confirm.profile_changes(before, self.ctx.cfg.merged(),
                                                   [(w.dest, w.old, w.new) for w in plan.writes])
         if changes and self.ctx.live:
