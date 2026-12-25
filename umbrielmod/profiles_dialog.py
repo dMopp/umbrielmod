@@ -223,9 +223,10 @@ class ProfilesDialog(Adw.Dialog):
     def apply(self, plan: profiles.Plan, *, accept_warnings: bool = False) -> bool:
         cfg = self.ctx.cfg
         self.win._ignore_monitor_until = GLib.get_monotonic_time() + 2_000_000
+        before = cfg.merged()
         result = profiles.apply(cfg, plan, accept_warnings=accept_warnings)
         if result.ok:
-            self.win.reload(force=True)
+            self.win.profile_loaded(plan, before)
             self.refresh()
             self.win.toast(_("Profile “{name}” loaded").format(name=plan.profile.name))
             return True

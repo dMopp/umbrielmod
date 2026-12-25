@@ -34,6 +34,17 @@ that section into the next version.
 - Renaming a key binding or environment variable removed it, and adding one
   failed, when the table is split over the file (`[keybinds]`, another section,
   then `[keybinds."Mod+P"]`) or written as `environment.NAME` at the top level.
+- Undo no longer takes back what another program changed in a file meanwhile.
+- Unsaved changes in an included file are kept when the file drops out of the
+  include list, and come back when it is included again.
+- Deleting or moving a rule takes the comment above it along, and leaves the
+  comments of its neighbours alone.
+- "Overwrite" counts only for the change it was asked about: if a file changes
+  on disk again before it is written, UmbrielMod asks again.
+- "Keep these display settings?" is also asked when saving while closing the
+  window, after loading a profile, and after an undo made on another page.
+  Closing the window without an answer restores the previous settings. An open
+  effect preview ends first, as Umbriel does not use the saved settings during it.
 
 ## [1.0.1] - 2026-12-24
 
