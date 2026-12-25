@@ -10,6 +10,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-25
+
 ### Security
 
 - Community effects whose `effect.toml` UmbrielMod cannot read are refused.
@@ -949,7 +951,8 @@ Also new:
   constants.
 - `curl … | bash` installer.
 
-[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/dMopp/umbrielmod/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/dMopp/umbrielmod/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/dMopp/umbrielmod/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/dMopp/umbrielmod/compare/v0.9.2...v1.0.0
 [0.9.2]: https://github.com/dMopp/umbrielmod/compare/v0.9.1...v0.9.2
