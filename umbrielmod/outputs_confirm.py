@@ -39,9 +39,10 @@ def _outputs(data: dict) -> dict:
 
 def display_settings(text: str) -> dict[tuple, object]:
     """``{("output", name, key): value}`` of the display keys a config text sets."""
-    data = _data(text)
-    if data is None:
-        return {}
+    return _display_of(_data(text) or {})
+
+
+def _display_of(data: dict) -> dict[tuple, object]:
     out = {}
     for name, table in _outputs(data).items():
         if isinstance(table, dict):
@@ -95,6 +96,7 @@ class SavedChange:
     previous: str  # its text before the save
     saved: str  # the text the save wrote
     paths: list[tuple] = field(default_factory=list)
+    whole: bool = False  # goes back as a whole: loading a profile changed it (see profile_changes)
 
 
 class SaveTracker:
@@ -129,12 +131,21 @@ class SaveTracker:
         return out
 
 
+def profile_changes(before: dict, after: dict, writes: Iterable[tuple[Path, str | None, str]]) -> list[SavedChange]:
+    """The files loading a profile wrote (path, old text, new text), if that changed the
+    display settings of the whole configuration (``before`` -> ``after``, merged), else none.
+    All of them go back together: a profile may also change which files are included."""
+    old, new = _display_of(before), _display_of(after)
+    paths = sorted(p for p in old.keys() | new.keys() if old.get(p, MISSING) != new.get(p, MISSING))
+    return [SavedChange(path, was or "", now, paths, whole=True) for path, was, now in writes] if paths else []
+
+
 def apply_revert(tf, change: SavedChange) -> None:
     """Put the display settings of ``change`` back in the TomlFile ``tf``.
 
     The previous text itself when nothing else changed since; otherwise only the
     display keys, so other edits in the same file stay."""
-    if tf.as_string() == change.saved and only_display_changed(change.previous, change.saved):
+    if change.whole or tf.as_string() == change.saved and only_display_changed(change.previous, change.saved):
         tf.set_text(change.previous)
         return
     for path, value in revert_plan(change.previous, change.saved):

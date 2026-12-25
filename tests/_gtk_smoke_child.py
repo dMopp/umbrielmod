@@ -320,6 +320,113 @@ def check_main_window(work: Path) -> None:
 OUTPUTS = '[general]\nautostart = ["kitty"]\n\n[output.HDMI-A-1]\nscale = 1.25\n'
 
 
+def _display_window(work: Path):
+    """A window on a configuration with display settings: (window, context, its file, answer)."""
+    if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary
+        sys.exit(SKIP)
+    from umbrielmod import umbriel
+    from umbrielmod.config import Config
+    from umbrielmod.context import AppContext
+    from umbrielmod.docs import Docs
+    from umbrielmod.schema import Schema
+    from umbrielmod.window import MainWindow
+
+    umbriel.outputs = lambda: []  # never the session's outputs
+    umbriel.check = lambda path: umbriel.Validation([], "")
+    cfg_path = work / "cfg" / "config.toml"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text("[output.HDMI-A-1]\nscale = 1.0\n")
+    app = Adw.Application(application_id="io.github.umbrielmod.smoketest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.register(None)
+    schema = Schema.load()
+    ctx = AppContext(Config(cfg_path), schema, Docs.load(schema.revision))
+    win = MainWindow(app, ctx)
+    win.toast = ctx.toast = lambda text: None
+    win.present()
+    spin(400)
+
+    def answer(response: str, heading: str) -> None:
+        dlg = win.get_visible_dialog()
+        assert isinstance(dlg, Adw.AlertDialog) and dlg.get_heading() == heading, dlg and dlg.get_heading()
+        dlg.emit("response", response)
+        dlg.force_close()
+        spin(200)
+
+    return win, ctx, cfg_path, answer
+
+
+SCALE = ("output", "HDMI-A-1", "scale")
+KEEP = "Keep these display settings?"
+
+
+def check_outputs_close(work: Path) -> None:
+    """Saving changed display settings while closing asks first; closing without an answer reverts."""
+    win, ctx, cfg_path, answer = _display_window(work)
+    win.sidebar.select_row(win._row_of("outputs"))
+    spin()
+    ctx.set(ctx.cfg.main, SCALE, 2.0)
+    win.close()
+    spin()
+    dlg = win.get_visible_dialog()
+    assert isinstance(dlg, Adw.AlertDialog), dlg
+    answer("save", dlg.get_heading())
+    assert win in Gtk.Window.list_toplevels() and "scale = 2.0" in cfg_path.read_text()
+    win.close()  # the question is open: not answering means revert, then the window goes
+    spin(400)
+    assert "scale = 1.0" in cfg_path.read_text(), cfg_path.read_text()
+    assert win not in Gtk.Window.list_toplevels()
+
+
+def check_outputs_undo(work: Path) -> None:
+    """Display settings changed by undo on another page are asked about after saving, too; an
+    open preview ends first, as Umbriel does not read the saved settings meanwhile."""
+    from umbrielmod.pages.preview_window import PreviewWindow
+
+    win, ctx, cfg_path, answer = _display_window(work)
+    ended: list[bool] = []
+    PreviewWindow.close_open = classmethod(lambda cls: ended.append(True))
+    win.sidebar.select_row(win._row_of("outputs"))
+    spin()
+    ctx.set(ctx.cfg.main, SCALE, 2.0)
+    win.save()
+    spin(200)
+    assert ended
+    answer("keep", KEEP)
+    win.sidebar.select_row(win._row_of("general"))
+    spin()
+    win.lookup_action("undo").activate(None)
+    spin()
+    assert ctx.cfg.main.get(SCALE) == 1.0
+    win.save()
+    spin(200)
+    assert "scale = 1.0" in cfg_path.read_text()
+    answer("revert", KEEP)
+    assert "scale = 2.0" in cfg_path.read_text(), cfg_path.read_text()
+
+
+def check_outputs_profile(work: Path) -> None:
+    """Loading a profile with other display settings asks as well, also before the outputs page was shown."""
+    from umbrielmod import profiles
+    from umbrielmod.profiles_dialog import ProfilesDialog
+
+    win, ctx, cfg_path, answer = _display_window(work)
+    profiles.save_current(ctx.cfg, "Base")
+    now = "[output.HDMI-A-1]\nscale = 2.0\n"
+    cfg_path.write_text(now)
+    win.reload(force=True)
+    win.lookup_action("profiles").activate(None)
+    spin()
+    dialog = win.get_visible_dialog()
+    assert isinstance(dialog, ProfilesDialog), dialog
+    dialog.load(next(p for p in dialog.profiles if p.name == "Base"))
+    spin()
+    win.get_visible_dialog().buttons["accept"].emit("clicked")
+    spin(400)
+    assert "scale = 1.0" in cfg_path.read_text()
+    answer("revert", KEEP)
+    assert cfg_path.read_text() == now, cfg_path.read_text()
+
+
 def check_outputs_confirm(work: Path) -> None:
     """5f: symbolic modes in the mode menu; saved display settings are kept only when confirmed."""
     if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary

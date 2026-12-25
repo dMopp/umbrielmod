@@ -6,6 +6,7 @@ and puts the previous ones back unless confirmed in time (outputs_confirm)."""
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 from gi.repository import Adw, Gdk, GLib, Gtk
 
@@ -23,6 +24,7 @@ from ..widgets import (
     option_row,
     update_diagnostics,
 )
+from .preview_window import PreviewWindow
 from .schema_page import config_path
 
 SNAP = 40  # logical pixels
@@ -267,6 +269,8 @@ class OutputsPage(Adw.PreferencesPage):
         self._tracker = confirm.SaveTracker()
         self._reverting = False  # the revert's own save asks nothing more
         self._changes: list[confirm.SavedChange] | None = None  # being asked about
+        self._asking_soon: list[confirm.SavedChange] | None = None  # from the next idle moment on
+        self._answered: Callable[[], None] | None = None  # runs once after the answer (and the revert)
         self._dialog: Adw.AlertDialog | None = None
         self._countdown: confirm.Countdown | None = None
         self._timer = 0
@@ -426,7 +430,7 @@ class OutputsPage(Adw.PreferencesPage):
         self.ctx.off_saved(self._on_saved)
         self.ctx.off_changed(self._remember)
         self._stop_timer()
-        self._changes = None
+        self._changes = self._asking_soon = self._answered = None
         if self._dialog is not None:
             dlg, self._dialog = self._dialog, None
             dlg.force_close()
@@ -436,13 +440,39 @@ class OutputsPage(Adw.PreferencesPage):
         # editing for a test build: the running Umbriel never reads that copy
         if changes and not self._reverting and self.ctx.live:
             # after the window's own handling of the save (toast, file monitors)
-            GLib.idle_add(lambda: self.ask_keep(changes) and False)
+            self._asking_soon = changes
+            GLib.idle_add(self._ask_now)
+
+    def _ask_now(self) -> bool:
+        changes, self._asking_soon = self._asking_soon, None
+        if changes is not None:
+            self.ask_keep(changes)
+        return False
+
+    @property
+    def asking(self) -> bool:
+        """Saved display settings wait for "keep" or "revert"."""
+        return self._changes is not None or self._asking_soon is not None
+
+    def answer_then(self, keep: bool | None, then: Callable[[], None]) -> None:
+        """Run ``then`` after the question was answered and a revert saved; with ``keep`` given
+        that is the answer, now."""
+        self._answered = then
+        if keep is None:
+            return
+        self._ask_now()
+        dlg = self._dialog
+        self._decided(keep)
+        if dlg is not None:
+            dlg.force_close()
 
     def ask_keep(self, changes: list[confirm.SavedChange]) -> None:
         """Ask whether to keep saved display settings; revert unless confirmed in time."""
         win = self._window()
         if win is None or self._changes is not None:
             return
+        # Umbriel reads the saved settings only when it is not on a preview's configuration
+        PreviewWindow.close_open()
         self._changes = changes
         self._countdown = confirm.Countdown()
         dlg = Adw.AlertDialog(heading=_("Keep these display settings?"))
@@ -492,16 +522,26 @@ class OutputsPage(Adw.PreferencesPage):
         self._dialog = None
         if keep:
             self.ctx.toast(_("Display settings kept"))
+            self._run_answered()
         else:
             self.revert(changes)
 
+    def _run_answered(self) -> None:
+        then, self._answered = self._answered, None
+        if then is not None:
+            # once the question itself is gone: a window with an open dialog does not close
+            GLib.idle_add(lambda: then() and False)
+
     def revert(self, changes: list[confirm.SavedChange]) -> None:
         """Put the previous display settings back (one undo step per file) and save."""
-        files = {f.abs_path: f for f in self.ctx.cfg.files}
-        for change in changes:
-            tf = files.get(change.path)
+        cfg = self.ctx.cfg
+        # the main file first: it decides which of the other files are part of the configuration
+        for change in sorted(changes, key=lambda c: c.path != cfg.main.abs_path):
+            tf = next((f for f in cfg.files if f.abs_path == change.path), None)
             if tf is not None:
                 self.ctx.edit(tf, lambda tf=tf, change=change: confirm.apply_revert(tf, change))
+                if tf is cfg.main:
+                    cfg.resolve_includes()
         self.refresh()
         win = self._window()
         if win is None:
@@ -511,6 +551,9 @@ class OutputsPage(Adw.PreferencesPage):
             self._reverting = False
             self.ctx.toast(_("Previous display settings restored") if saved else
                            _("Previous display settings restored, but not saved"))
+            if saved:
+                self._run_answered()
+            self._answered = None  # not saved: the window stays, nothing gets lost
 
         self._reverting = True
         # warnings were accepted with the settings now reverted; asking again, or showing

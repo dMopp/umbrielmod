@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 from collections.abc import Callable
+from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
@@ -16,7 +17,9 @@ from . import (
     diffview,
     i18n,
     migrate,
+    outputs_confirm,
     preview,
+    profiles,
     restart,
     runtime_overrides,
     search,
@@ -585,9 +588,7 @@ class MainWindow(Adw.ApplicationWindow):
         if docpage:
             self.page_doc.append(doc_button(self.ctx, f"{docsmod.DOCS_SITE}/{docpage}/", title))
         if pid not in self._pages:
-            page = self._make_page(pid, spec)
-            self._pages[pid] = page
-            self.stack.add_named(page, pid)
+            self._add_page(pid, spec)
         elif pid in self._stale and hasattr(self._pages[pid], "refresh"):
             self._pages[pid].refresh()
         self._stale.discard(pid)
@@ -595,6 +596,29 @@ class MainWindow(Adw.ApplicationWindow):
         self.title.set_title(title)
         self.content_page.set_title(title)
         self.split.set_show_content(True)
+
+    def _add_page(self, pid: str, spec) -> Gtk.Widget:
+        page = self._pages[pid] = self._make_page(pid, spec)
+        self.stack.add_named(page, pid)
+        return page
+
+    def _outputs_page(self):
+        """The page that asks whether to keep saved display settings (made when it was not shown yet)."""
+        page = self._pages.get("outputs") or self._add_page(
+            "outputs", next(s for p, _t, _i, s, _d in PAGES if p == "outputs"))
+        page.realize()  # so closing the window ends its timer, also when it was never shown
+        return page
+
+    def profile_loaded(self, plan: profiles.Plan, before: dict) -> None:
+        """After loading a profile: show it, and ask about display settings it changed.
+        ``before``: the merged configuration until then."""
+        self.reload(force=True)
+        if self.ctx.build is not None:
+            testdrive.write_session_config(self.ctx.build)
+        changes = outputs_confirm.profile_changes(before, self.ctx.cfg.merged(),
+                                                  [(w.dest, w.old, w.new) for w in plan.writes])
+        if changes and self.ctx.live:
+            self._outputs_page().ask_keep(changes)
 
     def _row_of(self, pid: str) -> Gtk.ListBoxRow | None:
         i = 0
@@ -727,10 +751,12 @@ class MainWindow(Adw.ApplicationWindow):
 
     def undo(self):
         if self.ctx.undo():
+            self.ctx.changed()
             self.refresh_all()
 
     def redo(self):
         if self.ctx.redo():
+            self.ctx.changed()
             self.refresh_all()
 
     def save(self, on_done: Callable[[bool], None] | None = None, *, accept_warnings: bool = False,
@@ -758,7 +784,8 @@ class MainWindow(Adw.ApplicationWindow):
             return True
         return self._save(done, accept_warnings=accept_warnings, overwrite=False, reviewed=reviewed)
 
-    def _save(self, done: Callable[[bool], None], *, accept_warnings: bool, overwrite: bool,
+    def _save(self, done: Callable[[bool], None], *, accept_warnings: bool,
+              overwrite: bool | dict[Path, bytes | None],
               reviewed: bool = False) -> bool:
         """One attempt; each question answered with yes tries again with that answer.
 
@@ -767,9 +794,10 @@ class MainWindow(Adw.ApplicationWindow):
         (own copy?), then the changes themselves (review), and after writing a
         runtime override of a saved key. The review is last before writing so
         it is only asked when the save can go through, and so that it shows
-        what overwriting changed files really does. Only if a file changes on
-        disk while the changes are shown is the review asked again (after
-        "Overwrite"): what it showed is out of date then."""
+        what overwriting changed files really does. "Overwrite" counts only for
+        what the files held when it was asked (``overwrite``): if one changes on
+        disk after that, it is asked again, and so is the review, as what it
+        showed is out of date then."""
         cfg = self.ctx.cfg
         self._ignore_monitor_until = GLib.get_monotonic_time() + 2_000_000
         edited = restart.edits(cfg)  # what is on disk is compared, so before saving
@@ -812,7 +840,7 @@ class MainWindow(Adw.ApplicationWindow):
         elif result.reason == "conflict":
             def conflict(response: str) -> None:
                 if response == "overwrite":
-                    again(overwrite=True, reviewed=False)
+                    again(overwrite=result.on_disk, reviewed=False)
                     return
                 if response == "reload":
                     self.reload(force=True)
@@ -1573,9 +1601,14 @@ class MainWindow(Adw.ApplicationWindow):
             if self._raw_pending() is not None or self.ctx.cfg.conflicts():
                 self.banner.set_revealed(True)
             else:
+                before = list(self.ctx.cfg.detached)
                 self.ctx.cfg.refresh_from_disk()
                 self._watch_files()
                 self.refresh_all()
+                gone = [f.path.name for f in self.ctx.cfg.detached if f not in before]
+                if gone:  # not saved while nothing includes them
+                    self.toast(_("{files} is no longer included; its unsaved changes come back when it is").format(
+                        files=", ".join(gone)))
         else:
             self.ctx.cfg.reload()
             self._watch_files()
@@ -1589,7 +1622,16 @@ class MainWindow(Adw.ApplicationWindow):
         self._check_deferred = False
         return self._check_external()
 
+    def _close_now(self) -> None:
+        _preview_window.PreviewWindow.close_open()
+        self.ctx.cfg.reload()
+        self.destroy()
+
     def _on_close(self, *_args):  # not *_: that would shadow the gettext _
+        outputs = self._pages.get("outputs")
+        if outputs is not None and outputs.asking:  # closing without an answer reverts, as waiting does
+            outputs.answer_then(False, self.close)
+            return True
         if not self._dirty():
             _preview_window.PreviewWindow.close_open()  # it must not keep the app (and Umbriel) on the preview
             return False
@@ -1601,16 +1643,20 @@ class MainWindow(Adw.ApplicationWindow):
         dlg.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
 
-        def close() -> None:
-            _preview_window.PreviewWindow.close_open()
-            self.ctx.cfg.reload()
-            self.destroy()
+        def saved_all(saved: bool) -> None:
+            if not saved:
+                return
+            outputs = self._pages.get("outputs")
+            if outputs is not None and outputs.asking:  # changed display settings: close after the answer
+                outputs.answer_then(None, self.close)
+            else:
+                self._close_now()
 
         def resp(_d, r):
             if r == "discard":
-                close()
+                self._close_now()
             elif r == "save":
-                self.save(lambda saved: saved and close())
+                self.save(saved_all)
 
         dlg.connect("response", resp)
         dlg.present(self)

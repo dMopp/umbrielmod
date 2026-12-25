@@ -15,6 +15,9 @@ import os
 import shutil
 import sys
 import tempfile
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, unquote
 
@@ -308,6 +311,74 @@ def _replay(src: str, base: str, rendered: str) -> str | None:
     return text
 
 
+def _header_path(line: str) -> tuple[str, ...]:
+    """``[a."b.c"]`` or ``[[a.b]]`` -> its keys; raises TOMLDecodeError."""
+    out: list[str] = []
+    node = tomllib.loads(line)
+    while isinstance(node, dict) and node:
+        key, node = next(iter(node.items()))
+        out.append(key)
+    return tuple(out)
+
+
+@dataclass
+class _Block:
+    """The lines of one table header and what stands below it, up to the next header."""
+
+    path: tuple[str, ...]
+    array: bool  # [[path]]
+    start: int  # with the comment lines directly above the header, which belong to it
+    header: int
+    end: int = 0
+
+
+def _table_blocks(lines: list[str]) -> list[_Block]:
+    out: list[_Block] = []
+    for i, line in enumerate(lines):
+        if not line.lstrip().startswith("["):
+            continue
+        try:  # a header only where a table may end: not inside a multi-line array or string
+            tomllib.loads("".join(lines[out[-1].header if out else 0:i]))
+            path = _header_path(line)
+        except tomllib.TOMLDecodeError:
+            continue
+        start, floor = i, out[-1].header + 1 if out else 0
+        while start > floor and lines[start - 1].lstrip().startswith("#"):
+            start -= 1
+        if start == 0:
+            start = i  # the first lines introduce the file
+        if start < i:
+            try:
+                tomllib.loads("".join(lines[floor - 1 if out else 0:start]))
+            except tomllib.TOMLDecodeError:  # "#" lines at the end of a multi-line string
+                start = i
+        if out:
+            out[-1].end = start
+        out.append(_Block(path, line.lstrip().startswith("[["), start, i))
+    if out:
+        out[-1].end = len(lines)
+    return out
+
+
+def _entries(blocks: list[_Block], path: Path_) -> list[list[_Block]]:
+    """The blocks of each ``[[path]]`` entry: its own and those of its sub-tables."""
+    out: list[list[_Block]] = []
+    for b in blocks:
+        if b.array and b.path == path:
+            out.append([b])
+        elif out and b.path[:len(path)] == path:
+            out[-1].append(b)
+    return out
+
+
+def _without(lines: list[str], blocks: list[_Block], *, keep_comments: bool = False) -> str:
+    drop = {i for b in blocks for i in range(b.header if keep_comments else b.start, b.end)}
+    text = "".join(line for i, line in enumerate(lines) if i not in drop)
+    if len(lines) - 1 in drop and text.strip():
+        text = text.rstrip("\n") + "\n"  # no blank lines left over at the end
+    return text
+
+
 class TomlFile:
     def __init__(self, path: Path, *, included_by: TomlFile | None = None, optional: bool = False,
                  seed: Path | None = None):
@@ -334,7 +405,13 @@ class TomlFile:
         """Where the file is linked in. Umbriel resolves relative includes from here."""
         return Path(os.path.abspath(self.path))
 
-    def reload(self) -> None:
+    def reload(self) -> bool:
+        """Read the file again; True when its text is another one than before."""
+        before = self.text
+        self._load()
+        return self.text != before
+
+    def _load(self) -> None:
         self.error = None
         try:
             self.text = self.path.read_text(encoding="utf-8")
@@ -478,7 +555,64 @@ class TomlFile:
         else:
             _insert(cur, key, new)
 
+    def _edit_blocks(self, make: Callable[[list[str], list[_Block]], str | None], expected: Callable[[dict], None],
+                     tidy: Callable[[dict], None] = lambda data: None) -> bool:
+        """Edit whole ``[table]`` blocks as text, so each keeps the comments above its header.
+        tomlkit counts those to the table before. ``make`` returns the new text (None: not
+        possible); it is used only when it gives the configuration ``expected`` makes of the
+        present one, else nothing is changed and False returned. ``tidy`` removes from
+        both what does not matter in that comparison."""
+        lines = _lines(self.as_string())
+        try:
+            text = make(lines, _table_blocks(lines))
+            if text is None:
+                return False
+            want = plain(self.doc)
+            expected(want)
+            got = tomllib.loads(text)
+            tidy(got)
+            tidy(want)
+            if got != want:
+                return False
+            self.set_text(text)
+        except (ValueError, KeyError, IndexError, TypeError):
+            return False
+        return True
+
+    def _delete_blocks(self, path: Path_, prune: bool) -> bool:
+        """``delete`` for a ``[path]`` table or a ``[[path]]`` entry written with headers."""
+        *parents, last = path
+        table = tuple(parents) if isinstance(last, int) else tuple(path)
+        if not all(isinstance(seg, str) for seg in table):
+            return False
+
+        def make(lines: list[str], blocks: list[_Block]) -> str | None:
+            if isinstance(last, int):
+                return _without(lines, _entries(blocks, table)[last])
+            gone = [b for b in blocks if b.path[:len(table)] == table]
+            return _without(lines, gone, keep_comments=prune) if gone else None
+
+        def expected(data: dict) -> None:
+            for seg in parents:
+                data = data[seg]
+            del data[last]
+
+        def tidy(data: dict) -> None:  # an empty parent: there only because of what was in it
+            for n in range(len(parents), 0, -1):
+                holder = data
+                for seg in parents[:n - 1]:
+                    holder = holder.get(seg, {})
+                if not holder.get(parents[n - 1], True):
+                    del holder[parents[n - 1]]
+
+        return self._edit_blocks(make, expected, tidy)
+
     def delete(self, path: Path_, *, prune: bool = False) -> None:
+        item = self.get_item(path)
+        if isinstance(item, Table) and not isinstance(item, InlineTable) and self._delete_blocks(path, prune):
+            if prune and len(path) > 1 and self.get(path[:-1]) == {}:
+                self.delete(path[:-1], prune=True)
+            return
         parent = self.get_item(path[:-1]) if len(path) > 1 else self.doc
         if parent is None:
             return
@@ -584,6 +718,30 @@ class TomlFile:
         aot.append(table)
         return len(aot) - 1
 
+    def _move_blocks(self, path: Path_, index: int, new_index: int) -> bool:
+        """``move_table`` for entries written with ``[[path]]`` headers."""
+        def make(lines: list[str], blocks: list[_Block]) -> str | None:
+            entries = _entries(blocks, path)
+            moved, target = entries[index], entries[new_index]
+            taken = [i for b in moved for i in range(b.start, b.end)]
+            own = "".join(lines[i] for i in taken).rstrip("\n") + "\n"
+            at = target[0].start if new_index < index else target[-1].end
+            before = "".join(line for i, line in enumerate(lines[:at]) if i not in set(taken))
+            after = "".join(line for i, line in enumerate(lines[at:], at) if i not in set(taken))
+            if before and not before.endswith("\n"):
+                before += "\n"
+            if new_index > index and before.strip() and not before.endswith("\n\n"):
+                before += "\n"
+            return (before + own + ("\n" if after.strip() else "") + after).rstrip("\n") + "\n"
+
+        def expected(data: dict) -> None:
+            node = data
+            for seg in path:
+                node = node[seg]
+            node.insert(new_index, node.pop(index))
+
+        return index != new_index and all(isinstance(s, str) for s in path) and self._edit_blocks(make, expected)
+
     def move_table(self, path: Path_, index: int, new_index: int) -> None:
         aot = self.get_item(path)
         if not isinstance(aot, (AoT, Array)) or not (0 <= index < len(aot) and 0 <= new_index < len(aot)):
@@ -592,6 +750,8 @@ class TomlFile:
             entry = aot[index]
             del aot[index]
             aot.insert(new_index, entry)
+            return
+        if self._move_blocks(tuple(path), index, new_index):
             return
         body = aot.body
         body.insert(new_index, body.pop(index))
@@ -661,6 +821,8 @@ class Config:
         self.test_build = test_build  # a Test Drive build's copy, with its own community effects
         self.main = TomlFile(path, seed=packaged_config() if path == default_config_path() else None)
         self.files: list[TomlFile] = []
+        # files with unsaved edits that nothing includes any more: they come back with their edits
+        self.detached: list[TomlFile] = []
         self.pending_raw: dict[Path, str] = {}  # non-TOML files (shaders) to write on save
         # one step: the texts of the files it changes, to restore together
         self.undo_stack: list[tuple[tuple[Path, str], ...]] = []
@@ -678,7 +840,7 @@ class Config:
         return self.main.abs_path.parent
 
     def resolve_includes(self) -> None:
-        old = {f.real_path: f for f in self.files[1:]}
+        old = {f.real_path: f for f in [*self.detached, *self.files[1:]]}
         files = [self.main]
         order: list[TomlFile] = []
         self._walk(self.main, depth=0, seen={self.main.real_path}, old=old, out=files, order=order)
@@ -686,6 +848,15 @@ class Config:
         self._order = order
         # one assignment: a validation running in a thread (LiveCheck) never sees a half-built list
         self.files = files
+        self.detached = [f for f in old.values() if f not in files and f.dirty]
+
+    def _forget_steps(self, tf: TomlFile) -> None:
+        """Another program changed ``tf``: undo steps hold whole texts, so going back past
+        that change would silently take it back. The steps up to it are dropped."""
+        real = tf.real_path
+        for stack in (self.undo_stack, self.redo_stack):
+            last = max((i for i, step in enumerate(stack) if any(r == real for r, _text in step)), default=-1)
+            del stack[:last + 1]
 
     def _walk(self, tf: TomlFile, depth: int, seen: set, old: dict, out: list[TomlFile],
               order: list[TomlFile]) -> None:
@@ -709,8 +880,8 @@ class Config:
                     child = TomlFile(p, included_by=tf, optional=optional)
                 else:
                     child.path, child.included_by, child.optional = p, tf, optional
-                    if not child.dirty:
-                        child.reload()
+                    if not child.dirty and child.reload():
+                        self._forget_steps(child)
                 out.append(child)
                 self._walk(child, depth + 1, seen, old, out, order)
                 order.append(child)  # after its own includes
@@ -940,6 +1111,7 @@ class Config:
     # ----------------------------------------------------------------- disk
 
     def reload(self) -> None:
+        self.detached.clear()
         for f in self.files:
             f.reload()
         self.resolve_includes()
@@ -986,6 +1158,7 @@ class Config:
         if not self.main.dirty and self.main.real_path not in self.dirty_raw():
             if self.main in self.changed_files():
                 self.main.reload()
+                self._forget_steps(self.main)
         self.resolve_includes()  # rebuilds every include without unsaved edits from disk
 
     def check(self, overrides: dict[Path, str] | None = None) -> umbriel.Validation:
@@ -1179,12 +1352,13 @@ class Config:
             stack[:] = [tuple((new_real if r == target else r, text) for r, text in step) for step in stack]
         return target
 
-    def save(self, *, accept_warnings: bool = False, overwrite_external: bool = False,
+    def save(self, *, accept_warnings: bool = False, overwrite_external: bool | dict[Path, bytes | None] = False,
              review: bool = False) -> SaveResult:
         """Validate and write every changed file.
 
         Refuses (``reason``) when files changed on disk since they were loaded
-        ("conflict", unless ``overwrite_external``), when Umbriel reports errors
+        ("conflict", unless ``overwrite_external``: True, or the ``on_disk`` of
+        such a result to overwrite only what it held then), when Umbriel reports errors
         ("invalid") or only warnings ("warnings", unless ``accept_warnings``),
         and when files cannot be written ("blocked"). With ``review`` it
         stops when everything else would let it write ("review"), so the
@@ -1193,11 +1367,14 @@ class Config:
         raw = self.dirty_raw()
         if not dirty and not raw:
             return SaveResult(True, "No changes")
-        if not overwrite_external:
+        if overwrite_external is not True:
             changed = self.conflicts(dirty, raw)
+            on_disk = {f.real_path: _bytes_of(f.real_path) for f in changed}
+            if overwrite_external and all(overwrite_external.get(real, b"") == now for real, now in on_disk.items()):
+                changed = []  # the user has seen exactly this and wants it overwritten
             if changed:
                 return SaveResult(False, _("Changed outside UmbrielMod since it was loaded:\n{files}").format(
-                    files="\n".join(str(f.path) for f in changed)), "conflict", changed=changed)
+                    files="\n".join(str(f.path) for f in changed)), "conflict", changed=changed, on_disk=on_disk)
         validation = self.check()
         message = validation.message(str(self.dir))
         if not validation.ok:
@@ -1240,11 +1417,12 @@ class SaveResult(tuple):
     "" (saved), "conflict", "invalid", "warnings", "blocked", "review" or "error"."""
 
     def __new__(cls, ok: bool, message: str, reason: str = "", validation: umbriel.Validation | None = None, *,
-                changed: list[TomlFile] = (), blocked: list[Path] = (), own_copy: list[TomlFile] = ()):
+                changed: list[TomlFile] = (), on_disk: dict[Path, bytes | None] | None = None, blocked: list[Path] = (), own_copy: list[TomlFile] = ()):
         self = super().__new__(cls, (ok, message))
         self.reason = reason
         self.validation = validation
         self.changed = list(changed)  # files changed on disk ("conflict")
+        self.on_disk = on_disk or {}  # and what they held then, by real path
         self.blocked = list(blocked)  # files that cannot be written ("blocked")
         self.own_copy = list(own_copy)  # of those: links that can become files of their own
         return self
@@ -1256,6 +1434,13 @@ class SaveResult(tuple):
     @property
     def message(self) -> str:
         return self[1]
+
+
+def _bytes_of(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
 
 
 def _below(path: Path, base: Path) -> Path | None:
