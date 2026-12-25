@@ -533,7 +533,7 @@ class BackupsPage(Adw.PreferencesPage):
             self.ctx.toast(_("This file is no longer part of the configuration"))
             return
         try:  # read and parse before the undo step, which must not record a restore that failed
-            text = backup.read_text(encoding="utf-8")
+            text = cfgmod.read_text(backup)
             tomlkit.parse(text)
         except Exception as exc:
             self.ctx.toast(_("Error: {message}").format(message=exc))

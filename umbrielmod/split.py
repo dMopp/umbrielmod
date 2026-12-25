@@ -15,7 +15,7 @@ from pathlib import Path
 
 import tomlkit
 
-from .config import Config, TomlFile, merge_files, plain, toml_array
+from .config import Config, TomlFile, merge_files, plain, read_text, toml_array
 from .diffview import Changes, diff_file, label_for
 from .i18n import _
 
@@ -167,7 +167,7 @@ def plan(cfg: Config, assignment: dict[str, str]) -> Plan:
     main_text = _with_includes(_join(kept), list(paths))
 
     out = Plan(main_text, new_files)
-    old = main.path.read_text(encoding="utf-8") if main.exists else None
+    old = read_text(main.path) if main.exists else None
     out.changes.files.append(diff_file(label_for(main.abs_path, cfg.dir), old, main_text))
     for name, text in new_files.items():
         out.changes.files.append(diff_file(name, None, text, included_by=label_for(main.abs_path, cfg.dir)))

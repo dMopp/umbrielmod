@@ -17,7 +17,7 @@ from pathlib import Path
 
 import tomlkit
 
-from .config import Config, merge_files, plain
+from .config import Config, merge_files, plain, read_text
 
 # Schema paths (``<name>`` matches any key) whose changes need a restart.
 # Sources: the user docs, and where Umbriel reads the option only once (file:line at Umbriel ddbaab4).
@@ -114,7 +114,7 @@ def _parse(text: str) -> dict:
 
 def _on_disk(path: Path) -> dict:
     try:
-        return _parse(path.read_text(encoding="utf-8"))
+        return _parse(read_text(path))
     except (OSError, ValueError):
         return {}
 

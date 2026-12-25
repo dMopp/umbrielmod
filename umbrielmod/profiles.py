@@ -39,7 +39,7 @@ from pathlib import Path, PurePosixPath
 import tomlkit
 
 from . import __version__, paths
-from .config import Config, SaveResult, _below, _writable, atomic_write, backup_file, backup_stamp
+from .config import Config, SaveResult, _below, _writable, atomic_write, backup_file, backup_stamp, read_text
 from .i18n import _
 
 FORMAT = 1
@@ -150,11 +150,17 @@ def _check_path(rel: str) -> str:
 
 # --------------------------------------------------------------------------- reading
 
+# what tomllib raises for a text it cannot read: TOMLDecodeError is a ValueError, as is
+# UnicodeDecodeError and what an integer with thousands of digits gives; RecursionError
+# comes from arrays nested very deeply
+_UNREADABLE = (ValueError, RecursionError)
+
+
 def _manifest(text: str, files: dict[str, bytes], *, verify: bool) -> Profile:
     """The profile described by ``text`` (profile.toml) with ``files`` ({path below files/: content})."""
     try:
         data = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as exc:
+    except _UNREADABLE as exc:
         raise ProfileError(_("{file} is not valid TOML: {error}").format(file=MANIFEST, error=exc)) from exc
     fmt = data.get("format")
     if not isinstance(fmt, int) or isinstance(fmt, bool):
@@ -183,9 +189,9 @@ def _manifest(text: str, files: dict[str, bytes], *, verify: bool) -> Profile:
         if verify and entry.get("sha256") != hashlib.sha256(content).hexdigest():
             raise ProfileError(_("The checksum of {path} does not match: the profile is damaged.").format(path=rel))
         try:
-            text_ = content.decode("utf-8")
+            text_ = content.decode("utf-8").replace("\r\n", "\n")  # as read_text; compared with files
             tomllib.loads(text_)
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        except _UNREADABLE as exc:
             raise ProfileError(_("{file} is not valid TOML: {error}").format(file=rel, error=exc)) from exc
         out.append(ProfileFile(rel, text_, entry.get("main") is True))
     extra = sorted(set(files) - {f.path for f in out})
@@ -260,14 +266,20 @@ def _read_dir(root: Path) -> dict[str, bytes]:
             budget.member()
             name = f"{rel}/{entry.name}" if rel else entry.name
             _member_name(name)
-            st = entry.stat(follow_symlinks=False)
+            try:
+                st = entry.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise ProfileError(str(exc)) from exc
             if stat.S_ISDIR(st.st_mode):
                 walk(Path(entry.path), name, depth + 1)
             elif stat.S_ISREG(st.st_mode):
                 if st.st_size > MAX_FILE_BYTES:
                     budget.file(name, st.st_size)  # raises before anything is read
-                with open(entry.path, "rb") as fh:  # what counts is what is read: the size may change
-                    data = fh.read(MAX_FILE_BYTES + 1)
+                try:
+                    with open(entry.path, "rb") as fh:  # what counts is what is read: the size may change
+                        data = fh.read(MAX_FILE_BYTES + 1)
+                except OSError as exc:
+                    raise ProfileError(str(exc)) from exc
                 budget.file(name, len(data))
                 out[name] = data
             else:
@@ -519,7 +531,7 @@ def snapshot(cfg: Config) -> tuple[list[ProfileFile], list[Path]]:
             text = tf.text  # the packaged default (seed) or empty
         else:
             try:
-                text = tf.real_path.read_text(encoding="utf-8")
+                text = read_text(tf.real_path)
             except FileNotFoundError:
                 continue  # an unlocked optional include that does not exist
             except (OSError, ValueError) as exc:
@@ -534,7 +546,7 @@ def _loadable(f: ProfileFile) -> bool:
     try:
         _check_path(f.path)
         tomllib.loads(f.text)
-    except (ProfileError, tomllib.TOMLDecodeError):
+    except (ProfileError, *_UNREADABLE):
         return False
     return len(f.text.encode("utf-8")) <= MAX_FILE_BYTES
 
@@ -607,7 +619,7 @@ def _target(cfg: Config, f: ProfileFile) -> Path:
     loaded = next((tf for tf in cfg.files if tf.abs_path == dest), None)
     if loaded is cfg.main:
         raise ProfileError(_("{path} is the main file of the configuration.").format(path=f.path))
-    if loaded is not None:
+    if loaded is not None and (loaded.exists or cfg.editable(loaded)):  # a missing optional include is a new file
         if not cfg.editable(loaded):
             raise ProfileError(_("{path} is not edited in UmbrielMod: turn on editing for it in "
                                  "Menu → Configuration files first.").format(path=f.path))
@@ -632,7 +644,7 @@ def plan(cfg: Config, profile: Profile) -> Plan:
         if real.is_dir():
             raise ProfileError(_("{path} is a directory.").format(path=dest))
         try:
-            old = real.read_text(encoding="utf-8")
+            old = read_text(real)
         except FileNotFoundError:
             old = None
         except (OSError, ValueError) as exc:
@@ -676,11 +688,13 @@ def apply(cfg: Config, the_plan: Plan, *, accept_warnings: bool = False) -> Save
     changed = []
     for w in the_plan.writes:
         try:
-            now = w.real.read_text(encoding="utf-8")
+            now = read_text(w.real)
         except FileNotFoundError:
             now = None
-        except (OSError, ValueError):
+        except OSError:
             now = w.old  # unreadable: writing reports it
+        except ValueError:
+            now = False  # no longer UTF-8: another content in any case
         if now != w.old:
             changed.append(w.dest)
     if changed:

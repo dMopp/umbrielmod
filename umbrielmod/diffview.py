@@ -13,7 +13,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import Config, TomlFile
+from .config import Config, TomlFile, read_text
 from .i18n import _
 
 CONTEXT = 3  # unchanged lines around each change
@@ -135,7 +135,7 @@ def _label(cfg: Config, tf: TomlFile) -> str:
 def _on_disk(path: Path, loaded: str | None) -> str | None:
     """The file's content now; None when it does not exist (yet)."""
     try:
-        return path.read_text(encoding="utf-8")
+        return read_text(path)
     except FileNotFoundError:
         return None
     except (OSError, ValueError):
