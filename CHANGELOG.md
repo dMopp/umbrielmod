@@ -10,6 +10,14 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicking an output in the arrangement only selects it. Before, a click counted
+  as a move: it wrote the positions into the configuration and reported
+  *Positions updated – not saved yet*.
+- The name of the selected output is readable again; since 1.1.0 it had the
+  colour of the area behind it.
+
 ## [1.1.0] - 2026-12-27
 
 ### Changed

@@ -76,7 +76,9 @@ class Arrangement(Gtk.DrawingArea):
         self.rects: dict[str, list[float]] = {}  # name -> [x, y, w, h]
         self.labels: dict[str, str] = {}
         self.selected: str | None = None
+        self._placed: dict[str, tuple[int, int]] = {}  # the positions before the user moves something
         self._drag: str | None = None
+        self._dragging = False  # the pointer went further than a click may
         self._origin = (0.0, 0.0)
         self._view = (1.0, 0.0, 0.0)
         self._key_commit = 0
@@ -151,11 +153,25 @@ class Arrangement(Gtk.DrawingArea):
         if not from_timer:
             GLib.source_remove(self._key_commit)
         self._key_commit = 0
-        self.on_moved(keys.normalize(self.rects))
+        self._report_move()
         return False
+
+    def _positions(self) -> dict[str, tuple[int, int]]:
+        return {name: (round(r[0]), round(r[1])) for name, r in self.rects.items()}
+
+    def _report_move(self) -> None:
+        """Hand over the new positions, the top-left output at 0,0. Nothing to hand over when no
+        output moved, or only all of them together (a single one always ends up at 0,0)."""
+        if self._positions() == self._placed:
+            return
+        positions = keys.normalize(self.rects)
+        self.queue_draw()
+        if positions != self._placed:
+            self.on_moved(positions)
 
     def set_outputs(self, rects: dict, labels: dict):
         self.rects = {k: list(v) for k, v in rects.items()}
+        self._placed = self._positions()
         self.labels = labels
         self.select(self.selected, announce=False)
 
@@ -199,6 +215,7 @@ class Arrangement(Gtk.DrawingArea):
                 cr.rectangle(sx - 4, sy - 4, sw + 8, sh + 8)
                 cr.stroke()
                 cr.set_dash([])
+            cr.set_source_rgba(fg.red, fg.green, fg.blue, 1.0)
             cr.select_font_face("Sans")
             cr.set_font_size(13)
             text = self.labels.get(name, name)
@@ -220,6 +237,7 @@ class Arrangement(Gtk.DrawingArea):
     def _begin(self, _g, x, y):
         self._commit_keys()
         self._drag = self._hit(x, y)
+        self._dragging = False
         self.grab_focus()
         if self._drag:
             self.select(self._drag, announce=False)
@@ -229,6 +247,9 @@ class Arrangement(Gtk.DrawingArea):
     def _update(self, _g, dx, dy):
         if not self._drag:
             return
+        if not self._dragging and not self.drag_check_threshold(0, 0, round(dx), round(dy)):
+            return  # a click whose pointer shook a little
+        self._dragging = True
         scale = self._view[0]
         r = self.rects[self._drag]
         r[0] = self._origin[0] + dx / scale
@@ -256,11 +277,9 @@ class Arrangement(Gtk.DrawingArea):
     def _end(self, *_):
         name = self._drag
         self._drag = None
-        if not name:
-            return
-        positions = keys.normalize(self.rects)  # the top-left output sits at 0,0
         self.queue_draw()
-        self.on_moved(positions)
+        if name:
+            self._report_move()
 
 
 class OutputsPage(Adw.PreferencesPage):

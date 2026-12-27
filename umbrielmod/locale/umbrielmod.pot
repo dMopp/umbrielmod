@@ -825,91 +825,91 @@ msgstr ""
 msgid "Highest resolution"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:96
+#: umbrielmod/pages/outputs.py:98
 msgid "Arrangement of the outputs"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:121
+#: umbrielmod/pages/outputs.py:123
 msgid "No output selected. Tab selects an output, the arrow keys move it."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:410
+#: umbrielmod/pages/outputs.py:429
 msgid "Positions updated – not saved yet"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:484
+#: umbrielmod/pages/outputs.py:503
 msgid "Revert"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:485
+#: umbrielmod/pages/outputs.py:504
 msgid "Keep changes"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:314
+#: umbrielmod/pages/outputs.py:333
 msgid "Arrangement"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:483
+#: umbrielmod/pages/outputs.py:502
 msgid "Keep these display settings?"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:529
+#: umbrielmod/pages/outputs.py:548
 msgid "Display settings kept"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:124
+#: umbrielmod/pages/outputs.py:126
 msgid "{output} selected, at {x}, {y}. The arrow keys move it by {step} pixels, with Shift by {big}; Tab selects the next output."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:342
+#: umbrielmod/pages/outputs.py:361
 msgid "Only one monitor connected."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:359
+#: umbrielmod/pages/outputs.py:378
 msgid "Not connected – settings are kept."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:376
+#: umbrielmod/pages/outputs.py:395
 msgid "Automatic (preferred mode)"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:381
+#: umbrielmod/pages/outputs.py:400
 msgid "Mode"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:382
+#: umbrielmod/pages/outputs.py:401
 msgid "Resolution and refresh rate"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:557
+#: umbrielmod/pages/outputs.py:576
 msgid "Previous display settings restored"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:558
+#: umbrielmod/pages/outputs.py:577
 msgid "Previous display settings restored, but not saved"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:130
+#: umbrielmod/pages/outputs.py:132
 msgid "{output} at {x}, {y}"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:315
+#: umbrielmod/pages/outputs.py:334
 msgid "Drag to move; edges snap together. Positions are logical pixels (after scaling)."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:380
+#: umbrielmod/pages/outputs.py:399
 msgid "{mode} (from config)"
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:498
+#: umbrielmod/pages/outputs.py:517
 msgid "Umbriel applied the new display settings. If the screen does not look right, just wait: the previous settings return in {seconds} s."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:316
+#: umbrielmod/pages/outputs.py:335
 msgid "With the keyboard: Tab selects an output, the arrow keys move it by {step} pixels (with Shift by {big})."
 msgstr ""
 
-#: umbrielmod/pages/outputs.py:394
+#: umbrielmod/pages/outputs.py:413
 #: umbrielmod/pages/shaders.py:692
 #: umbrielmod/widgets.py:411
 msgid "Set in {file}"
