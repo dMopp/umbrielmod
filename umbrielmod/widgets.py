@@ -1022,6 +1022,9 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
     def refresh():
         GLib.idle_add(lambda: rebuild() and False)
 
+    if t in ("bool", "int", "float") and not opt.has_default and not b.is_set and b.foreign is None:
+        return _unset_row(ctx, b, title, refresh, delete)
+
     if t == "bool":
         row = Adw.SwitchRow(title=esc(title))
         row.set_active(bool(b.value()))
@@ -1033,9 +1036,6 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
 
         row.connect("notify::active", on_bool)
         return row
-
-    if t in ("int", "float") and not opt.has_default and not b.is_set and b.foreign is None:
-        return _unset_number_row(ctx, b, title, refresh, delete)
 
     if t in ("int", "float"):
         lo = opt.min if opt.min is not None else -1e6
@@ -1173,10 +1173,10 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
     return row
 
 
-def _unset_number_row(ctx: AppContext, b: OptionBinding, title: str, refresh: Callable[[], None],
-                      delete: Callable[[], None] | None) -> Adw.ActionRow:
-    """A number that is not set and has no known default. A spin row would have to show some
-    number as if it applied, and could not set that very number; "Set" turns this row into one."""
+def _unset_row(ctx: AppContext, b: OptionBinding, title: str, refresh: Callable[[], None],
+               delete: Callable[[], None] | None) -> Adw.ActionRow:
+    """A switch or number that is not set and has no known default. The usual row would have to
+    show "off" or some number as if it applied; "Set" turns this row into the usual one."""
     row = Adw.ActionRow(title=esc(title))
     btn = Gtk.Button(label=_("Set"), valign=Gtk.Align.CENTER, css_classes=["text-button", "flat"])
     a11y.label(btn, _("Set {option}").format(option=title))
