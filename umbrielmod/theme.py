@@ -46,7 +46,7 @@ STRUCTURE_CSS = """
 window, .background { font-size: 14px; }
 .boxed-list, .card, list.boxed-list { border-radius: 12px; }
 button, entry, spinbutton, dropdown > button, menubutton > button { border-radius: 9px; }
-button:not(.flat):not(.circular):not(.pill), entry { min-height: 34px; }
+button:not(.flat):not(.circular):not(.pill):not(.doc-link), entry { min-height: 34px; }
 button.pill { border-radius: 999px; }
 popover > contents { border-radius: 12px; }
 row.activatable:hover { background-color: alpha(@accent_bg_color, 0.08); }
@@ -99,6 +99,8 @@ label.tabler.small { font-size: 16px; }
   border: 1px solid alpha(currentColor, 0.22);
   box-shadow: inset 0 -2px alpha(currentColor, 0.12);
 }
+/* the outputs are drawn in this colour, their names in that of the frame around them */
+.arrangement { color: @accent_color; }
 .effect-card { padding: 8px; border-radius: 12px; }
 button.preview-play { padding: 10px 24px; font-weight: 700; font-size: 15px; }
 .effect-card picture { border-radius: 9px; }
@@ -225,6 +227,7 @@ FALLBACK_ICONS = {
     "code": "text-x-generic-symbolic",
     "history": "document-open-recent-symbolic",
     "flask": "system-run-symbolic",
+    "filter": "view-sort-descending-symbolic",  # lines getting shorter: the usual sign for a filter
 }
 
 

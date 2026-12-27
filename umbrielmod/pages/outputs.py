@@ -178,19 +178,21 @@ class Arrangement(Gtk.DrawingArea):
         if self._drag is None:
             self._view = self._compute_view(w, h)
         scale, ox, oy = self._view
-        fg = self.get_color()
+        accent = self.get_color()  # .arrangement in theme.py
+        parent = self.get_parent()
+        fg = parent.get_color() if parent is not None else accent
         focused = self.has_focus()
         for name, (x, y, rw, rh) in self.rects.items():
             sx, sy, sw, sh = ox + x * scale, oy + y * scale, rw * scale, rh * scale
             active = name == self._drag or name == self.selected
-            cr.set_source_rgba(0.21, 0.52, 0.89, 0.55 if active else 0.35)
+            cr.set_source_rgba(accent.red, accent.green, accent.blue, 0.45 if active else 0.25)
             cr.rectangle(sx, sy, sw, sh)
             cr.fill_preserve()
             cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.8)
             cr.set_line_width(3 if name == self.selected else 2)
             cr.stroke()
             if focused and name == self.selected:  # the focus ring: where the arrow keys act
-                cr.set_source_rgba(0.21, 0.52, 0.89, 1.0)
+                cr.set_source_rgba(accent.red, accent.green, accent.blue, 1.0)
                 cr.set_line_width(2)
                 cr.set_dash([4.0, 3.0])
                 cr.rectangle(sx - 4, sy - 4, sw + 8, sh + 8)

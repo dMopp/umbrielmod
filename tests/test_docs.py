@@ -1,4 +1,6 @@
-from umbrielmod.docs import Docs, _best_anchor
+import pytest
+
+from umbrielmod.docs import Docs, _best_anchor, readable
 from umbrielmod.schema import Schema
 
 OUTPUTS = [
@@ -28,3 +30,25 @@ def test_null_schema_revision_is_loaded_as_empty():
     schema = Schema({"version": "0.1.0", "revision": None, "options": []})
     assert schema.revision == ""
     assert Docs.load(schema.revision) is not None
+
+
+@pytest.mark.parametrize("text, shown", [
+    ("Use `\"scrolling\"` or `\"stacking\"`.", "Use \"scrolling\" or \"stacking\"."),
+    ("Hide after this many milliseconds; `0` never.", "Hide after this many milliseconds; 0 never."),
+    ("Let a modal dialog attach to its parent. See Dialogs.", "Let a modal dialog attach to its parent."),
+    ("See Modes.", ""),
+    ("See through the window. Off by default.", "See through the window. Off by default."),
+    ("Up to 64 workspaces. There are two kinds, and every setup is a mix of them:", "Up to 64 workspaces."),
+    ("Umbriel has two kinds:", ""),
+    ("", ""),
+])
+def test_descriptions_show_no_markdown_and_no_dead_references(text, shown):
+    assert readable(text) == shown
+
+
+def test_bundled_descriptions_are_readable():
+    docs = Docs.load("")
+    shown = ([docs.describe(p) for p in docs.options] + [docs.table(t) for t in docs.tables]
+             + [docs.intro(p) for p in docs.pages])
+    assert any(shown)
+    assert not [text for text in shown if "`" in text or text.endswith(":")]

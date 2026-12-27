@@ -210,7 +210,9 @@ class MainWindow(Adw.ApplicationWindow):
         split.set_content(self._content())
         self.split = split
 
-        bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 700sp"))
+        # sidebar and page next to each other only while both fit: the header bar with its
+        # buttons and long translations takes most of the width
+        bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 880sp"))
         bp.add_setter(split, "collapsed", True)
         self.add_breakpoint(bp)
 
@@ -330,7 +332,8 @@ class MainWindow(Adw.ApplicationWindow):
         results_keys = Gtk.EventControllerKey()
         results_keys.connect("key-pressed", self._on_results_key)
         self.results.add_controller(results_keys)
-        self.filter_btn = Gtk.ToggleButton(icon_name="document-edit-symbolic", action_name="win.changed-only",
+        self.filter_btn = Gtk.ToggleButton(child=theme.icon("filter"), css_classes=["image-button"],
+                                           action_name="win.changed-only",
                                            valign=Gtk.Align.CENTER,
                                            tooltip_text=_("Changed only: show the options that differ from the "
                                                           "default (set in a file, unsaved or temporary)"))
@@ -496,7 +499,8 @@ class MainWindow(Adw.ApplicationWindow):
             label.update_property([Gtk.AccessibleProperty.LABEL], [text])
 
     def _content(self) -> Adw.NavigationPage:
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        # not homogeneous: the widest page would set the minimum width of all the others
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hhomogeneous=False)
         tv = Adw.ToolbarView()
         header = Adw.HeaderBar()
         self.title = Adw.WindowTitle(title="", subtitle=str(self.ctx.cfg.main.path))
@@ -507,7 +511,8 @@ class MainWindow(Adw.ApplicationWindow):
                                          _("Redo"), _("Redo (Ctrl+Shift+Z)"))
         header.pack_start(self.undo_btn)
         header.pack_start(self.redo_btn)
-        self.save_btn = Gtk.Button(label=_("Save"), css_classes=["suggested-action"], action_name="win.save",
+        self.save_btn = Gtk.Button(label=_("Save"), css_classes=["text-button", "suggested-action"],
+                                   action_name="win.save",
                                    tooltip_text=_("Validate and save (Ctrl+S) – Umbriel reloads automatically"))
         self.discard_btn = Gtk.Button(label=_("Discard"), action_name="win.discard")
         header.pack_end(self.save_btn)

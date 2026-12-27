@@ -383,6 +383,16 @@ def _title(lines: list[str]) -> str:
 # --------------------------------------------------------------------------- runtime
 
 
+def readable(text: str) -> str:
+    """A description as shown in the interface, which renders no Markdown: without the
+    backticks around code, a closing "See Dialogs." (a link in the documentation; the (?)
+    button opens the section) and a last sentence that only introduces a list ("…:")."""
+    text = re.sub(r"(?:^|(?<=[.!?;])\s+)See [^.`]+\.$", "", text.replace("`", "").strip())
+    if text.endswith(":"):
+        text = text[:max(text.rfind(end) for end in (". ", "! ", "? ")) + 1]
+    return text
+
+
 class Docs:
     def __init__(self, data: dict | None = None):
         data = data or {}
@@ -396,19 +406,19 @@ class Docs:
         from .i18n import _
 
         desc = self.options.get(schema_path, {}).get("desc", "")
-        return _(desc) if desc else ""
+        return readable(_(desc)) if desc else ""
 
     def table(self, table_path: str) -> str:
         from .i18n import _
 
         desc = self.tables.get(table_path, "")
-        return _(desc) if desc else ""
+        return readable(_(desc)) if desc else ""
 
     def intro(self, page: str) -> str:
         from .i18n import _
 
         intro = self.pages.get(page, {}).get("intro", "")
-        return _(intro) if intro else ""
+        return readable(_(intro)) if intro else ""
 
     def url(self, schema_path: str) -> str | None:
         doc = self.options.get(schema_path, {}).get("doc")

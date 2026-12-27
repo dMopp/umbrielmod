@@ -10,6 +10,27 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Changed
+
+- A number that is not set and whose default Umbriel does not report no longer
+  shows a made-up value (*Duration ms: 1*). The row says it is not set, and
+  *Set* gives it a value; before, the smallest value could not be set directly.
+  Empty text fields say *Not set*, too.
+- *Changed only* next to the search has a filter icon; the pencil means *Edit*
+  everywhere else.
+- The arrangement of the outputs is drawn in the accent colour of your palette.
+
+### Fixed
+
+- Windows tiled to less than about 870 pixels wide no longer cut off the right side
+  with the window buttons: the sidebar folds away earlier, and a page with wide
+  rows no longer widens all the others.
+- Descriptions from Umbriel's documentation no longer show Markdown backticks,
+  references that lead nowhere (*See Dialogs.*) or a sentence that breaks off
+  before a list.
+- The (?) buttons are round again, and *Save* and *Apply* have the same margins
+  as the buttons next to them.
+
 ## [1.0.3] - 2026-12-25
 
 ### Fixed

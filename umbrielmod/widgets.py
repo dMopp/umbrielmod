@@ -1034,6 +1034,9 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
         row.connect("notify::active", on_bool)
         return row
 
+    if t in ("int", "float") and not opt.has_default and not b.is_set and b.foreign is None:
+        return _unset_number_row(ctx, b, title, refresh, delete)
+
     if t in ("int", "float"):
         lo = opt.min if opt.min is not None else -1e6
         hi = opt.max if opt.max is not None else 1e6
@@ -1089,7 +1092,7 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
             a11y.label(inner, _("Choose colour for {option}").format(option=title))
         val = b.value()
         btn.set_rgba(rgba_from_string(val if isinstance(val, str) else "#00000000"))
-        hexlbl = Gtk.Label(label=val or "—", css_classes=["dim-label", "monospace"])
+        hexlbl = Gtk.Label(label=val or "—", ellipsize=Pango.EllipsizeMode.END, css_classes=["dim-label", "monospace"])
         row.add_suffix(hexlbl)
         row.add_suffix(btn)
         reset = _decorate(ctx, row, b, refresh, delete, title)
@@ -1121,6 +1124,8 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
         entry.set_text(shown(val))
     elif opt.has_default and opt.default not in ("", None):
         entry.set_placeholder_text(shown(opt.default))
+    else:
+        entry.set_placeholder_text(_("Not set"))
     if literal:
         entry.add_css_class("monospace")
         entry.set_tooltip_text(_("TOML value, e.g. \"text\", 1.5, [1, 2] or { a = 1 }"))
@@ -1165,6 +1170,19 @@ def _make_row(ctx: AppContext, b: OptionBinding, title: str, rebuild: Callable[[
         reset.set_visible(True)
 
     entry.connect("changed", on_text)
+    return row
+
+
+def _unset_number_row(ctx: AppContext, b: OptionBinding, title: str, refresh: Callable[[], None],
+                      delete: Callable[[], None] | None) -> Adw.ActionRow:
+    """A number that is not set and has no known default. A spin row would have to show some
+    number as if it applied, and could not set that very number; "Set" turns this row into one."""
+    row = Adw.ActionRow(title=esc(title))
+    btn = Gtk.Button(label=_("Set"), valign=Gtk.Align.CENTER, css_classes=["text-button", "flat"])
+    a11y.label(btn, _("Set {option}").format(option=title))
+    btn.connect("clicked", lambda *_a: (b.set(zero_value(b.opt)), refresh()))
+    row.add_suffix(btn)
+    _decorate(ctx, row, b, refresh, delete, title)
     return row
 
 

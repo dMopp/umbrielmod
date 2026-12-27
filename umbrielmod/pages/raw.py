@@ -42,7 +42,7 @@ class RawPage(Gtk.Box):
         bar.append(self.status)
         check = Gtk.Button(label=_("Validate"))
         check.connect("clicked", lambda *_: self.check())
-        apply = Gtk.Button(label=_("Apply"), css_classes=["suggested-action"])
+        apply = Gtk.Button(label=_("Apply"), css_classes=["text-button", "suggested-action"])
         apply.connect("clicked", lambda *_: self.apply())  # an error is shown in the status line
         bar.append(check)
         bar.append(apply)
