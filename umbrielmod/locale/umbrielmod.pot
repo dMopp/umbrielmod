@@ -62,7 +62,7 @@ msgstr ""
 msgid "It is not valid TOML: {error}"
 msgstr ""
 
-#: umbrielmod/config.py:1526
+#: umbrielmod/config.py:1552
 msgid "{dir} holds more than a configuration: over {files} files or {mb} MB, for example in {where}. Keep the configuration in a directory of its own."
 msgstr ""
 
@@ -70,12 +70,12 @@ msgstr ""
 msgid "Not validated: {reason}"
 msgstr ""
 
-#: umbrielmod/config.py:1402
+#: umbrielmod/config.py:1404
 #: umbrielmod/profiles.py:724
 msgid "These files cannot be written (read-only or managed by another tool?):\n{files}"
 msgstr ""
 
-#: umbrielmod/config.py:1391
+#: umbrielmod/config.py:1393
 msgid "Changed outside UmbrielMod since it was loaded:\n{files}"
 msgstr ""
 

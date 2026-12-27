@@ -1322,6 +1322,8 @@ class Config:
                     pinned.append(str(p))
                 if changed:
                     table["files"] = pinned
+            # shaders and colour profiles: a relative path within the config dir works in the copy, too
+            changed |= _pin_named_files(doc, f.abs_path.parent, lambda p: p if _below(p, src) is None else None)
             if changed:
                 target.write_text(doc.as_string(), encoding="utf-8")
 
@@ -1479,9 +1481,32 @@ def _include_tables(doc) -> list:
     return [inc] + ([opt] if isinstance(opt, dict) else [])
 
 
+def _pin_named_files(doc, base: Path, pinned: Callable[[Path], Path | None]) -> bool:
+    """Rewrite the shaders and colour profiles named in ``doc``, which Umbriel resolves against the
+    file naming them (``base`` is its directory). ``pinned`` gets the absolute path and returns
+    what to write, None to keep it. Returns whether anything changed."""
+    effects = doc.get("effects")
+    tables = [(effects.get("preset") if isinstance(effects, dict) else None, "shader"),
+              (doc.get("output"), "color_profile")]
+    changed = False
+    for entries, key in tables:
+        for entry in entries.values() if isinstance(entries, dict) else ():
+            value = entry.get(key) if isinstance(entry, dict) else None
+            if not isinstance(value, str) or not value or value.startswith("$"):
+                continue
+            path = Path(os.path.normpath(base / os.path.expanduser(value)))
+            if key == "color_profile" and not path.is_file():
+                continue  # a keyword such as "edid"
+            new = pinned(path)
+            if new is not None and str(new) != value:
+                entry[key] = str(new)
+                changed = True
+    return changed
+
+
 def _absolute_includes(text: str, base: Path, src: Path | None = None, root: Path | None = None,
                        outside: dict[Path, Path] | None = None) -> str:
-    """``text`` with its relative includes made absolute against ``base``
+    """``text`` with its relative includes, shaders and colour profiles made absolute against ``base``
     (for a copy that is validated somewhere else); includes into the config
     dir ``src`` point at its scratch copy ``root``, includes of files in
     ``outside`` (real path -> copy) at their copy."""
@@ -1502,6 +1527,7 @@ def _absolute_includes(text: str, base: Path, src: Path | None = None, root: Pat
         entries = table.get("files")
         if isinstance(entries, list):
             table["files"] = [str(pinned(Path(os.path.expanduser(str(e))))) for e in entries]
+    _pin_named_files(doc, base, pinned)
     return doc.as_string()
 
 
