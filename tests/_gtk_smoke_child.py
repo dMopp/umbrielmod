@@ -538,6 +538,71 @@ def check_option_values(work: Path) -> None:
     assert entry.has_css_class("error") and entry.get_tooltip_text()
 
 
+def check_narrow_window(work: Path) -> None:
+    """The window fits a third of a Full HD screen (tiled windows), also with long translations and
+    a value locked by an include, and no page makes the others wider."""
+    from umbrielmod import i18n
+    from umbrielmod.widgets import find_option_row
+
+    i18n.load("de")
+    win, ctx, cfg_path, _answer = _display_window(work)
+    (cfg_path.parent / "colors.toml").write_text('[colors]\nbackground = "#282828FF"\n')
+    cfg_path.write_text('[include]\nfiles = ["colors.toml"]\n\n[[window_rule]]\nmatch = { app_id = "^foot$" }\n')
+    ctx.cfg.reload()
+    win.refresh_all()
+
+    def width(widget: Gtk.Widget) -> int:
+        return widget.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+
+    i = 0
+    while (row := win.sidebar.get_row_at_index(i)) is not None:
+        i += 1
+        if row.get_visible():
+            win.sidebar.select_row(row)
+            spin(60)
+            content = win.content_page.get_child()  # with the header bar
+            assert width(content) <= 640, (row.page_id, width(content))
+    locked = find_option_row(win._pages["appearance"], ("colors", "background"))
+    assert locked.locked  # the widest kind of row was among them
+    win.sidebar.select_row(win._row_of("backups"))
+    spin(60)
+    assert width(win.stack) == width(win._pages["backups"])
+
+
+def check_unset_numbers(work: Path) -> None:
+    """A number without a known default shows no made-up value while it is not set, and every
+    value can be set, the smallest one too."""
+    from umbrielmod import widgets
+    from umbrielmod.schema import Option
+
+    _win, ctx, _cfg_path, _answer = _display_window(work)
+    main = ctx.cfg.main
+    path = ("animation", "border", "duration_ms")
+    opt = Option(path=".".join(path), type="int", min=1, max=5000)
+    group = Adw.PreferencesGroup()
+    group.add(widgets.option_row(ctx, opt, path))
+
+    def row() -> Gtk.Widget:
+        return widgets.find_option_row(group, path)
+
+    assert not isinstance(row(), Adw.SpinRow) and "Not set" in row().get_subtitle(), row().get_subtitle()
+    button = next(w for w in descendants(row()) if isinstance(w, Gtk.Button) and w.get_label() == "Set")
+    button.emit("clicked")
+    spin()
+    assert main.get(path) == 1 and isinstance(row(), Adw.SpinRow) and row().get_value() == 1
+    row().set_value(250)
+    assert main.get(path) == 250
+    reset = next(w for w in descendants(row()) if isinstance(w, Gtk.Button)
+                 and w.get_icon_name() == "edit-undo-symbolic")
+    reset.emit("clicked")
+    spin()
+    assert not main.has(path) and not isinstance(row(), Adw.SpinRow)
+
+    known = Option(path="animation.duration_ms", type="int", min=1, max=5000, default=250, has_default=True)
+    spinner = widgets.option_row(ctx, known, ("animation", "duration_ms"))
+    assert isinstance(spinner, Adw.SpinRow) and spinner.get_value() == 250  # Umbriel's default is no made-up value
+
+
 def check_outputs_confirm(work: Path) -> None:
     """5f: symbolic modes in the mode menu; saved display settings are kept only when confirmed."""
     if shutil.which("umbriel") is None:  # the schema comes from the umbriel binary
