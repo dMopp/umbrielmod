@@ -135,6 +135,11 @@ PAGE_SECTIONS = {
 }
 
 
+# First column of the tables that describe options. Others list actions, events, values or reasons
+# whose names may equal an option's (a reason "transform" is not ``output.<name>.transform``).
+OPTION_TABLES = ("key", "selector")
+
+
 def _page_contexts(page: str) -> list[str]:
     return PAGE_SECTIONS.get(page, [page.replace("-", "_")])
 
@@ -195,7 +200,7 @@ def extract(repo: Path, schema_paths: list[str]) -> dict:
                 if m := re.fullmatch(r"`\[\[?([\w.<>\"-]+)\]\]?`", cells[0]):
                     tables.setdefault(".".join(_split_key_path(m.group(1))), _clean(cells[-1]))
                     continue
-                if not cells[0].startswith("`") or table_header[0] in ("action", "event", "value", "mode"):
+                if not cells[0].startswith("`") or table_header[0] not in OPTION_TABLES:
                     continue
                 desc = _clean(cells[-1])
                 default = ""

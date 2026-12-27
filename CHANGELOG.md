@@ -17,6 +17,10 @@ that section into the next version.
   *Positions updated – not saved yet*.
 - The name of the selected output is readable again; since 1.1.0 it had the
   colour of the area behind it.
+- *Transform* of an output and four other entries no longer show a description
+  that belongs to something else in Umbriel's documentation. (Descriptions
+  fetched before with *Update schema and descriptions* are corrected the next
+  time you use it.)
 
 ## [1.1.0] - 2026-12-27
 

@@ -240,7 +240,7 @@ msgstr ""
 msgid "{n} files deleted"
 msgstr ""
 
-#: umbrielmod/docs.py:493
+#: umbrielmod/docs.py:498
 msgid "{count} of {total} options described"
 msgstr ""
 
@@ -4120,10 +4120,6 @@ msgstr ""
 msgid "Master switch for every transition."
 msgstr ""
 
-#: umbriel-docs:animation.layers
-msgid "Layer-shell surfaces appearing, mapping, closing, moving, resizing, or taking and losing the keyboard"
-msgstr ""
-
 #: umbriel-docs:animation.windows_drag.coupling
 msgid "Rigidity between neighbouring points; low values make the sheet jelly-like."
 msgstr ""
@@ -4448,10 +4444,6 @@ msgstr ""
 
 #: umbriel-docs:drm.ignored_pci_addresses
 msgid "PCI addresses in `domain:bus:slot.function` form."
-msgstr ""
-
-#: umbriel-docs:effects
-msgid "A screen, window, or animation effect is drawing on the output."
 msgstr ""
 
 #: umbriel-docs:effects.border
@@ -4796,10 +4788,6 @@ msgstr ""
 msgid "Buttons for one-, two-, and three-finger taps: `\"left_right_middle\"` or `\"left_middle_right\"`."
 msgstr ""
 
-#: umbriel-docs:keybinds.<name>.submap
-msgid "Active keybind submap"
-msgstr ""
-
 #: umbriel-docs:layer_rule[].block_capture
 msgid "Leave the surface out of screenshots and recordings; see Hide a layer from screenshots."
 msgstr ""
@@ -5004,7 +4992,7 @@ msgid "Allow eligible fullscreen windows to use asynchronous page flips."
 msgstr ""
 
 #: umbriel-docs:output.<name>.transform
-msgid "The buffer's transform differs from the output's."
+msgid "Rotation or reflection."
 msgstr ""
 
 #: umbriel-docs:output.<name>.vrr
@@ -5142,10 +5130,6 @@ msgstr ""
 
 #: umbriel-docs:scratchpad[].sticky
 msgid "A shown scratchpad hides when you switch workspace. Turn this on to keep it up across workspaces."
-msgstr ""
-
-#: umbriel-docs:screencast
-msgid "Manual target and focus-following screencast commands"
 msgstr ""
 
 #: umbriel-docs:screencast.disable_dynamic_confirmation
