@@ -815,99 +815,99 @@ msgstr "(optional)"
 msgid "From {file}"
 msgstr "Aus {file}"
 
-#: umbrielmod/pages/outputs.py:37
+#: umbrielmod/pages/outputs.py:38
 msgid "Highest refresh rate"
 msgstr "Höchste Bildwiederholrate"
 
-#: umbrielmod/pages/outputs.py:37
+#: umbrielmod/pages/outputs.py:38
 msgid "Highest resolution"
 msgstr "Höchste Auflösung"
 
-#: umbrielmod/pages/outputs.py:95
+#: umbrielmod/pages/outputs.py:96
 msgid "Arrangement of the outputs"
 msgstr "Anordnung der Ausgaben"
 
-#: umbrielmod/pages/outputs.py:120
+#: umbrielmod/pages/outputs.py:121
 msgid "No output selected. Tab selects an output, the arrow keys move it."
 msgstr "Keine Ausgabe gewählt. Tab wählt eine Ausgabe, die Pfeiltasten verschieben sie."
 
-#: umbrielmod/pages/outputs.py:409
+#: umbrielmod/pages/outputs.py:410
 msgid "Positions updated – not saved yet"
 msgstr "Positionen aktualisiert – noch nicht gespeichert"
 
-#: umbrielmod/pages/outputs.py:483
+#: umbrielmod/pages/outputs.py:484
 msgid "Revert"
 msgstr "Zurücksetzen"
 
-#: umbrielmod/pages/outputs.py:484
+#: umbrielmod/pages/outputs.py:485
 msgid "Keep changes"
 msgstr "Änderungen beibehalten"
 
-#: umbrielmod/pages/outputs.py:313
+#: umbrielmod/pages/outputs.py:314
 msgid "Arrangement"
 msgstr "Anordnung"
 
-#: umbrielmod/pages/outputs.py:482
+#: umbrielmod/pages/outputs.py:483
 msgid "Keep these display settings?"
 msgstr "Anzeige-Einstellungen beibehalten?"
 
-#: umbrielmod/pages/outputs.py:528
+#: umbrielmod/pages/outputs.py:529
 msgid "Display settings kept"
 msgstr "Anzeige-Einstellungen beibehalten"
 
-#: umbrielmod/pages/outputs.py:123
+#: umbrielmod/pages/outputs.py:124
 msgid "{output} selected, at {x}, {y}. The arrow keys move it by {step} pixels, with Shift by {big}; Tab selects the next output."
 msgstr "{output} gewählt, bei {x}, {y}. Die Pfeiltasten verschieben sie um {step} Pixel, mit Umschalt um {big}; Tab wählt die nächste Ausgabe."
 
-#: umbrielmod/pages/outputs.py:341
+#: umbrielmod/pages/outputs.py:342
 msgid "Only one monitor connected."
 msgstr "Nur ein Bildschirm angeschlossen."
 
-#: umbrielmod/pages/outputs.py:358
+#: umbrielmod/pages/outputs.py:359
 msgid "Not connected – settings are kept."
 msgstr "Nicht angeschlossen – Einstellungen bleiben erhalten."
 
-#: umbrielmod/pages/outputs.py:375
+#: umbrielmod/pages/outputs.py:376
 msgid "Automatic (preferred mode)"
 msgstr "Automatisch (bevorzugter Modus)"
 
-#: umbrielmod/pages/outputs.py:380
+#: umbrielmod/pages/outputs.py:381
 msgid "Mode"
 msgstr "Modus"
 
-#: umbrielmod/pages/outputs.py:381
+#: umbrielmod/pages/outputs.py:382
 msgid "Resolution and refresh rate"
 msgstr "Auflösung und Bildwiederholrate"
 
-#: umbrielmod/pages/outputs.py:556
+#: umbrielmod/pages/outputs.py:557
 msgid "Previous display settings restored"
 msgstr "Vorherige Anzeige-Einstellungen wiederhergestellt"
 
-#: umbrielmod/pages/outputs.py:557
+#: umbrielmod/pages/outputs.py:558
 msgid "Previous display settings restored, but not saved"
 msgstr "Vorherige Anzeige-Einstellungen wiederhergestellt, aber nicht gespeichert"
 
-#: umbrielmod/pages/outputs.py:129
+#: umbrielmod/pages/outputs.py:130
 msgid "{output} at {x}, {y}"
 msgstr "{output} bei {x}, {y}"
 
-#: umbrielmod/pages/outputs.py:314
+#: umbrielmod/pages/outputs.py:315
 msgid "Drag to move; edges snap together. Positions are logical pixels (after scaling)."
 msgstr "Ziehen zum Verschieben; Kanten rasten ein. Positionen sind logische Pixel (nach Skalierung)."
 
-#: umbrielmod/pages/outputs.py:379
+#: umbrielmod/pages/outputs.py:380
 msgid "{mode} (from config)"
 msgstr "{mode} (aus Config)"
 
-#: umbrielmod/pages/outputs.py:497
+#: umbrielmod/pages/outputs.py:498
 msgid "Umbriel applied the new display settings. If the screen does not look right, just wait: the previous settings return in {seconds} s."
 msgstr "Umbriel hat die neuen Anzeige-Einstellungen übernommen. Stimmt das Bild nicht, einfach warten: In {seconds} s kehren die vorherigen Einstellungen zurück."
 
-#: umbrielmod/pages/outputs.py:315
+#: umbrielmod/pages/outputs.py:316
 msgid "With the keyboard: Tab selects an output, the arrow keys move it by {step} pixels (with Shift by {big})."
 msgstr "Mit der Tastatur: Tab wählt eine Ausgabe, die Pfeiltasten verschieben sie um {step} Pixel (mit Umschalt um {big})."
 
-#: umbrielmod/pages/outputs.py:393
+#: umbrielmod/pages/outputs.py:394
 #: umbrielmod/pages/shaders.py:692
 #: umbrielmod/widgets.py:411
 msgid "Set in {file}"

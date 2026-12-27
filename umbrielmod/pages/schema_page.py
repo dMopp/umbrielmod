@@ -8,7 +8,7 @@ from .. import a11y, environment, search
 from ..config import TomlFile
 from ..context import AppContext
 from ..i18n import N_, _
-from ..schema import Option, humanize
+from ..schema import Option, humanize, important_first
 from ..widgets import (
     EDIT_ICON,
     LOCKED_ICON,
@@ -106,7 +106,7 @@ def leaf_groups(ctx: AppContext, schema_prefix: str, config_prefix: tuple, *,
             g.set_description(esc(table_desc))
         first = by_parent[parent][0]
         g.set_header_suffix(doc_button(ctx, option_doc_url(ctx, first), g.get_title()))
-        for opt in by_parent[parent]:
+        for opt in important_first(parent, by_parent[parent]):
             g.add(option_row(ctx, opt, config_path(schema_prefix, config_prefix, opt), tf))
         groups.append(g)
     return groups
