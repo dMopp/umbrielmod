@@ -25,6 +25,10 @@ that section into the next version.
 
 ### Fixed
 
+- Effects included from outside the configuration directory, such as community
+  effects in the Nix store, are no longer reported with *cannot read shader
+  file '/tmp/umbrielmod-…'*, and the Test Drive finds their shaders. The same
+  goes for colour profiles named relative to such a file.
 - Windows tiled to less than about 870 pixels wide no longer cut off the right side
   with the window buttons: the sidebar folds away earlier, and a page with wide
   rows no longer widens all the others.
