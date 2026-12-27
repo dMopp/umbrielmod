@@ -15,10 +15,10 @@ that section into the next version.
 - The options most people look for come first in their group, such as scale and
   position of an output, the keyboard layout or the layout mode; the others
   follow alphabetically as before.
-- A number that is not set and whose default Umbriel does not report no longer
-  shows a made-up value (*Duration ms: 1*). The row says it is not set, and
-  *Set* gives it a value; before, the smallest value could not be set directly.
-  Empty text fields say *Not set*, too.
+- A number or switch that is not set and whose default Umbriel does not report no
+  longer shows a made-up value (*Duration ms: 1*, *Natural scroll: off*). The row
+  says it is not set, and *Set* gives it a value; before, the smallest number and
+  *off* could not be set directly. Empty text fields say *Not set*, too.
 - *Changed only* next to the search has a filter icon; the pencil means *Edit*
   everywhere else.
 - The arrangement of the outputs is drawn in the accent colour of your palette.

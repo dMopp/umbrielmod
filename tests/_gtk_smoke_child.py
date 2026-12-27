@@ -569,8 +569,8 @@ def check_narrow_window(work: Path) -> None:
     assert width(win.stack) == width(win._pages["backups"])
 
 
-def check_unset_numbers(work: Path) -> None:
-    """A number without a known default shows no made-up value while it is not set, and every
+def check_unset_values(work: Path) -> None:
+    """A number or switch without a known default shows no made-up value while it is not set, and every
     value can be set, the smallest one too."""
     from umbrielmod import widgets
     from umbrielmod.schema import Option
@@ -601,6 +601,18 @@ def check_unset_numbers(work: Path) -> None:
     known = Option(path="animation.duration_ms", type="int", min=1, max=5000, default=250, has_default=True)
     spinner = widgets.option_row(ctx, known, ("animation", "duration_ms"))
     assert isinstance(spinner, Adw.SpinRow) and spinner.get_value() == 250  # Umbriel's default is no made-up value
+
+    # the same for a switch: "off" would be made up, too
+    path = ("input", "touchpad", "drag_lock")
+    group.add(widgets.option_row(ctx, Option(path=".".join(path), type="bool"), path))
+    assert not isinstance(row(), Adw.SwitchRow) and "Not set" in row().get_subtitle(), row().get_subtitle()
+    next(w for w in descendants(row()) if isinstance(w, Gtk.Button) and w.get_label() == "Set").emit("clicked")
+    spin()
+    assert main.get(path) is True and isinstance(row(), Adw.SwitchRow) and row().get_active()
+    row().set_active(False)
+    assert main.get(path) is False
+    known = Option(path="layout.umbrielmod_switch", type="bool", default=False, has_default=True)
+    assert isinstance(widgets.option_row(ctx, known, ("layout", "umbrielmod_switch")), Adw.SwitchRow)
 
 
 def check_outputs_confirm(work: Path) -> None:
