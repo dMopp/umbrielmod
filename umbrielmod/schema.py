@@ -169,6 +169,30 @@ class Schema:
         return sorted(out, key=lambda o: o.path)
 
 
+# The options most people look for, first in their group; the rest follows alphabetically, and so
+# do options this list does not know. "enabled" leads every group without being listed.
+IMPORTANT = {
+    "output.<name>": ("enabled", "scale", "position", "transform", "vrr", "hdr"),
+    "input.keyboard": ("layout", "variant", "options", "repeat_delay", "repeat_rate"),
+    "input.mouse": ("sensitivity", "accel_profile", "natural_scroll", "scroll_factor"),
+    "input.touchpad": ("enabled", "tap", "natural_scroll", "sensitivity", "scroll_factor"),
+    "input.cursor": ("theme", "size"),
+    "appearance": ("border_width", "corner_radius", "corner_shape"),
+    "appearance.blur": ("enabled", "radius", "passes"),
+    "appearance.title_bar": ("mode", "height", "font", "title_align", "buttons", "button_position"),
+    "appearance.tab_bar": ("visible", "position", "height", "font"),
+    "colors": ("accent_primary", "accent_secondary", "background", "text_primary", "text_muted"),
+    "layout": ("mode", "gap"),
+    "general": ("mod_key", "autostart", "xwayland"),
+}
+
+
+def important_first(schema_prefix: str, options: list[Option]) -> list[Option]:
+    """``options`` of the group ``schema_prefix`` with the ones in IMPORTANT first."""
+    first = [f"{schema_prefix}.{key}" for key in IMPORTANT.get(schema_prefix, ("enabled",))]
+    return sorted(options, key=lambda o: first.index(o.path) if o.path in first else len(first))
+
+
 def humanize(key: str) -> str:
     text = key.replace("_", " ").replace("-", " ").strip()
     return text[:1].upper() + text[1:]

@@ -15,6 +15,7 @@ from .. import arrangement as keys
 from .. import outputs_confirm as confirm
 from ..context import AppContext
 from ..i18n import _
+from ..schema import important_first
 from ..widgets import (
     ProblemsGroup,
     TargetGroup,
@@ -340,7 +341,7 @@ class OutputsPage(Adw.PreferencesPage):
         if len(live) < 2:
             arr_group.set_description(arr_group.get_description() + " " + _("Only one monitor connected."))
 
-        leaves = [o for o in self.ctx.schema.leaves("output.<name>", stop_at_collections=False)]
+        leaves = important_first("output.<name>", self.ctx.schema.leaves("output.<name>", stop_at_collections=False))
         handled = set()
         for out in live:
             key = self._keys[out.name]

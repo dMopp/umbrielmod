@@ -12,6 +12,9 @@ that section into the next version.
 
 ### Changed
 
+- The options most people look for come first in their group, such as scale and
+  position of an output, the keyboard layout or the layout mode; the others
+  follow alphabetically as before.
 - A number that is not set and whose default Umbriel does not report no longer
   shows a made-up value (*Duration ms: 1*). The row says it is not set, and
   *Set* gives it a value; before, the smallest value could not be set directly.
