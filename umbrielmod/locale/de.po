@@ -238,7 +238,7 @@ msgstr "{n} neue Dateien"
 msgid "{n} files deleted"
 msgstr "{n} Dateien gelöscht"
 
-#: umbrielmod/docs.py:493
+#: umbrielmod/docs.py:498
 msgid "{count} of {total} options described"
 msgstr "{count} von {total} Optionen beschrieben"
 
@@ -823,91 +823,91 @@ msgstr "Höchste Bildwiederholrate"
 msgid "Highest resolution"
 msgstr "Höchste Auflösung"
 
-#: umbrielmod/pages/outputs.py:96
+#: umbrielmod/pages/outputs.py:98
 msgid "Arrangement of the outputs"
 msgstr "Anordnung der Ausgaben"
 
-#: umbrielmod/pages/outputs.py:121
+#: umbrielmod/pages/outputs.py:123
 msgid "No output selected. Tab selects an output, the arrow keys move it."
 msgstr "Keine Ausgabe gewählt. Tab wählt eine Ausgabe, die Pfeiltasten verschieben sie."
 
-#: umbrielmod/pages/outputs.py:410
+#: umbrielmod/pages/outputs.py:429
 msgid "Positions updated – not saved yet"
 msgstr "Positionen aktualisiert – noch nicht gespeichert"
 
-#: umbrielmod/pages/outputs.py:484
+#: umbrielmod/pages/outputs.py:503
 msgid "Revert"
 msgstr "Zurücksetzen"
 
-#: umbrielmod/pages/outputs.py:485
+#: umbrielmod/pages/outputs.py:504
 msgid "Keep changes"
 msgstr "Änderungen beibehalten"
 
-#: umbrielmod/pages/outputs.py:314
+#: umbrielmod/pages/outputs.py:333
 msgid "Arrangement"
 msgstr "Anordnung"
 
-#: umbrielmod/pages/outputs.py:483
+#: umbrielmod/pages/outputs.py:502
 msgid "Keep these display settings?"
 msgstr "Anzeige-Einstellungen beibehalten?"
 
-#: umbrielmod/pages/outputs.py:529
+#: umbrielmod/pages/outputs.py:548
 msgid "Display settings kept"
 msgstr "Anzeige-Einstellungen beibehalten"
 
-#: umbrielmod/pages/outputs.py:124
+#: umbrielmod/pages/outputs.py:126
 msgid "{output} selected, at {x}, {y}. The arrow keys move it by {step} pixels, with Shift by {big}; Tab selects the next output."
 msgstr "{output} gewählt, bei {x}, {y}. Die Pfeiltasten verschieben sie um {step} Pixel, mit Umschalt um {big}; Tab wählt die nächste Ausgabe."
 
-#: umbrielmod/pages/outputs.py:342
+#: umbrielmod/pages/outputs.py:361
 msgid "Only one monitor connected."
 msgstr "Nur ein Bildschirm angeschlossen."
 
-#: umbrielmod/pages/outputs.py:359
+#: umbrielmod/pages/outputs.py:378
 msgid "Not connected – settings are kept."
 msgstr "Nicht angeschlossen – Einstellungen bleiben erhalten."
 
-#: umbrielmod/pages/outputs.py:376
+#: umbrielmod/pages/outputs.py:395
 msgid "Automatic (preferred mode)"
 msgstr "Automatisch (bevorzugter Modus)"
 
-#: umbrielmod/pages/outputs.py:381
+#: umbrielmod/pages/outputs.py:400
 msgid "Mode"
 msgstr "Modus"
 
-#: umbrielmod/pages/outputs.py:382
+#: umbrielmod/pages/outputs.py:401
 msgid "Resolution and refresh rate"
 msgstr "Auflösung und Bildwiederholrate"
 
-#: umbrielmod/pages/outputs.py:557
+#: umbrielmod/pages/outputs.py:576
 msgid "Previous display settings restored"
 msgstr "Vorherige Anzeige-Einstellungen wiederhergestellt"
 
-#: umbrielmod/pages/outputs.py:558
+#: umbrielmod/pages/outputs.py:577
 msgid "Previous display settings restored, but not saved"
 msgstr "Vorherige Anzeige-Einstellungen wiederhergestellt, aber nicht gespeichert"
 
-#: umbrielmod/pages/outputs.py:130
+#: umbrielmod/pages/outputs.py:132
 msgid "{output} at {x}, {y}"
 msgstr "{output} bei {x}, {y}"
 
-#: umbrielmod/pages/outputs.py:315
+#: umbrielmod/pages/outputs.py:334
 msgid "Drag to move; edges snap together. Positions are logical pixels (after scaling)."
 msgstr "Ziehen zum Verschieben; Kanten rasten ein. Positionen sind logische Pixel (nach Skalierung)."
 
-#: umbrielmod/pages/outputs.py:380
+#: umbrielmod/pages/outputs.py:399
 msgid "{mode} (from config)"
 msgstr "{mode} (aus Config)"
 
-#: umbrielmod/pages/outputs.py:498
+#: umbrielmod/pages/outputs.py:517
 msgid "Umbriel applied the new display settings. If the screen does not look right, just wait: the previous settings return in {seconds} s."
 msgstr "Umbriel hat die neuen Anzeige-Einstellungen übernommen. Stimmt das Bild nicht, einfach warten: In {seconds} s kehren die vorherigen Einstellungen zurück."
 
-#: umbrielmod/pages/outputs.py:316
+#: umbrielmod/pages/outputs.py:335
 msgid "With the keyboard: Tab selects an output, the arrow keys move it by {step} pixels (with Shift by {big})."
 msgstr "Mit der Tastatur: Tab wählt eine Ausgabe, die Pfeiltasten verschieben sie um {step} Pixel (mit Umschalt um {big})."
 
-#: umbrielmod/pages/outputs.py:394
+#: umbrielmod/pages/outputs.py:413
 #: umbrielmod/pages/shaders.py:692
 #: umbrielmod/widgets.py:411
 msgid "Set in {file}"
@@ -4118,10 +4118,6 @@ msgstr ""
 msgid "Master switch for every transition."
 msgstr ""
 
-#: umbriel-docs:animation.layers
-msgid "Layer-shell surfaces appearing, mapping, closing, moving, resizing, or taking and losing the keyboard"
-msgstr ""
-
 #: umbriel-docs:animation.windows_drag.coupling
 msgid "Rigidity between neighbouring points; low values make the sheet jelly-like."
 msgstr ""
@@ -4446,10 +4442,6 @@ msgstr ""
 
 #: umbriel-docs:drm.ignored_pci_addresses
 msgid "PCI addresses in `domain:bus:slot.function` form."
-msgstr ""
-
-#: umbriel-docs:effects
-msgid "A screen, window, or animation effect is drawing on the output."
 msgstr ""
 
 #: umbriel-docs:effects.border
@@ -4794,10 +4786,6 @@ msgstr ""
 msgid "Buttons for one-, two-, and three-finger taps: `\"left_right_middle\"` or `\"left_middle_right\"`."
 msgstr ""
 
-#: umbriel-docs:keybinds.<name>.submap
-msgid "Active keybind submap"
-msgstr ""
-
 #: umbriel-docs:layer_rule[].block_capture
 msgid "Leave the surface out of screenshots and recordings; see Hide a layer from screenshots."
 msgstr ""
@@ -5002,7 +4990,7 @@ msgid "Allow eligible fullscreen windows to use asynchronous page flips."
 msgstr ""
 
 #: umbriel-docs:output.<name>.transform
-msgid "The buffer's transform differs from the output's."
+msgid "Rotation or reflection."
 msgstr ""
 
 #: umbriel-docs:output.<name>.vrr
@@ -5140,10 +5128,6 @@ msgstr ""
 
 #: umbriel-docs:scratchpad[].sticky
 msgid "A shown scratchpad hides when you switch workspace. Turn this on to keep it up across workspaces."
-msgstr ""
-
-#: umbriel-docs:screencast
-msgid "Manual target and focus-following screencast commands"
 msgstr ""
 
 #: umbriel-docs:screencast.disable_dynamic_confirmation

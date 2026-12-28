@@ -1,6 +1,6 @@
 import pytest
 
-from umbrielmod.docs import Docs, _best_anchor, readable
+from umbrielmod.docs import Docs, _best_anchor, extract, readable
 from umbrielmod.schema import Schema
 
 OUTPUTS = [
@@ -52,3 +52,25 @@ def test_bundled_descriptions_are_readable():
              + [docs.intro(p) for p in docs.pages])
     assert any(shown)
     assert not [text for text in shown if "`" in text or text.endswith(":")]
+
+
+def test_only_tables_of_options_describe_options(tmp_path):
+    """A table of reasons, events or actions may name something that is also an option's key."""
+    user = tmp_path / "docs" / "user"
+    user.mkdir(parents=True)
+    (user / "display-features.md").write_text(
+        "# Display features\n\n## Direct scanout\n\n| Reason | Meaning |\n| --- | --- |\n"
+        "| `transform` | The buffer's transform differs from the output's. |\n")
+    (user / "outputs.md").write_text(
+        "# Outputs\n\n## Settings\n\n| Key | Default | Description |\n| --- | --- | --- |\n"
+        "| `transform` | `normal` | Rotation or reflection. |\n")
+    found = extract(tmp_path, ["output.<name>.transform"])["options"]["output.<name>.transform"]
+    assert found["desc"] == "Rotation or reflection."
+    assert found["doc"].startswith("outputs/")
+
+
+def test_bundled_descriptions_come_from_tables_of_options():
+    docs = Docs.load("")
+    assert docs.describe("output.<name>.transform") == "Rotation or reflection."
+    for path in ("animation.layers", "effects", "keybinds.<name>.submap", "screencast"):  # had texts of other tables
+        assert docs.describe(path) == "", path

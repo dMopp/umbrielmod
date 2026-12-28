@@ -3483,6 +3483,55 @@ def check_outputs_keyboard(work: Path) -> None:
     assert ctx.cfg.main.get(("output", "DP-9", "position")) == [round(start[0]) + 100, 10]
 
 
+def check_outputs_click(work: Path) -> None:
+    """A click on an output only selects it; dragging it moves it, unless it ends up where it was."""
+    import dataclasses
+
+    first = fixture_outputs()[0]
+    second = dataclasses.replace(first, name="DP-9", config_name="", description="Second (DP-9)",
+                                 position=(first.logical_size()[0], 0))
+    win, ctx, toasts = schema_window(work, [first, second])
+    win.sidebar.select_row(win._row_of("outputs"))
+    spin()
+    page = win._pages["outputs"]
+
+    def drag(name: str, *steps: tuple[float, float]) -> None:
+        arr = page.arrangement
+        arr._view = scale, ox, oy = arr._compute_view(600, 240)
+        x, y, w, h = arr.rects[name]
+        arr._begin(None, ox + (x + w / 2) * scale, oy + (y + h / 2) * scale)
+        assert arr.selected == name
+        for dx, dy in steps:
+            arr._update(None, dx, dy)
+        arr._end()
+        spin()
+
+    before = ctx.cfg.main.as_string()
+
+    def untouched() -> bool:
+        return ctx.cfg.main.as_string() == before and not ctx.cfg.dirty and not ctx.cfg.undo_stack and not toasts
+
+    drag("DP-9")
+    assert untouched(), toasts
+    drag("DP-9", (1, -2))  # the pointer shook while clicking
+    assert untouched(), toasts
+    drag("DP-9", (0, 60), (0, 0))  # dragged away and back again
+    assert untouched(), toasts
+    drag("DP-9", (0, 60))
+    assert ctx.cfg.main.get(("output", "DP-9", "position"))[1] > 0 and len(toasts) == 1, toasts
+    # an output on its own has nowhere to go
+    from umbrielmod.pages.outputs import Arrangement
+
+    moved: list[dict] = []
+    alone = Arrangement(moved.append)
+    alone.set_outputs({"DP-1": (0, 0, 1920, 1080)}, {})
+    alone._view = (0.1, 0.0, 0.0)
+    alone._begin(None, 50, 50)
+    alone._update(None, 40, 30)
+    alone._end()
+    assert not moved and alone.rects["DP-1"][:2] == [0, 0]
+
+
 def check_environment(work: Path) -> None:
     """(b) [environment] on the Configuration page: add, change and delete variables, values as strings."""
     from umbrielmod.pages.schema_page import MapGroup

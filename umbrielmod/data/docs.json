@@ -107,8 +107,8 @@
   },
   "animation.layers": {
    "default_text": "",
-   "desc": "Layer-shell surfaces appearing, mapping, closing, moving, resizing, or taking and losing the keyboard",
-   "doc": "ipc/?section=event-stream#event-stream"
+   "desc": "",
+   "doc": "animation/?section=targets#targets"
   },
   "animation.layers.curve": {
    "default_text": "",
@@ -887,8 +887,8 @@
   },
   "effects": {
    "default_text": "",
-   "desc": "A screen, window, or animation effect is drawing on the output.",
-   "doc": "display-features/?section=direct-scanout#direct-scanout"
+   "desc": "",
+   "doc": "effects/?section=inspect-selections#inspect-selections"
   },
   "effects.border": {
    "default_text": "`\"\"`",
@@ -1772,8 +1772,8 @@
   },
   "keybinds.<name>.submap": {
    "default_text": "",
-   "desc": "Active keybind submap",
-   "doc": "ipc/?section=event-stream#event-stream"
+   "desc": "",
+   "doc": "keybinds/?section=submaps#submaps"
   },
   "layer_rule": {
    "default_text": "",
@@ -2166,9 +2166,9 @@
    "doc": "outputs/?section=hdr-vrr-and-tearing#hdr-vrr-and-tearing"
   },
   "output.<name>.transform": {
-   "default_text": "",
-   "desc": "The buffer's transform differs from the output's.",
-   "doc": "display-features/?section=direct-scanout#direct-scanout"
+   "default_text": "`\"normal\"`",
+   "desc": "Rotation or reflection.",
+   "doc": "outputs/?section=settings#settings"
   },
   "output.<name>.vrr": {
    "default_text": "`\"disabled\"`",
@@ -2492,8 +2492,8 @@
   },
   "screencast": {
    "default_text": "",
-   "desc": "Manual target and focus-following screencast commands",
-   "doc": "ipc/?section=screencast-payload#screencast-payload"
+   "desc": "",
+   "doc": "configuration/?section=screencast#screencast"
   },
   "screencast.disable_dynamic_confirmation": {
    "default_text": "`false`",
